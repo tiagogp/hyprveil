@@ -39,6 +39,7 @@ Singleton {
         version: 1,
         bar: { workspacesMode: "dynamic", layout: "islands" },
         dock: { autohide: false },
+        lock: { wallpaperPath: "" },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,
@@ -55,6 +56,7 @@ Singleton {
     // settings.json has not been migrated to yet.
     readonly property var bar: root.data.bar ?? {}
     readonly property var dock: root.data.dock ?? {}
+    readonly property var lock: root.data.lock ?? {}
     readonly property var accent: root.data.accent ?? {}
     readonly property var modules: root.data.modules ?? {}
     readonly property var preferences: root.data.preferences ?? {}

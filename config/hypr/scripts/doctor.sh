@@ -15,6 +15,16 @@ set -uo pipefail
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Never wait indefinitely for a driver or D-Bus service. NameHasOwner is a
+# read-only lookup and does not start an absent system service.
+bounded() { have timeout && timeout 3 "$@"; }
+bus_owned() {
+    have gdbus && bounded gdbus call --system \
+        --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner "$1" 2>/dev/null \
+        | grep -F 'true' >/dev/null
+}
+
 # id|label|available(0/1)|degraded(0/1)|hint
 checks=()
 
@@ -37,7 +47,7 @@ fi
 
 # --- DDC (external monitor brightness) -------------------------------------
 if have ddcutil; then
-    if ddcutil detect --brief >/dev/null 2>&1; then
+    if bounded ddcutil detect --brief >/dev/null 2>&1; then
         add ddc "External monitor brightness (DDC)" 1 0 ""
     else
         add ddc "External monitor brightness (DDC)" 0 0 "ddcutil installed but no display answered — check the i2c-dev kernel module is loaded"
@@ -46,11 +56,29 @@ else
     add ddc "External monitor brightness (DDC)" 0 0 "sudo dnf install ddcutil (and load the i2c-dev module)"
 fi
 
-# --- Bluetooth ---------------------------------------------------------------
-if have bluetoothctl; then
-    add bluetooth "Bluetooth" 1 0 ""
+# --- Connectivity ----------------------------------------------------------
+if ! have nmcli; then
+    add wifi "Wi-Fi" 0 0 "sudo dnf install NetworkManager nm-connection-editor"
+elif ! bus_owned org.freedesktop.NetworkManager; then
+    add wifi "Wi-Fi" 0 1 "NetworkManager is not running or system D-Bus is unavailable; check your network manager before starting it"
+elif ! bounded nmcli -t -f TYPE device status 2>/dev/null | grep -Fx wifi >/dev/null; then
+    add wifi "Wi-Fi" 0 0 "No Wi-Fi adapter detected; check driver, rfkill and hardware"
+elif ! have nm-connection-editor; then
+    add wifi "Wi-Fi" 1 1 "sudo dnf install nm-connection-editor for hidden and enterprise networks"
 else
-    add bluetooth "Bluetooth" 0 0 "sudo dnf install bluez bluez-utils"
+    add wifi "Wi-Fi" 1 0 ""
+fi
+
+if ! have bluetoothctl; then
+    add bluetooth "Bluetooth" 0 0 "sudo dnf install bluez blueman"
+elif ! bus_owned org.bluez; then
+    add bluetooth "Bluetooth" 0 1 "BlueZ is not running or system D-Bus is unavailable; check bluetooth.service"
+elif [ -z "$(bounded bluetoothctl list 2>/dev/null)" ]; then
+    add bluetooth "Bluetooth" 0 0 "No Bluetooth controller detected; check driver, rfkill and hardware"
+elif ! have blueman-manager; then
+    add bluetooth "Bluetooth" 1 1 "sudo dnf install blueman for authenticated pairing"
+else
+    add bluetooth "Bluetooth" 1 0 ""
 fi
 
 # --- Night light -------------------------------------------------------------
@@ -96,7 +124,7 @@ else
 fi
 
 # --- Calendar events (EDS) --------------------------------------------------
-if have gdbus && gdbus call --session \
+if have gdbus && bounded gdbus call --session \
         --dest org.gnome.evolution.dataserver.Calendar8 \
         --object-path /org/gnome/evolution/dataserver/CalendarFactory \
         --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1; then

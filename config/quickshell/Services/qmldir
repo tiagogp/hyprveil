@@ -14,3 +14,5 @@ singleton Settings 1.0 Settings.qml
 singleton CalmMode 1.0 CalmMode.qml
 
 BluetoothWatch 1.0 BluetoothWatch.qml
+singleton Network 1.0 Network.qml
+singleton BluetoothService 1.0 BluetoothService.qml

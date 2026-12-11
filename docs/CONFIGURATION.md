@@ -57,6 +57,52 @@ preferences, and other modal surfaces. If that display is disconnected, popups
 fall back to the focused output, then the first available output. Geometry uses
 logical screen dimensions so mixed scaling does not apply the scale twice.
 
+### Connectivity and session experience
+
+The shell targets the [Quickshell 0.3.2 Networking API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Networking/)
+and [Bluetooth API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Bluetooth/).
+Use a build providing both modules; package installation alone does not prove
+module compatibility. `tests/qml-load-smoke.sh --require-runtime` checks loading
+in a disposable Wayland test session and fails rather than skipping when its
+runtime is absent.
+
+Wi-Fi uses NetworkManager through Quickshell. The panel selects the adapter,
+scans while visible, reconnects saved networks, and accepts WPA/WPA2/SAE personal
+passwords directly through the native API. Secrets never travel in subprocess
+arguments or Hyprveil settings. Hidden, enterprise and other advanced profiles
+open `nm-connection-editor`. NetworkManager remains responsible for storing
+connection credentials. Installing Hyprveil does not switch the system's network
+manager or enable radios behind the user's back.
+
+Bluetooth uses BlueZ for state, adapter selection, bounded discovery and
+connecting/disconnecting paired devices. Forgetting asks for confirmation.
+Authenticated pairing opens the current Blueman manager and its own PIN agent;
+choose the adapter/device there. This external authentication window keeps
+Blueman's native appearance. Closing Quick Settings stops only discovery started
+by Hyprveil. Timers run during operations, with no periodic shell polling.
+
+Stage 2 installs `NetworkManager`, `nm-connection-editor`, `bluez` and `blueman`.
+Run `~/.config/hypr/scripts/doctor.sh` or refresh Integrações to distinguish
+missing tools, stopped services and absent adapters. A hardware rfkill switch
+still needs to be released physically.
+
+Tap **Super** or press **Super+Space** to toggle the native search. If Quickshell
+does not answer within two seconds, the helper opens Rofi. **Super+Shift+Space**
+opens Rofi explicitly. Login to the Hyprland session shows one brief Hyprveil
+signature; hot reloads do not repeat it and reduced motion suppresses it.
+This signature is drawn after the compositor starts, rather than during firmware
+or kernel boot.
+
+In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
+The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.
+Images that disappear fall back to the desktop/bundled image. This controls the
+session lock, not the distribution's login greeter. PAM authentication remains
+owned by the existing lock stack; IPC acknowledges a lock only after the
+compositor reports the session secure.
+
+See [connectivity acceptance checks](CONNECTIVITY-TESTING.md) for the boundary
+between mocked behavior tests and real hardware validation.
+
 ### Rendering sources
 
 `config/hypr/tokens.conf` is the shared scale for radii, spacing, type, alpha,

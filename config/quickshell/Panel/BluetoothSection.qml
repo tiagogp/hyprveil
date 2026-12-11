@@ -1,135 +1,209 @@
-// Bluetooth devices.
-//
-// UNVERIFIED ON THE DEVELOPMENT MACHINE: it has no Bluetooth adapter at all
-// (/sys/class/bluetooth does not exist), so only the "no adapter" branch has
-// been exercised. Property names come from Quickshell.Bluetooth's introspected
-// surface — defaultAdapter, adapters, devices — not from guesswork.
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Bluetooth
 import ".."
+import "../Services"
 
 Section {
     id: root
     glyph: "\u{f00af}"
     title: "Bluetooth"
-
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property var devices: {
-        if (!adapter) return [];
-        // Connected first, then paired. An unnamed device is an address the user
-        // cannot identify, so it is dropped rather than shown as a MAC.
-        return Bluetooth.devices.values
-            .filter(d => d.name && d.name.length > 0)
-            .sort((a, b) => (b.connected ? 1 : 0) - (a.connected ? 1 : 0));
+    property bool active: false
+    property var detailsDevice: null
+    property var forgetTarget: null
+    readonly property var bt: BluetoothService
+    onActiveChanged: {
+        bt.active = active;
+        if (!active) { detailsDevice = null; forgetTarget = null; }
     }
+    Component.onCompleted: bt.active = active
+    Component.onDestruction: bt.active = false
 
-    Toggle {
-        Layout.alignment: Qt.AlignRight
-        visible: root.adapter !== null
-        accessibleName: "Bluetooth"
-        checked: root.adapter?.enabled ?? false
-        onToggled: value => root.adapter.enabled = value
-    }
-
-    Text {
-        renderType: Text.NativeRendering
+    RowLayout {
         Layout.fillWidth: true
-        visible: root.adapter === null || !(root.adapter?.enabled ?? false)
-        text: root.adapter === null ? "No Bluetooth adapter" : "Bluetooth is off"
+        Text {
+            Layout.fillWidth: true
+            text: root.bt.adapter ? (root.bt.adapter.name || root.bt.adapter.adapterId) : "Nenhum adaptador Bluetooth"
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.muted
+            elide: Text.ElideRight
+        }
+        Toggle {
+            visible: root.bt.adapter !== null
+            accessibleName: "Ativar Bluetooth"
+            enabled: !root.bt.busy
+            checked: root.bt.adapter?.enabled ?? false
+            onToggled: value => root.bt.setEnabled(value)
+        }
+    }
+    // A vertical choice list also fits machines with several USB adapters.
+    Repeater {
+        model: root.bt.adapters.length > 1 ? root.bt.adapters : []
+        Button {
+            required property var modelData
+            Layout.fillWidth: true
+            text: (modelData.name || "Bluetooth").slice(0, 12) + " · " + modelData.adapterId
+            accessibleName: (modelData.name || "Bluetooth") + " · " + modelData.adapterId
+            primary: modelData === root.bt.adapter
+            enabled: !root.bt.busy
+            onClicked: {
+                root.detailsDevice = null;
+                root.forgetTarget = null;
+                root.bt.selectedAdapterId = modelData.adapterId;
+            }
+        }
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: !!root.bt.error || !!root.bt.notice
+        text: root.bt.error || root.bt.notice
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        font.family: Tokens.fontUi
+        font.pixelSize: Tokens.textXs
+        color: root.bt.error ? Tokens.error : Tokens.muted
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: !root.bt.adapter?.enabled
+        text: root.bt.adapter ? "Bluetooth desligado" : "Conecte um adaptador e verifique o serviço Bluetooth."
+        wrapMode: Text.Wrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
         color: Tokens.dim
     }
-
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
-        visible: root.adapter !== null && (root.adapter?.enabled ?? false)
-        spacing: Tokens.spacing1
-
-        Repeater {
-            model: root.devices.slice(0, 8)
-
-            Rectangle {
-                required property var modelData
+        visible: root.bt.adapter?.enabled ?? false
+        Button {
+            Layout.fillWidth: true
+            text: root.bt.scanOwner ? "Parar busca" : root.bt.adapter?.discovering ? "Busca em andamento" : "Buscar dispositivos"
+            enabled: !root.bt.busy && (!!root.bt.scanOwner || !root.bt.adapter?.discovering)
+            onClicked: root.bt.scan()
+        }
+        Button {
+            text: "Emparelhar…"
+            accessibleName: "Emparelhar com autenticação no Blueman"
+            enabled: !root.bt.managerRunning && !root.bt.busy
+            onClicked: root.bt.openManager()
+        }
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: (root.bt.adapter?.enabled ?? false) && root.bt.devices.length === 0
+        text: root.bt.adapter?.discovering ? "Procurando dispositivos próximos…" : "Nenhum dispositivo. Inicie uma busca ou abra o Blueman."
+        wrapMode: Text.Wrap
+        font.family: Tokens.fontUi
+        font.pixelSize: Tokens.textXs
+        color: Tokens.dim
+    }
+    Repeater {
+        model: root.bt.adapter?.enabled ? root.bt.devices : []
+        ColumnLayout {
+            id: deviceRow
+            required property var modelData
+            readonly property bool pending: root.bt.pendingDevice === modelData
+            readonly property bool transitional: modelData.state === BluetoothDeviceState.Connecting
+                || modelData.state === BluetoothDeviceState.Disconnecting || modelData.pairing
+            Layout.fillWidth: true
+            spacing: Tokens.spacing1
+            RowLayout {
                 Layout.fillWidth: true
-                implicitHeight: Tokens.spacing8
-                radius: Tokens.radiusSm
-                activeFocusOnTab: true
-                color: btMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                border.width: activeFocus ? 1 : 0
-                border.color: Accent.accent
-                Accessible.role: Accessible.Button
-                Accessible.name: (modelData.connected ? "Disconnect " : "Connect ") + modelData.name
-
-                function activate() {
-                    modelData.connected ? modelData.disconnect() : modelData.connect();
+                spacing: Tokens.spacing2
+                Glyph {
+                    text: "\u{f00af}"
+                    size: Tokens.iconSm
+                    color: deviceRow.modelData.connected ? Accent.accent : Tokens.muted
                 }
-
-                Keys.onReturnPressed: activate()
-                Keys.onSpacePressed: activate()
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Tokens.spacing2
-                    anchors.rightMargin: Tokens.spacing2
-                    spacing: Tokens.spacing2
-
-                    Glyph {
-                        text: "\u{f00af}"
-                        size: Tokens.iconSm
-                        color: modelData.connected ? Accent.accent : Tokens.muted
-                    }
-
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
                     Text {
-                        renderType: Text.NativeRendering
                         Layout.fillWidth: true
-                        text: modelData.name
+                        text: root.bt.label(deviceRow.modelData)
+                        textFormat: Text.PlainText
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
-                        color: modelData.connected ? Tokens.text : Tokens.muted
+                        color: Tokens.text
                         elide: Text.ElideRight
                     }
-
-                    // Most devices never report battery; showing 0% for those
-                    // would read as a flat headset rather than as no data.
                     Text {
-                        renderType: Text.NativeRendering
-                        visible: (modelData.battery ?? 0) > 0
-                        text: Math.round((modelData.battery ?? 0) * 100) + "%"
+                        Layout.fillWidth: true
+                        text: deviceRow.modelData.blocked ? "Bloqueado" : deviceRow.modelData.pairing ? "Emparelhando…"
+                            : deviceRow.modelData.state === BluetoothDeviceState.Connecting ? "Conectando…"
+                            : deviceRow.modelData.state === BluetoothDeviceState.Disconnecting ? "Desconectando…"
+                            : deviceRow.modelData.connected ? "Conectado" : deviceRow.modelData.paired ? "Emparelhado" : "Não emparelhado"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.dim
-                    }
-
-                    Glyph {
-                        visible: modelData.connected
-                        text: "\u{f012c}"
-                        size: Tokens.iconSm
-                        color: Accent.accent
+                        elide: Text.ElideRight
                     }
                 }
-
-                MouseArea {
-                    id: btMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: parent.activate()
+                Text {
+                    visible: deviceRow.modelData.batteryAvailable ?? false
+                    text: Math.round((deviceRow.modelData.battery ?? 0) * 100) + "%"
+                    font.family: Tokens.fontUi
+                    font.pixelSize: Tokens.textXs
+                    color: Tokens.dim
+                }
+                Button {
+                    text: "···"
+                    accessibleName: "Opções de " + root.bt.label(deviceRow.modelData)
+                    onClicked: { root.forgetTarget = null; root.detailsDevice = root.detailsDevice === deviceRow.modelData ? null : deviceRow.modelData; }
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.detailsDevice === deviceRow.modelData
+                Text {
+                    Layout.fillWidth: true
+                    text: deviceRow.modelData.address || "Endereço indisponível"
+                    font.family: Tokens.fontUi
+                    font.pixelSize: Tokens.textXs
+                    color: Tokens.dim
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Button {
+                        Layout.fillWidth: true
+                        text: deviceRow.pending && root.bt.pendingAction === "connect" ? "Cancelar conexão"
+                            : !deviceRow.modelData.paired ? "Emparelhar no Blueman"
+                            : deviceRow.modelData.connected ? "Desconectar" : "Conectar"
+                        enabled: !deviceRow.modelData.blocked && (!root.bt.busy || (deviceRow.pending && root.bt.pendingAction === "connect"))
+                            && (!deviceRow.transitional || deviceRow.pending)
+                        onClicked: {
+                            if (deviceRow.pending) root.bt.cancelConnection();
+                            else if (!deviceRow.modelData.paired) root.bt.openManager();
+                            else root.bt.begin(deviceRow.modelData, deviceRow.modelData.connected ? "disconnect" : "connect");
+                        }
+                    }
+                    Button {
+                        visible: deviceRow.modelData.paired
+                        text: "Esquecer…"
+                        enabled: !root.bt.busy && !deviceRow.transitional
+                        onClicked: root.forgetTarget = deviceRow.modelData
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.forgetTarget === deviceRow.modelData
+                    text: "Remover o emparelhamento? Será necessário autenticar este dispositivo novamente."
+                    wrapMode: Text.Wrap
+                    font.family: Tokens.fontUi
+                    font.pixelSize: Tokens.textXs
+                    color: Tokens.muted
+                }
+                RowLayout {
+                    visible: root.forgetTarget === deviceRow.modelData
+                    Button { text: "Cancelar"; onClicked: root.forgetTarget = null }
+                    Button {
+                        text: "Confirmar remoção"
+                        enabled: !root.bt.busy
+                        onClicked: { root.bt.begin(deviceRow.modelData, "forget"); root.forgetTarget = null; }
+                    }
                 }
             }
         }
-    }
-
-    Button {
-        Layout.alignment: Qt.AlignRight
-        visible: root.adapter !== null && (root.adapter?.enabled ?? false)
-        text: "Pair device"
-        accessibleName: "Pair Bluetooth device"
-        onClicked: Quickshell.execDetached([
-            "sh", "-c",
-            "if command -v blueman-manager >/dev/null 2>&1; then blueman-manager; else notify-send 'Bluetooth pairing unavailable' 'Install blueman to pair new devices from Hyprveil.'; fi"
-        ])
     }
 }

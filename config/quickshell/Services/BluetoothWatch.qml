@@ -50,7 +50,7 @@ Item {
             id: watcher
             required property var modelData
 
-            readonly property string label: modelData.name ?? modelData.address ?? "Device"
+            readonly property string label: modelData.name || modelData.address || "Device"
             readonly property bool connected: modelData.connected
             readonly property real battery: modelData.battery ?? 0
 
@@ -90,9 +90,8 @@ Item {
 
             onBatteryChanged: {
                 if (!primed || !connected) return;
-                // Zero means "does not report", not "flat" — most devices never
-                // report at all, and warning about them would be constant.
-                if (battery <= 0) return;
+                // BlueZ exposes availability separately: 0% is a valid reading.
+                if (!modelData.batteryAvailable) return;
 
                 if (batteryStage >= 0
                     && battery > root.batteryThresholds[0] + 0.05) {

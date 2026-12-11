@@ -6,6 +6,7 @@ import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import ".."
+import "../Services" as Services
 
 RowLayout {
     id: root
@@ -21,9 +22,9 @@ RowLayout {
     }
 
     BarAction {
-        readonly property var adapter: Bluetooth.defaultAdapter
+        readonly property var adapter: Services.BluetoothService.adapter
         readonly property var connected:
-            Bluetooth.devices.values.filter(d => d.connected)
+            Services.BluetoothService.devices.filter(d => d.connected)
 
         visible: adapter !== null && (!root.compact || connected.length > 0)
         glyph: !adapter?.enabled ? "\u{f00b2}"
@@ -34,9 +35,9 @@ RowLayout {
         tooltip: {
             if (!adapter?.enabled) return "Bluetooth off";
             if (connected.length === 0) return "Bluetooth on";
-            return connected.map(d => d.battery > 0
-                ? `${d.name} (${Math.round(d.battery * 100)}%)`
-                : d.name).join("\n");
+            return connected.map(d => d.batteryAvailable
+                ? `${Services.BluetoothService.label(d)} (${Math.round(d.battery * 100)}%)`
+                : Services.BluetoothService.label(d)).join("\n");
         }
         accessibleName: tooltip
         onClicked: root.toggleSection("bluetooth")
@@ -44,12 +45,12 @@ RowLayout {
 
     BarAction {
         readonly property var wifiDevice:
-            Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+            Services.Network.device
 
-        glyph: wifiDevice !== null && !Networking.wifiEnabled
+        glyph: wifiDevice !== null && !Services.Network.enabled
             ? "\u{f092f}" : "\u{f05a9}"
         tooltip: wifiDevice === null ? "Network" :
-            Networking.wifiEnabled ? "Wi-Fi" : "Wi-Fi off"
+            Services.Network.enabled ? "Wi-Fi" : "Wi-Fi off"
         active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "wifi"
         onClicked: root.toggleSection("wifi")
     }

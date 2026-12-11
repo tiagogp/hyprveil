@@ -19,6 +19,8 @@ trap 'rm -rf "$TMP"' EXIT
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 ok() { printf 'OK: %s\n' "$*"; }
 
+export HYPRVEIL_STATE_HOME="$TMP/state"
+mkdir -p "$HYPRVEIL_STATE_HOME"
 LOCK="$REPO/config/hypr/scripts/lock.sh"
 [ -x "$LOCK" ] || fail "missing or non-executable config/hypr/scripts/lock.sh"
 
@@ -72,6 +74,19 @@ elapsed=$(( $(date +%s) - start ))
 [ "$elapsed" -lt 15 ] || fail "a hung shell was not timed out promptly (${elapsed}s)"
 ok "every unconfirmed lock path falls back to hyprlock, including a hang"
 
+# A request is not a compositor acknowledgement. Poll, do not stack a second
+# locker while the asynchronous acknowledgement is on its way.
+# shellcheck disable=SC2016
+mock_qs 'if [ "$4" = lock ]; then printf locking; else printf locked; fi'
+out=$(run_lock)
+[ -z "$out" ] || fail "an asynchronously confirmed lock ran the fallback (got: $out)"
+mock_qs 'printf locking'
+start=$(date +%s)
+out=$(run_lock)
+[ "$out" = HYPRLOCK_RAN ] || fail "a never-confirmed request reported success (got: $out)"
+[ "$(( $(date +%s) - start ))" -lt 12 ] || fail "pending acknowledgement exceeded its time budget"
+ok "only a compositor-confirmed lock succeeds, with a bounded acknowledgement wait"
+
 # --- the shell confirms ---
 mock_qs 'printf locked'
 out=$(run_lock)
@@ -85,6 +100,35 @@ out=$(run_lock)
     || fail "with no locker available lock.sh must exit non-zero, not report success (got: $out)"
 grep -q 'NOT locked' "$TMP/err" || fail "the unlockable session was not reported loudly"
 ok "an unlockable session fails loudly instead of reporting success"
+
+# Fallback mirrors the selected wallpaper without inserting its name into
+# Hyprlang or changing the user config. Mock locker inspects the private alias.
+export HYPRVEIL_HYPRLOCK_CONFIG="$TMP/hyprlock.conf"
+printf 'background {\n    path = screenshot\n}\n' > "$HYPRVEIL_HYPRLOCK_CONFIG"
+cp "$HYPRVEIL_HYPRLOCK_CONFIG" "$TMP/original.conf"
+image="$TMP/Ateliê # image?.png"
+printf fake-image > "$image"
+jq -nc --arg image "$image" '{lock:{wallpaperPath:$image}}' > "$HYPRVEIL_STATE_HOME/settings.json"
+cat > "$TMP/hyprlock" <<'MOCK'
+#!/usr/bin/env bash
+[ "$1" = --config ] || exit 3
+alias_path=$(awk '$1 == "path" {print $3}' "$2")
+[ "$(cat "$alias_path")" = fake-image ] || exit 4
+printf '%s' "$2" > "$HYPRVEIL_STATE_HOME/transient-config"
+printf HYPRLOCK_RAN
+MOCK
+chmod +x "$TMP/hyprlock"
+out=$(run_lock)
+[ "$out" = HYPRLOCK_RAN ] || fail "custom fallback wallpaper was not passed safely (got: $out)"
+cmp -s "$TMP/original.conf" "$HYPRVEIL_HYPRLOCK_CONFIG" || fail "fallback rewrote user config"
+[ ! -e "$(cat "$HYPRVEIL_STATE_HOME/transient-config")" ] || fail "fallback leaked its temporary config"
+# Empty custom setting follows the desktop instead of keeping a stale image.
+printf '{"lock":{"wallpaperPath":""}}' > "$HYPRVEIL_STATE_HOME/settings.json"
+jq -nc --arg image "$image" '{fallback:{path:$image}}' > "$HYPRVEIL_STATE_HOME/wallpapers.json"
+out=$(run_lock)
+[ "$out" = HYPRLOCK_RAN ] || fail "fallback did not follow desktop wallpaper"
+unset HYPRVEIL_HYPRLOCK_CONFIG
+ok "hyprlock wallpaper uses a private alias, follows desktop, preserves config and cleans up"
 
 # --- hyprlock already running ---
 printf '#!/usr/bin/env bash\nexit 0\n' > "$TMP/bin/pidof"

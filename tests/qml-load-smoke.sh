@@ -18,17 +18,22 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/hyprveil-qml-load.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 
+REQUIRE_RUNTIME=0
+[ "${1:-}" != --require-runtime ] || REQUIRE_RUNTIME=1
+skip() {
+    [ "$REQUIRE_RUNTIME" -eq 0 ] || fail "$*"
+    printf 'SKIP: %s\n' "$*" >&2
+    exit 0
+}
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 ok() { printf 'OK: %s\n' "$*"; }
 
 if ! command -v quickshell >/dev/null 2>&1; then
-    printf 'WARN: quickshell is unavailable; skipping the real QML load smoke test\n' >&2
-    exit 0
+    skip "quickshell is unavailable; real QML runtime was not tested"
 fi
 
 if [ -z "${WAYLAND_DISPLAY:-}" ]; then
-    printf 'WARN: no Wayland display is available; skipping the real QML load smoke test\n' >&2
-    exit 0
+    skip "no Wayland display; real QML runtime was not tested"
 fi
 
 mkdir -p "$TMP/home/.config" "$TMP/home/.local/state" "$TMP/runtime"
@@ -38,7 +43,10 @@ ln -s "$REPO/config/hypr" "$TMP/home/.config/hypr"
 
 LOG="$TMP/log.txt"
 status=0
-HOME="$TMP/home" XDG_STATE_HOME="$TMP/home/.local/state" XDG_RUNTIME_DIR="$TMP/runtime" \
+# Preserve access to the existing socket when isolating XDG_RUNTIME_DIR.
+DISPLAY_SOCKET="$WAYLAND_DISPLAY"
+[[ "$DISPLAY_SOCKET" == /* ]] || DISPLAY_SOCKET="${XDG_RUNTIME_DIR:?}/$DISPLAY_SOCKET"
+HOME="$TMP/home" WAYLAND_DISPLAY="$DISPLAY_SOCKET" XDG_STATE_HOME="$TMP/home/.local/state" XDG_RUNTIME_DIR="$TMP/runtime" \
     timeout 5 quickshell -p "$TMP/home/.config/quickshell" >"$LOG" 2>&1 || status=$?
 
 # 124 is timeout(1) killing a process that was still alive at the deadline —
@@ -47,8 +55,7 @@ HOME="$TMP/home" XDG_STATE_HOME="$TMP/home/.local/state" XDG_RUNTIME_DIR="$TMP/r
 # load failure.
 if [ "$status" -ne 124 ]; then
     if grep -Eq 'Failed to create wl_display|could not connect to display|no Qt platform plugin could be initialized' "$LOG"; then
-        printf 'WARN: quickshell could not start in this graphical environment; skipping the real QML load smoke test\n' >&2
-        exit 0
+        skip "quickshell could not start in this graphical environment"
     fi
     cat "$LOG" >&2
     fail "quickshell exited $status before the timeout instead of staying up"
@@ -56,7 +63,7 @@ fi
 
 grep -q 'Configuration Loaded' "$LOG" \
     || { cat "$LOG" >&2; fail "log never reported Configuration Loaded"; }
-grep -q 'ERROR' "$LOG" && { cat "$LOG" >&2; fail "quickshell logged an ERROR while loading"; }
+grep -Eq 'ERROR|ReferenceError|TypeError|Unable to assign|Binding loop|Cannot assign|is not a type|is not installed' "$LOG" && { cat "$LOG" >&2; fail "quickshell logged an ERROR while loading"; }
 
 # The scripts every new singleton shells out to (doctor.sh, settings-store.sh,
 # notification-store.sh) must actually be found and runnable, not merely

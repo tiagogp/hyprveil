@@ -1,153 +1,301 @@
-// Wi-Fi networks.
-//
-// UNVERIFIED ON THE DEVELOPMENT MACHINE: it has no Wi-Fi adapter (ethernet
-// only), so only the "no adapter" branch below has actually been exercised. The
-// API shapes come from Quickshell.Networking's qmltypes, not from guesswork, but
-// the populated path needs a real run on wireless hardware.
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Networking
 import ".."
+import "../Services" as Services
 
 Section {
     id: root
     glyph: "\u{f05a9}"
     title: "Wi-Fi"
+    property bool active: false
+    property bool revealPassword: false
+    property var forgetCandidate: null
 
-    readonly property var device:
-        Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property var networks: {
-        if (!device?.networks) return [];
-        // Strongest first, unnamed hidden APs dropped — the same ordering and
-        // filter the AGS list used, because signal order is the only ranking a
-        // person can act on.
-        return device.networks.values
-            .filter(n => n.name && n.name.length > 0)
-            .sort((a, b) => b.signalStrength - a.signalStrength);
+    function clearPassword() { if (password) password.text = ""; revealPassword = false; }
+    function submitPassword() {
+        const secret = password.text;
+        clearPassword();
+        Services.Network.submitPassword(secret);
+    }
+    onActiveChanged: {
+        clearPassword(); forgetCandidate = null;
+        Services.Network.active = active;
+    }
+    Component.onCompleted: Services.Network.active = active
+    Component.onDestruction: Services.Network.active = false
+    Connections {
+        target: Services.Network
+        function onPasswordNetworkChanged() {
+            root.clearPassword();
+            if (Services.Network.passwordNetwork && root.active)
+                Qt.callLater(() => password.forceActiveFocus());
+        }
+        function onDeviceChanged() { root.clearPassword(); root.forgetCandidate = null; }
     }
 
-    Toggle {
-        Layout.alignment: Qt.AlignRight
-        visible: root.device !== null
-        accessibleName: "Wi-Fi"
-        checked: Networking.wifiEnabled
-        onToggled: value => Networking.wifiEnabled = value
-    }
-
-    Text {
-        renderType: Text.NativeRendering
+    RowLayout {
         Layout.fillWidth: true
-        visible: root.device === null || !Networking.wifiEnabled
-        text: root.device === null ? "No Wi-Fi adapter" : "Wi-Fi is off"
+        Text {
+            Layout.fillWidth: true
+            text: Services.Network.enabled ? "Wi-Fi ativado" : "Wi-Fi desativado"
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.muted
+        }
+        Toggle {
+            visible: Services.Network.devices.length > 0
+            accessibleName: "Wi-Fi"
+            checked: Services.Network.enabled
+            onToggled: value => Services.Network.setEnabled(value)
+        }
+    }
+    Repeater {
+        model: Services.Network.devices.length > 1 ? Services.Network.devices : []
+        Button {
+            required property var modelData
+            Layout.fillWidth: true
+            text: modelData.name
+            accessibleName: "Adaptador Wi-Fi " + modelData.name
+            primary: Services.Network.device === modelData
+            onClicked: Services.Network.selectDevice(modelData.name)
+        }
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: !Services.Network.device || !Services.Network.hardwareEnabled
+        text: !Services.Network.device ? "Nenhum adaptador Wi-Fi disponível."
+            : "Wi-Fi bloqueado pelo hardware ou modo avião."
+        wrapMode: Text.WordWrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
         color: Tokens.dim
     }
-
+    Text {
+        Layout.fillWidth: true
+        visible: text.length > 0
+        text: Services.Network.error || Services.Network.message
+        textFormat: Text.PlainText
+        wrapMode: Text.WordWrap
+        font.family: Tokens.fontUi
+        font.pixelSize: Tokens.textXs
+        color: Services.Network.error ? Tokens.warning : Tokens.muted
+    }
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.maximumHeight: 220
-        visible: root.device !== null && Networking.wifiEnabled
-        spacing: Tokens.spacing1
-
-        Repeater {
-            model: root.networks.slice(0, 8)
-
-            Rectangle {
-                required property var modelData
+        visible: Services.Network.passwordNetwork !== null
+        spacing: Tokens.spacing2
+        Text {
+            Layout.fillWidth: true
+            text: "Senha de " + (Services.Network.passwordNetwork?.name ?? "")
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.text
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: Tokens.iconHit
+            radius: Tokens.radiusSm
+            color: Qt.rgba(1, 1, 1, 0.06)
+            border.width: 1
+            border.color: password.activeFocus ? Accent.accent : Qt.rgba(1, 1, 1, Tokens.elev0Border)
+            TextInput {
+                id: password
+                objectName: "wifiPassword"
+                anchors.fill: parent
+                anchors.margins: Tokens.spacing2
+                verticalAlignment: TextInput.AlignVCenter
+                font.family: Tokens.fontUi
+                font.pixelSize: Tokens.textXs
+                color: Tokens.text
+                echoMode: root.revealPassword ? TextInput.Normal : TextInput.Password
+                passwordMaskDelay: 0
+                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                selectByMouse: true
+                clip: true
+                Accessible.role: Accessible.EditableText
+                Accessible.name: "Senha da rede Wi-Fi"
+                Keys.onReturnPressed: if (text.length > 0) root.submitPassword()
+                Keys.onEscapePressed: { root.clearPassword(); Services.Network.cancelPassword(); }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
                 Layout.fillWidth: true
-                implicitHeight: Tokens.spacing8
+                text: "Mostrar senha"
+                font.family: Tokens.fontUi
+                font.pixelSize: Tokens.textXs
+                color: Tokens.muted
+            }
+            Toggle {
+                accessibleName: "Mostrar senha Wi-Fi"
+                checked: root.revealPassword
+                onToggled: value => root.revealPassword = value
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Button {
+                Layout.fillWidth: true
+                text: "Cancelar"
+                onClicked: { root.clearPassword(); Services.Network.cancelPassword(); }
+            }
+            Button {
+                Layout.fillWidth: true
+                text: "Conectar"
+                primary: true
+                enabled: password.text.length > 0 && !Services.Network.busy
+                onClicked: root.submitPassword()
+            }
+        }
+    }
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: Services.Network.enabled && Services.Network.hardwareEnabled
+        spacing: Tokens.spacing1
+        Repeater {
+            model: Services.Network.networks
+            Rectangle {
+                id: row
+                required property var modelData
+                readonly property bool pending: Services.Network.busy && Services.Network.target === modelData
+                Layout.fillWidth: true
+                implicitHeight: Tokens.iconHit + Tokens.spacing1
                 radius: Tokens.radiusSm
                 activeFocusOnTab: true
-                color: rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
                 border.width: activeFocus ? 1 : 0
                 border.color: Accent.accent
+                opacity: Services.Network.busy && !pending ? 0.55 : 1
                 Accessible.role: Accessible.Button
-                Accessible.name: "Connect to Wi-Fi network " + modelData.name
-
+                Accessible.name: modelData.name + (modelData.connected ? ", desconectar" : ", conectar")
+                Accessible.onPressAction: activate()
                 function activate() {
-                    if (modelData.known || modelData.security === WifiSecurityType.Open)
-                        modelData.connect(null);
-                    else
-                        Quickshell.execDetached([
-                            "sh", "-c",
-                            "if command -v nmcli >/dev/null 2>&1; then nmcli device wifi connect \"$1\"; else notify-send 'Wi-Fi connection unavailable' 'Install NetworkManager/nmcli to connect to secured networks from Hyprveil.'; fi",
-                            "hyprveil-wifi-connect", modelData.name
-                        ]);
+                    if (!modelData) return;
+                    root.clearPassword(); root.forgetCandidate = null;
+                    if (pending && Services.Network.operation === "connect") Services.Network.cancel();
+                    else if (!Services.Network.busy) {
+                        if (modelData.connected) Services.Network.disconnectNetwork(modelData);
+                        else Services.Network.connectNetwork(modelData);
+                    }
                 }
-
                 Keys.onReturnPressed: activate()
                 Keys.onSpacePressed: activate()
-
+                MouseArea {
+                    id: mouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: row.activate()
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Tokens.spacing2
                     anchors.rightMargin: Tokens.spacing2
                     spacing: Tokens.spacing2
-
                     Glyph {
-                        // Five buckets, matching the glyph ramp the AGS list used.
-                        text: {
-                            const s = modelData.signalStrength;
-                            if (s >= 0.8) return "\u{f0928}";
-                            if (s >= 0.6) return "\u{f0925}";
-                            if (s >= 0.4) return "\u{f0922}";
-                            if (s >= 0.2) return "\u{f091f}";
-                            return "\u{f092f}";
-                        }
+                        text: modelData.signalStrength >= 0.6 ? "\u{f0928}" : "\u{f0922}"
                         size: Tokens.iconSm
                         color: modelData.connected ? Accent.accent : Tokens.muted
                     }
-
-                    Text {
-                        renderType: Text.NativeRendering
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: modelData.name
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textXs
-                        color: modelData.connected ? Tokens.text : Tokens.muted
-                        elide: Text.ElideRight
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                            color: modelData.connected ? Tokens.text : Tokens.muted
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: row.pending ? (Services.Network.operation === "connect"
+                                    ? "Conectando · clique para cancelar"
+                                    : Services.Network.operation === "disconnect" ? "Desconectando…" : "Removendo rede…")
+                                : modelData.connected ? "Conectado · clique para desconectar"
+                                : modelData.known ? "Rede salva"
+                                : modelData.security === WifiSecurityType.Open ? "Rede aberta" : "Rede protegida"
+                            elide: Text.ElideRight
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                            color: Tokens.dim
+                        }
                     }
-
-                    Glyph {
-                        visible: modelData.security !== WifiSecurityType.Open
-                        text: "\u{f033e}"
-                        size: Tokens.iconSm
-                        color: Tokens.dim
+                    Button {
+                        visible: (modelData.known ?? false) && !Services.Network.busy
+                        text: "Esquecer"
+                        accessibleName: "Esquecer rede " + modelData.name
+                        onClicked: root.forgetCandidate = modelData
                     }
-
-                    Glyph {
-                        visible: modelData.connected
-                        text: "\u{f012c}"
-                        size: Tokens.iconSm
-                        color: Accent.accent
-                    }
-                }
-
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    // A known network connects in-process. An unknown secured one
-                    // needs a passphrase, and rather than build a password field
-                    // that has to be as careful as the system's, this hands off to
-                    // nmcli — which triggers NetworkManager's own secret agent.
-                    // The AGS panel shelled out for exactly this reason.
-                    onClicked: parent.activate()
                 }
             }
         }
     }
-
     Text {
-        renderType: Text.NativeRendering
         Layout.fillWidth: true
-        visible: root.device !== null && Networking.wifiEnabled && root.networks.length === 0
-        text: "No networks found"
+        visible: Services.Network.device !== null && Services.Network.enabled
+            && Services.Network.hardwareEnabled && Services.Network.networks.length === 0
+        text: root.active ? "Procurando redes próximas… Redes ocultas: use Conexões avançadas."
+            : "Abra o painel para procurar redes."
+        wrapMode: Text.WordWrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
         color: Tokens.dim
+    }
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: root.forgetCandidate !== null
+        Text {
+            Layout.fillWidth: true
+            text: "Remover a rede salva " + (root.forgetCandidate?.name ?? "") + "?"
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.muted
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Button { Layout.fillWidth: true; text: "Cancelar"; onClicked: root.forgetCandidate = null }
+            Button {
+                Layout.fillWidth: true
+                text: "Esquecer"
+                enabled: !Services.Network.busy
+                onClicked: {
+                    const network = root.forgetCandidate;
+                    root.forgetCandidate = null;
+                    Services.Network.forgetNetwork(network);
+                }
+            }
+        }
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: text.length > 0
+        text: Services.Network.connectivityMessage
+        wrapMode: Text.WordWrap
+        font.family: Tokens.fontUi
+        font.pixelSize: Tokens.textXs
+        color: Tokens.warning
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        Button {
+            visible: Services.Network.connectivityMessage.length > 0
+            Layout.fillWidth: true
+            text: "Verificar internet"
+            onClicked: Services.Network.backend.checkConnectivity()
+        }
+        Button {
+            Layout.fillWidth: true
+            text: "Conexões avançadas"
+            onClicked: Services.Network.openAdvanced()
+        }
     }
 }

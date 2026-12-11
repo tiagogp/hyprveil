@@ -21,6 +21,7 @@ defaults() {
         version: $v,
         bar: { workspacesMode: "dynamic", layout: "islands" },
         dock: { autohide: false },
+        lock: { wallpaperPath: "" },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,
@@ -50,7 +51,10 @@ merge_defaults() {
     jq -c --slurpfile d <(defaults) '. as $stored | $d[0] * $stored |
         if (.bar | type) == "object" then . else .bar = $d[0].bar end |
         if .bar.layout == "islands" or .bar.layout == "continuous" then .
-        else .bar.layout = "islands" end' <<<"$1" 2>/dev/null
+        else .bar.layout = "islands" end |
+        if (.lock | type) == "object" then . else .lock = $d[0].lock end |
+        if (.lock.wallpaperPath | type) == "string" then .
+        else .lock.wallpaperPath = "" end' <<<"$1" 2>/dev/null
 }
 
 migrate() {
@@ -112,6 +116,14 @@ cmd_set() {
          else true end)
         else true end' <<<"$json" >/dev/null 2>&1 \
         || { message "settings-store.sh set: bar.layout must be islands or continuous"; exit 1; }
+    jq -e 'if has("lock") then
+        (.lock | type) == "object" and
+        (if (.lock | type) == "object" and (.lock | has("wallpaperPath"))
+         then (.lock.wallpaperPath | type == "string" and
+            (. == "" or (startswith("/") and (test("[\u0000-\u001f\u007f]") | not))))
+         else true end)
+        else true end' <<<"$json" >/dev/null 2>&1 \
+        || { message "settings-store.sh set: lock.wallpaperPath must be an absolute path or empty"; exit 1; }
     # mkdir BEFORE the subshell: `(...) 200>"$LOCK_FILE"` opens that redirect
     # in the CURRENT shell before the subshell body ever runs, so on a
     # brand-new install (nothing has called `get` yet) the open failed with

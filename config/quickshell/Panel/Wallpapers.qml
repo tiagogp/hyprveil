@@ -26,6 +26,7 @@ Scope {
     property var outputs: []
     // "" means every monitor, matching what wallpaper.sh apply expects.
     property string target: ""
+    property string purpose: "desktop"
     property string fit: "cover"
     property string status: ""
     // The staged choice. Picking a tile only stages it; nothing reaches
@@ -83,6 +84,11 @@ Scope {
     function apply() {
         if (root.selected === "")
             return;
+        if (root.purpose === "lock") {
+            Settings.set({lock: {wallpaperPath: root.selected}});
+            root.open = false;
+            return;
+        }
         Quickshell.execDetached([
             Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper.sh",
             "apply", root.selected, root.target, root.fit
@@ -245,7 +251,39 @@ Scope {
                     }
                 }
 
+                Segmented {
+                    accessibleName: "Wallpaper destination"
+                    options: ["Desktop", "Lock screen"]
+                    values: ["desktop", "lock"]
+                    current: root.purpose
+                    onPicked: v => root.purpose = v
+                }
+
                 RowLayout {
+                    visible: root.purpose === "lock"
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing2
+                    Text {
+                        Layout.fillWidth: true
+                        text: (Settings.data.lock?.wallpaperPath ?? "") === ""
+                            ? "Following desktop wallpaper" : "Custom lock wallpaper"
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        color: Tokens.dim
+                        elide: Text.ElideRight
+                    }
+                    Button {
+                        text: "Follow desktop"
+                        enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
+                        onClicked: {
+                            Settings.set({lock: {wallpaperPath: ""}});
+                            root.open = false;
+                        }
+                    }
+                }
+
+                RowLayout {
+                    visible: root.purpose === "desktop"
                     Layout.fillWidth: true
                     spacing: Tokens.spacing2
 
@@ -285,14 +323,16 @@ Scope {
                     Layout.preferredHeight: Math.min(contentHeight, 400)
                     visible: root.images.length > 0
                     clip: true
-                    cellWidth: 192
+                    id: imageGrid
+                    readonly property int columns: Math.max(1, Math.floor(width / 176))
+                    cellWidth: width / columns
                     cellHeight: 132
                     model: root.images
 
                     delegate: Item {
                         required property string modelData
                         readonly property bool chosen: root.selected === modelData
-                        width: 192
+                        width: imageGrid.cellWidth
                         height: 132
 
                         Rectangle {
@@ -324,7 +364,7 @@ Scope {
                             Image {
                                 anchors.fill: parent
                                 anchors.margins: tileFrame.imageInset
-                                source: "file://" + modelData
+                                source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
                                 sourceSize.width: 176
                                 sourceSize.height: 99
                                 asynchronous: true

@@ -77,7 +77,10 @@ hv_install_group required "Hyprland lock, idle, and wallpaper services" "solopas
 
 hv_install_group optional "color picker shortcut" "solopasha/hyprland" hyprpicker
 
-hv_install_group optional "Bluetooth status and manager" - bluez blueman
+# Install the supported backends and on-demand editors. Do not switch network
+# managers or enable radios/services here: report their readiness in doctor.sh.
+hv_install_group required "Wi-Fi and Bluetooth integration" - \
+    NetworkManager nm-connection-editor bluez blueman || STAGE_FAIL=1
 
 hv_install_group required "Waybar helper and desktop-entry dock runtime" - jq util-linux glib2
 

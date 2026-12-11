@@ -19,6 +19,11 @@ clones pull these changes in.
 
 ### Fixed
 
+- The lock IPC waits for the compositor's secure acknowledgement instead of
+  reporting success immediately after requesting the lock.
+- The QML runtime smoke test preserves the Wayland socket when isolating state;
+  its `--require-runtime` mode fails on missing prerequisites.
+
 - Popup surfaces now honor the preferred monitor, with a focus/first-output
   fallback when a connector is absent. The launcher and calendar align with
   the output center; short control-center panels scroll below a fixed header.
@@ -33,6 +38,14 @@ clones pull these changes in.
   (it had no effect without `dim_inactive = true`).
 
 ### Added
+
+- Native NetworkManager Wi-Fi controls and BlueZ adapter/device management,
+  bounded discovery, error feedback and on-demand advanced editors. Bluetooth
+  PIN pairing uses the current Blueman manager's authentication agent.
+- Super/Super+Space search with bounded Rofi fallback, one brief session-entry
+  signature, and independent desktop/session-lock wallpaper choices.
+- Parallel service behavior tests in a real Qt engine with mocked backends,
+  plus isolated connectivity readiness and launcher fallback tests.
 
 - Ateliê graphite glass, Geist UI typography, compact terminal padding and
   softer 220ms modal motion. Inner cards avoid separate shadow textures.

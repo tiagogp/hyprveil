@@ -61,4 +61,23 @@ wait "$second"
     and .modules.calmMode' >/dev/null \
     || fail "concurrent writers lost a preference"
 
+"$STORE" get | jq -e '.lock.wallpaperPath == ""' >/dev/null \
+    || fail "lock wallpaper default no longer follows desktop"
+"$STORE" set '{"lock":{"wallpaperPath":"/tmp/Ateliê image.png"}}'
+"$STORE" set '{"bar":{"layout":"islands"}}'
+"$STORE" get | jq -e '.lock.wallpaperPath == "/tmp/Ateliê image.png" and .bar.layout == "islands"' >/dev/null \
+    || fail "an unrelated setting lost the custom lock wallpaper"
+before=$(cat "$HYPRVEIL_STATE_HOME/settings.json")
+for patch in '{"lock":null}' '{"lock":{"wallpaperPath":12}}' '{"lock":{"wallpaperPath":"relative.png"}}' '{"lock":{"wallpaperPath":"/tmp/a\nb"}}'; do
+    if "$STORE" set "$patch" 2>/dev/null; then fail "invalid lock wallpaper patch was accepted: $patch"; fi
+    [ "$before" = "$(cat "$HYPRVEIL_STATE_HOME/settings.json")" ] || fail "invalid lock patch mutated settings"
+done
+"$STORE" set '{"lock":{"wallpaperPath":""}}'
+"$STORE" get | jq -e '.lock.wallpaperPath == ""' >/dev/null || fail "lock wallpaper reset failed"
+for legacy in 'null' '"old"' '{"wallpaperPath":12}'; do
+    jq --argjson lock "$legacy" '.lock = $lock' "$HYPRVEIL_STATE_HOME/settings.json" > "$TMP/legacy.json"
+    mv "$TMP/legacy.json" "$HYPRVEIL_STATE_HOME/settings.json"
+    "$STORE" get | jq -e '.lock.wallpaperPath == "" and .bar.layout == "islands"' >/dev/null \
+        || fail "legacy malformed lock settings were not normalized"
+done
 printf 'Settings smoke tests passed.\n'

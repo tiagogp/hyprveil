@@ -113,7 +113,7 @@ done < <(find "$REPO/scripts" "$REPO/tests" "$CONF" -type f -name '*.sh' -print 
 # hyprlock stays required even under Quickshell: it is the lock fallback that
 # hypr/scripts/lock.sh drops to whenever the shell cannot be confirmed.
 NEEDED="hyprctl kitty rofi hyprlock hypridle hyprpaper wlogout jq flock gio gtk-launch"
-OPTIONAL="grim slurp wl-copy cliphist playerctl bluetoothctl blueman-manager gnome-control-center hyprpicker rofimoji tesseract brightnessctl wf-recorder hyprsunset nautilus firefox code btop zsh starship qt6ct gsettings"
+OPTIONAL="grim slurp wl-copy cliphist playerctl nmcli nm-connection-editor bluetoothctl blueman-manager gnome-control-center hyprpicker rofimoji tesseract brightnessctl wf-recorder hyprsunset nautilus firefox code btop zsh starship qt6ct gsettings"
 notification_backend=$(hv_notification_backend || true)
 case "$notification_backend" in
     quickshell) NEEDED="$NEEDED quickshell qs" ;;

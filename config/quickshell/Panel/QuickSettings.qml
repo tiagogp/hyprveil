@@ -210,6 +210,7 @@ Scope {
                         spacing: Tokens.spacing2
 
                         WifiSection {
+                            active: root.open && (root.view === "all" || root.view === "wifi")
                             Layout.fillWidth: true
                             visible: root.view === "all" || root.view === "wifi"
                             // The panel header already reads "Wi-Fi" in this mode;
@@ -217,6 +218,7 @@ Scope {
                             showHeader: root.view !== "wifi"
                         }
                         BluetoothSection {
+                            active: root.open && (root.view === "all" || root.view === "bluetooth")
                             Layout.fillWidth: true
                             visible: root.view === "all" || root.view === "bluetooth"
                             // Same reasoning: contextual view titles itself already.

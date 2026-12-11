@@ -20,8 +20,10 @@ import "Osd"
 import "Overview"
 import "Launcher"
 import "Session"
+import "Welcome"
 
 ShellRoot {
+    Welcome {}
     // One bar and one dock per monitor. Variants re-instantiates its delegate
     // for each entry, so hotplugging a display is handled by the model changing
     // rather than by any code of ours.
