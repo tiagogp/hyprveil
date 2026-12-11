@@ -42,9 +42,9 @@ Singleton {
     // ---------------------------------------------------------------------
     // Type
     // ---------------------------------------------------------------------
-    readonly property string fontUi:      "JetBrains Mono"
+    readonly property string fontUi:      "Geist"
     readonly property string fontUiIcons: "Symbols Nerd Font"
-    readonly property string fontMono:    "IBM Plex Mono"
+    readonly property string fontMono:    "Fira Code"
 
     readonly property int text2xs: 11
     readonly property int textXs:  12
@@ -76,38 +76,37 @@ Singleton {
     // Elevation — surface alpha, hairline opacity, and shadow move TOGETHER.
     // Tiering alpha alone is why nothing read as layered before.
     //
-    // Tier 0 sits at 0.88 rather than a glassier 0.82 because 0.82 puts muted
-    // text at 4.05:1 over a bright wallpaper, under the 4.5:1 floor.
-    // ---------------------------------------------------------------------
-    readonly property real elev0Alpha:  0.88
-    readonly property real elev0Border: 0.10
+    // Body surfaces use graphite with brighter secondary text; see tokens.conf
+    // for the worst-case alpha/contrast budget. Blur belongs to the compositor.
+    readonly property real elev0Alpha:  0.78
+    readonly property real elev0Border: 0.06
 
-    readonly property real elev1Alpha:       0.92
-    readonly property real elev1Border:      0.08
-    readonly property int  elev1ShadowY:     8
-    readonly property int  elev1ShadowBlur:  30
-    readonly property real elev1ShadowAlpha: 0.35
+    readonly property real elev1Alpha:       0.84
+    readonly property real elev1Border:      0.05
+    readonly property int  elev1ShadowY:     4
+    readonly property int  elev1ShadowBlur:  16
+    readonly property real elev1ShadowAlpha: 0.18
 
-    readonly property real elev2Alpha:       0.96
-    readonly property real elev2Border:      0.14
-    readonly property int  elev2ShadowY:     12
-    readonly property int  elev2ShadowBlur:  40
-    readonly property real elev2ShadowAlpha: 0.45
+    readonly property real elev2Alpha:       0.78
+    readonly property real elev2Border:      0.08
+    readonly property int  elev2ShadowY:     8
+    readonly property int  elev2ShadowBlur:  28
+    readonly property real elev2ShadowAlpha: 0.28
 
-    readonly property real elev3Alpha:       0.96
-    readonly property real elev3Border:      0.16
-    readonly property int  elev3ShadowY:     20
-    readonly property int  elev3ShadowBlur:  60
-    readonly property real elev3ShadowAlpha: 0.55
+    readonly property real elev3Alpha:       0.82
+    readonly property real elev3Border:      0.10
+    readonly property int  elev3ShadowY:     10
+    readonly property int  elev3ShadowBlur:  32
+    readonly property real elev3ShadowAlpha: 0.32
 
-    readonly property int blurSize:   6
+    readonly property int blurSize:   8
     readonly property int blurPasses: 2
 
     // The bar and dock only, and the WORST CASE for them: what a pure white
     // strip under the bar needs to hold muted text at 4.5:1. Accent.chromeAlpha
     // is the measured value for the current wallpaper and is usually glassier;
     // this is the fallback when nothing has been measured. See tokens.conf.
-    readonly property real chromeAlpha: 0.68
+    readonly property real chromeAlpha: 0.80
 
     // ---------------------------------------------------------------------
     // Motion — milliseconds. Hyprland's deciseconds do not cross into QML.
@@ -122,7 +121,7 @@ Singleton {
     readonly property int dur1:  100
     readonly property int dur2:  150
     readonly property int dur2h: 200
-    readonly property int durModal: 280
+    readonly property int durModal: 220
     readonly property int dur3:  300
     readonly property int dur4:  400
 
@@ -134,26 +133,23 @@ Singleton {
     // list silently and animates linearly instead — no warning, no easing.
     readonly property var easeOut:      [0.16, 1, 0.3, 1, 1, 1]
     readonly property var easeModal:    [0.28, 0.72, 0, 1, 1, 1]
-    readonly property var easeStandard: [0.25, 0.1, 0.25, 1, 1, 1]
+    readonly property var easeStandard: [0.2, 0.8, 0.2, 1, 1, 1]
     readonly property var easeReduced:  [0.2, 0, 0, 1, 1, 1]
-    // Overshoot entrance for modal dialogs; see $ease-bloom-points. The first
-    // handle's y > 1 carries a transform past its target and back.
-    readonly property var easeBloom:    [0.34, 1.45, 0.6, 1, 1, 1]
+    // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
+    readonly property var easeBloom:    [0.16, 1, 0.3, 1, 1, 1]
 
     // ---------------------------------------------------------------------
     // Neutrals — fixed by design; only the accent moves. Mirrors
     // hypr/colors.conf, which QML cannot read.
     // ---------------------------------------------------------------------
-    readonly property color base:     "#09090b"
-    readonly property color surface:  "#121216"
-    readonly property color elevated: "#18181c"
-    readonly property color text:     "#c4c0b6"
-    readonly property color muted:    "#96969e"
-    // The mockup's own muted (#6E6E76), one tier below `muted`: not held to
-    // the 4.5:1 body-text floor because nothing here draws a paragraph in it —
-    // see neutrals.conf.
-    readonly property color dim:      "#6e6e76"
-    readonly property color hairline: "#2a2a31"
+    readonly property color base:     "#1d1e21"
+    readonly property color surface:  "#27282b"
+    readonly property color elevated: "#303134"
+    readonly property color text:     "#f0efec"
+    readonly property color muted:    "#d2cec8"
+    // Decorative/lower-emphasis tier, never a substitute for body text.
+    readonly property color dim:      "#a9a6a1"
+    readonly property color hairline: "#49494d"
     readonly property color warning:  "#c29a5e"
     readonly property color error:    "#c4574a"
     readonly property color success:  "#7fb89f"
@@ -161,7 +157,7 @@ Singleton {
     // Chrome-specific tints/states, mirroring neutrals.conf's $chrome-tint /
     // $chrome-tint-media / $state-hover-surface. Previously hardcoded per
     // literal in Bar.qml/Dock.qml/Media.qml/DockTile.qml.
-    readonly property color chromeTint:       "#101013"
-    readonly property color chromeTintMedia:  "#121215"
-    readonly property color stateHoverSurface: "#232328"
+    readonly property color chromeTint:       "#242528"
+    readonly property color chromeTintMedia:  "#292a2d"
+    readonly property color stateHoverSurface: "#393a3d"
 }

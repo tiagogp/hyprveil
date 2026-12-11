@@ -24,6 +24,13 @@ Scope {
     property string query: ""
     property int selected: 0
 
+    // Keep every keyboard-selectable row visible, including on short outputs.
+    readonly property int visibleResultLimit: Math.max(1, Math.min(9,
+        Math.floor(((win.screen?.height ?? 720) - Tokens.spacing4 * 4
+            - Tokens.spacing8 - Tokens.spacing3 * 2)
+            / (Tokens.spacing8 + Tokens.spacingHair))))
+    readonly property var visibleResults: results.slice(0, visibleResultLimit)
+
     // Files/calculator/emoji — off by default except calculator; see
     // Providers.qml and Panel/Preferences.qml's "Launcher providers" section.
     Providers { id: providers }
@@ -111,10 +118,11 @@ Scope {
         }
     }
 
-    onResultsChanged: if (root.selected >= root.results.length)
-        root.selected = Math.max(0, root.results.length - 1);
+    onVisibleResultsChanged: if (root.selected >= root.visibleResults.length)
+        root.selected = Math.max(0, root.visibleResults.length - 1);
 
     PanelWindow {
+        screen: Displays.popupScreen
         id: win
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }
@@ -131,8 +139,7 @@ Scope {
         }
 
         Surface {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.16
+            anchors.centerIn: parent
             elevation: 3
             radius: Tokens.radiusLg
 
@@ -147,7 +154,7 @@ Scope {
                 }
             }
 
-            implicitWidth: Math.min(560, parent.width - Tokens.spacing8 * 2)
+            implicitWidth: Math.max(0, Math.min(560, parent.width - Tokens.spacing4 * 2))
             implicitHeight: column.implicitHeight + Tokens.spacing4 * 2
 
             MouseArea { anchors.fill: parent }
@@ -192,7 +199,7 @@ Scope {
                             Keys.onEscapePressed: root.open = false
                             Keys.onReturnPressed: root.activate(root.selected)
                             Keys.onDownPressed: root.selected =
-                                Math.min(root.results.length - 1, root.selected + 1)
+                                Math.max(0, Math.min(root.visibleResults.length - 1, root.selected + 1))
                             Keys.onUpPressed: root.selected = Math.max(0, root.selected - 1)
 
                             Connections {
@@ -231,9 +238,9 @@ Scope {
 
                     Repeater {
                         // Capped so the launcher never grows to hundreds of
-                        // rows on an unfiltered query; scrolling is left for a
-                        // later pass — narrowing by typing is the primary path.
-                        model: root.results.slice(0, 9)
+                        // rows on an unfiltered query. On short outputs the cap
+                        // also keeps selection inside the available screen.
+                        model: root.visibleResults
 
                         Rectangle {
                             required property var modelData

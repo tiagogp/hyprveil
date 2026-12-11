@@ -8,17 +8,17 @@
    at-name-at placeholders coexist safely because a substitution needs the
    closing delimiter, which a GTK color reference never has. */
 @import url("accent.css");
-@define-color bg rgba(9, 9, 11, 0.88);
-@define-color surface rgba(18, 18, 22, 0.88);
-@define-color elevated rgba(24, 24, 28, 0.96);
-@define-color text #c4c0b6;
-@define-color muted #96969e;
-@define-color dim #6e6e76;
-@define-color border rgba(255, 255, 255, 0.10);
+@define-color bg rgba(29, 30, 33, 0.78);
+@define-color surface rgba(39, 40, 43, 0.78);
+@define-color elevated rgba(48, 49, 52, 0.78);
+@define-color text #f0efec;
+@define-color muted #d2cec8;
+@define-color dim #a9a6a1;
+@define-color border rgba(255, 255, 255, 0.06);
 @define-color warning #c29a5e;
 
 * {
-  font-family: "JetBrains Mono", "Symbols Nerd Font", sans-serif;
+  font-family: "Geist", "Symbols Nerd Font", sans-serif;
   color: @text;
 }
 
@@ -184,7 +184,7 @@
   border-radius: 999px;
   min-width: 46px;
   min-height: 26px;
-  transition: background 150ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .widget-dnd > switch:checked {
@@ -301,8 +301,8 @@ scrollbar slider:active {
   min-width: 44px;
   font-size: 16px;
   transition:
-    background 100ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    border-color 100ms cubic-bezier(0.25, 0.1, 0.25, 1);
+    background 100ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 100ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .widget-buttons-grid flowboxchild > button:hover {

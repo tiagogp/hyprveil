@@ -8,11 +8,11 @@
    background alpha below come from tokens.conf, not a bespoke literal. */
 
 * {
-    bg:          rgba(18, 18, 22, 62%);
-    bg-row:      rgba(24, 24, 28, 100%);
-    text:        #c4c0b6;
-    muted:       #96969e;
-    dim:         #6e6e76;
+    bg:          rgba(39, 40, 43, 74%);
+    bg-row:      rgba(48, 49, 52, 100%);
+    text:        #f0efec;
+    muted:       #d2cec8;
+    dim:         #a9a6a1;
     hairline:    rgba(255, 255, 255, 10%);
     hairline-2:  rgba(255, 255, 255, 6%);
 
@@ -50,7 +50,7 @@ textbox-prompt-icon {
 }
 
 entry {
-    font: "JetBrains Mono 15";
+    font: "Geist 15";
     placeholder: "Search";
     placeholder-color: @dim;
     text-color: @text;

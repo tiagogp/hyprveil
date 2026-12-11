@@ -37,7 +37,7 @@ Singleton {
     //
     // Tokens.chromeAlpha is the worst-case ceiling and stays the fallback for
     // anything that has not been measured.
-    readonly property real chromeAlpha: 0.87
+    readonly property real chromeAlpha: 0.80
 
     // The accent and Tokens.dim, lightened until they clear 3.0:1 ON the fill
     // chromeAlpha produces. Use these — never the raw accent or Tokens.dim — for
@@ -54,5 +54,5 @@ Singleton {
     // Over a dark wallpaper these come back unchanged — the lift is zero when
     // the contrast is already free.
     readonly property color accentOnChrome: "#ad7300"
-    readonly property color dimOnChrome:    "#6e6e76"
+    readonly property color dimOnChrome:    "#a9a6a1"
 }

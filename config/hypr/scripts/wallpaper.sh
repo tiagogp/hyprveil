@@ -406,7 +406,7 @@ pick_command() {
     target=$(printf '%s\n' "${monitors[@]}" | rofi_menu target) || return 0
     if [ "$target" = "All monitors" ]; then
         target=
-    elif ! printf '%s\n' "${monitors[@]:1}" | grep -Fxq "$target"; then
+    elif ! printf '%s\n' "${monitors[@]:1}" | grep -Fx "$target" >/dev/null; then
         return 0
     fi
     fit=$(printf 'cover\ncontain\n' | rofi_menu fit) || return 0

@@ -192,7 +192,7 @@ fi
 # --- Hyprland parse check on a staged copy (also used by phase 2) ---
 stage_configs() {
     STAGE="$(mktemp -d /tmp/hyprveil-test.XXXXXX)"
-    cp -r "$CONF/." "$STAGE/"
+    cp -R "$CONF/." "$STAGE/"
     # repo configs reference ~/.config/hypr — point them at the stage instead
     while IFS= read -r file; do
         sed -i "s|~/.config/hypr|$STAGE/hypr|g" "$file"
@@ -205,7 +205,7 @@ stage_configs() {
 }
 
 if command -v Hyprland >/dev/null; then
-    if Hyprland --help 2>&1 | grep -q -- "--verify-config"; then
+    if Hyprland --help 2>&1 | grep -- "--verify-config" >/dev/null; then
         stage_configs
         if Hyprland --verify-config -c "$STAGE/hypr/hyprland.conf" >/tmp/hyprveil-verify.log 2>&1; then
             ok "Hyprland --verify-config: no parse errors"

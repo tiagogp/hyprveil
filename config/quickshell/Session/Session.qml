@@ -74,6 +74,7 @@ Scope {
     }
 
     PanelWindow {
+        screen: Displays.popupScreen
         id: win
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }

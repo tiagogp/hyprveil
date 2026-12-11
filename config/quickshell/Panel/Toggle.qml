@@ -14,8 +14,8 @@ Rectangle {
     property string accessibleName: "Toggle"
     signal toggled(bool value)
 
-    implicitWidth: 46
-    implicitHeight: 26
+    implicitWidth: 40
+    implicitHeight: 24
     radius: Tokens.radiusPill
     activeFocusOnTab: true
     color: checked ? Accent.accent : Qt.rgba(1, 1, 1, 0.1)
@@ -23,6 +23,10 @@ Rectangle {
     border.color: activeFocus || checked ? Accent.accent : Qt.rgba(1, 1, 1, Tokens.elev0Border)
     Accessible.role: Accessible.CheckBox
     Accessible.name: accessibleName
+    Accessible.checkable: true
+    Accessible.checked: root.checked
+    Accessible.onPressAction: if (root.enabled) root.toggled(!root.checked)
+    Accessible.onToggleAction: if (root.enabled) root.toggled(!root.checked)
 
     Keys.onReturnPressed: root.toggled(!root.checked)
     Keys.onSpacePressed: root.toggled(!root.checked)
@@ -36,8 +40,8 @@ Rectangle {
     }
 
     Rectangle {
-        width: Tokens.spacing5
-        height: Tokens.spacing5
+        width: parent.height - 4
+        height: width
         radius: Tokens.radiusPill
         color: root.checked ? Accent.accentFg : Tokens.muted
         anchors.verticalCenter: parent.verticalCenter

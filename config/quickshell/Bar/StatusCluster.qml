@@ -29,7 +29,7 @@ RowLayout {
         glyph: !adapter?.enabled ? "\u{f00b2}"
             : connected.length > 0 ? "\u{f00b1}" : "\u{f00af}"
         glyphColor: connected.length > 0 ? Accent.accentOnChrome : Tokens.muted
-        active: root.quickSettings?.open
+        active: (root.quickSettings?.open ?? false)
             && root.quickSettings?.view === "bluetooth"
         tooltip: {
             if (!adapter?.enabled) return "Bluetooth off";
@@ -50,7 +50,7 @@ RowLayout {
             ? "\u{f092f}" : "\u{f05a9}"
         tooltip: wifiDevice === null ? "Network" :
             Networking.wifiEnabled ? "Wi-Fi" : "Wi-Fi off"
-        active: root.quickSettings?.open && root.quickSettings?.view === "wifi"
+        active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "wifi"
         onClicked: root.toggleSection("wifi")
     }
 
@@ -64,7 +64,7 @@ RowLayout {
         tooltip: sink
             ? `${sink.description}: ${Math.round(volume * 100)}%`
             : "No audio sink"
-        active: root.quickSettings?.open && root.quickSettings?.view === "audio"
+        active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "audio"
         onClicked: root.toggleSection("audio")
         onMiddleClicked: if (sink?.audio) sink.audio.muted = !sink.audio.muted
     }

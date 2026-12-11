@@ -39,7 +39,7 @@ qs_render() {
 mako_render() {
     local alt=none tooltip='Mako fallback — right-click toggles do-not-disturb'
     if command -v makoctl >/dev/null 2>&1 \
-        && makoctl mode 2>/dev/null | grep -Fxq do-not-disturb; then
+        && makoctl mode 2>/dev/null | grep -Fx do-not-disturb >/dev/null; then
         alt=dnd-none
         tooltip='Mako fallback — do-not-disturb enabled'
     fi

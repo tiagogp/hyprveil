@@ -149,6 +149,7 @@ PY
 ok "Markdown files have valid local links and formatting"
 
 for test in tests/lock-smoke.sh \
+            tests/settings-smoke.sh \
             tests/palette-drift-smoke.sh \
             tests/qml-load-smoke.sh; do
     printf '\n== %s ==\n' "$test"

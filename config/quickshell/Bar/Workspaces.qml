@@ -12,6 +12,20 @@ import ".."
 import "../Services"
 
 RowLayout {
+    id: root
+
+    // Zero keeps the full model for consumers without a width constraint.
+    property int maximumVisibleCount: 0
+    readonly property var workspaceIds: {
+        const ids = Settings.bar.workspacesMode === "fixed"
+            ? Compositor.fixedWorkspaceIds() : Compositor.visibleWorkspaceIds();
+        if (maximumVisibleCount <= 0 || ids.length <= maximumVisibleCount)
+            return ids;
+        const focused = Compositor.focusedWorkspaceId;
+        return ids.slice().sort((a, b) => Math.abs(a - focused) - Math.abs(b - focused))
+            .slice(0, maximumVisibleCount).sort((a, b) => a - b);
+    }
+
     spacing: Tokens.spacing1h
 
     // Occupied workspaces plus the focused one's immediate neighbours, not a
@@ -20,8 +34,7 @@ RowLayout {
     // from the bar just because it is outside a hardcoded range. Preferences
     // can opt back into the fixed range (Settings.bar.workspacesMode).
     Repeater {
-        model: Settings.bar.workspacesMode === "fixed"
-            ? Compositor.fixedWorkspaceIds() : Compositor.visibleWorkspaceIds()
+        model: root.workspaceIds
 
         Rectangle {
             id: pill

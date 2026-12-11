@@ -20,13 +20,15 @@ Rectangle {
     signal clicked()
 
     implicitWidth: label.implicitWidth + Tokens.spacing3 * 2
-    implicitHeight: label.implicitHeight + Tokens.spacing2 * 2
+    implicitHeight: Math.max(Tokens.spacing8,
+        label.implicitHeight + Tokens.spacing2 * 2)
     radius: Tokens.radiusSm
     activeFocusOnTab: true
     border.width: activeFocus ? 1 : 0
     border.color: Accent.accent
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
+    Accessible.onPressAction: if (root.enabled) root.clicked()
 
     // Disabled is drawn, not hidden: an Apply that vanishes until something is
     // picked leaves no clue that picking is what the dialog wants.
@@ -43,7 +45,12 @@ Rectangle {
     Text {
         id: label
         renderType: Text.NativeRendering
-        anchors.centerIn: parent
+        anchors.fill: parent
+        anchors.leftMargin: Tokens.spacing3
+        anchors.rightMargin: Tokens.spacing3
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
         text: root.text
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs

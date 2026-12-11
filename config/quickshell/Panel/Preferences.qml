@@ -78,6 +78,7 @@ Scope {
 
     PanelWindow {
         id: win
+        screen: Displays.popupScreen
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -180,7 +181,26 @@ Scope {
                         Section {
                             Layout.fillWidth: true
                             glyph: "\u{f005c}"
-                            title: "Bar"
+                            title: "Barra"
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    Layout.fillWidth: true
+                                    text: "Estilo"
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.textXs
+                                    color: Tokens.muted
+                                }
+                                Segmented {
+                                    options: ["Ilhas", "Contínua"]
+                                    values: ["islands", "continuous"]
+                                    current: Settings.bar.layout ?? "islands"
+                                    accessibleName: "Estilo da barra"
+                                    onPicked: value => Settings.set({ bar: { layout: value } })
+                                }
+                            }
 
                             RowLayout {
                                 Layout.fillWidth: true

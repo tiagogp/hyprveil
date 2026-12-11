@@ -1,12 +1,5 @@
-// The quick-settings panel.
-//
-// The design file never drew this screen — it has desktop, launcher,
-// notifications, lock, and power menu, and nothing else — so the layout follows
-// the AGS panel it replaces rather than inventing a target. What changes is that
-// every size now comes from the token scale, which is where the AGS version had
-// drifted: 16px panel radius against an 18px ramp, 9px and 12px control radii
-// that were on no scale at all, and a 0.82 surface alpha the contrast budget
-// explicitly rules out.
+// Ateliê control center. The header stays available while the section stack
+// scrolls inside the current monitor's logical work area.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import ".."
+import "../Services"
 
 Scope {
     id: root
@@ -24,6 +18,8 @@ Scope {
     // stack. One window owns every view so close/focus/layer-shell behavior
     // cannot drift between separate panels.
     property string view: "all"
+    onViewChanged: viewport.contentY = 0
+    onOpenChanged: if (open) viewport.contentY = 0
     readonly property bool notificationsOnly: view === "notifications"
     readonly property bool contextual: view !== "all"
     readonly property string viewTitle: {
@@ -79,11 +75,28 @@ Scope {
     PanelWindow {
         id: win
         visible: root.open
+        screen: Displays.popupScreen
         anchors { top: true; right: true }
-        margins { top: Tokens.spacing2h; right: Tokens.spacing2h }
+        // Own the offsets explicitly: a transient panel must neither reserve
+        // workarea nor inherit a different offset from each layer-shell backend.
+        exclusionMode: ExclusionMode.Ignore
+        readonly property var activeBar: root.barWindows.find(
+            bar => bar.screen?.name === win.screen?.name) ?? null
+        readonly property real topInset: activeBar
+            ? activeBar.height + activeBar.margins.top + Tokens.spacing2
+            : 44 + Tokens.spacing2h + Tokens.spacing2
+        readonly property real bottomInset:
+            Settings.dockAutohideFor(screen?.name ?? "")
+                ? Tokens.spacing3 : 44 + Tokens.spacing5 + Tokens.spacing3
+        readonly property real availableHeight: Math.max(0,
+            (screen?.height ?? 900) - topInset - bottomInset - Tokens.spacing2)
+        margins { top: win.topInset; right: Tokens.spacing3 }
 
-        implicitWidth: Math.max(0, Math.min(360, (screen?.width ?? 360) - Tokens.spacing2h * 2))
-        implicitHeight: Math.min(column.implicitHeight + Tokens.spacing3 * 2, 900)
+        implicitWidth: Math.max(0, Math.min(340,
+            (screen?.width ?? 340) - Tokens.spacing3 * 2))
+        implicitHeight: Math.min(900, availableHeight,
+            header.implicitHeight + column.implicitHeight
+                + Tokens.spacing3 * 2 + Tokens.spacing2)
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-quicksettings"
         WlrLayershell.layer: WlrLayer.Top
@@ -113,19 +126,23 @@ Scope {
             Keys.onEscapePressed: root.open = false
 
             ColumnLayout {
-                id: column
+                id: panelLayout
                 anchors.fill: parent
                 anchors.margins: Tokens.spacing3
                 spacing: Tokens.spacing2
 
                 RowLayout {
+                    id: header
                     Layout.fillWidth: true
+                    Layout.minimumHeight: Tokens.spacing6
                     Layout.bottomMargin: Tokens.spacing1
 
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         text: root.viewTitle
+                        elide: Text.ElideRight
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
@@ -164,101 +181,132 @@ Scope {
                     }
                 }
 
-                WifiSection {
+                Flickable {
+                    id: viewport
                     Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "wifi"
-                    // The panel header already reads "Wi-Fi" in this mode;
-                    // showing both stacked the same word twice.
-                    showHeader: root.view !== "wifi"
-                }
-                BluetoothSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "bluetooth"
-                    // Same reasoning: contextual view titles itself already.
-                    showHeader: root.view !== "bluetooth"
-                }
-                AudioSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "audio"
-                    // Same reasoning: contextual view titles itself already.
-                    showHeader: root.view !== "audio"
-                }
-                BrightnessSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                NightLightSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                PowerProfileSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                ClipboardSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                NotificationSection {
-                    Layout.fillWidth: true
-                    notifications: root.notifications
-                    visible: root.view === "all" || root.view === "notifications"
-                    // The panel header already reads "Notifications" in this
-                    // mode; showing both stacked the same word twice.
-                    showHeader: !root.notificationsOnly
-                }
-                AccentSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    contentWidth: width
+                    contentHeight: column.implicitHeight
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
 
-                // Opens the shell's own picker.
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Wallpapers…"
-                    onClicked: {
-                        root.open = false;
-                        wallpapers.open = true;
+                    // Keyboard scroll keys bubble here from section controls;
+                    // sliders consume their own Home/End before this handler.
+                    Keys.onPressed: function (event) {
+                        let next = contentY;
+                        if (event.key === Qt.Key_PageDown) next += height * 0.8;
+                        else if (event.key === Qt.Key_PageUp) next -= height * 0.8;
+                        else return;
+                        contentY = Math.max(0, Math.min(
+                            Math.max(0, contentHeight - height), next));
+                        event.accepted = true;
+                    }
+
+                    ColumnLayout {
+                        id: column
+                        width: viewport.width
+                        spacing: Tokens.spacing2
+
+                        WifiSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" || root.view === "wifi"
+                            // The panel header already reads "Wi-Fi" in this mode;
+                            // showing both stacked the same word twice.
+                            showHeader: root.view !== "wifi"
+                        }
+                        BluetoothSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" || root.view === "bluetooth"
+                            // Same reasoning: contextual view titles itself already.
+                            showHeader: root.view !== "bluetooth"
+                        }
+                        AudioSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" || root.view === "audio"
+                            // Same reasoning: contextual view titles itself already.
+                            showHeader: root.view !== "audio"
+                        }
+                        BrightnessSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                        }
+                        NightLightSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                        }
+                        PowerProfileSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                        }
+                        ClipboardSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                        }
+                        NotificationSection {
+                            Layout.fillWidth: true
+                            notifications: root.notifications
+                            visible: root.view === "all" || root.view === "notifications"
+                            // The panel header already reads "Notifications" in this
+                            // mode; showing both stacked the same word twice.
+                            showHeader: !root.notificationsOnly
+                        }
+                        AccentSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                        }
+
+                        // Opens the shell's own picker.
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            text: "Wallpapers…"
+                            onClicked: {
+                                root.open = false;
+                                wallpapers.open = true;
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            text: "Keyboard shortcuts…"
+                            onClicked: {
+                                root.open = false;
+                                cheatsheet.open = true;
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            text: "Integrations…"
+                            onClicked: {
+                                root.open = false;
+                                integrations.open = true;
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            text: "Preferences…"
+                            onClicked: {
+                                root.open = false;
+                                preferences.open = true;
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.contextual
+                            text: "All settings…"
+                            onClicked: root.view = "all"
+                        }
                     }
                 }
 
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Keyboard shortcuts…"
-                    onClicked: {
-                        root.open = false;
-                        cheatsheet.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Integrations…"
-                    onClicked: {
-                        root.open = false;
-                        integrations.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Preferences…"
-                    onClicked: {
-                        root.open = false;
-                        preferences.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.contextual
-                    text: "All settings…"
-                    onClicked: root.view = "all"
-                }
             }
         }
     }

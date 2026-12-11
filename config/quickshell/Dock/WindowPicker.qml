@@ -53,7 +53,7 @@ PopupWindow {
                 Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: Tokens.spacing7
+                    implicitHeight: Tokens.spacing8
                     radius: Tokens.radiusXs
                     color: rowMouse.containsMouse ? Accent.accentSoft : "transparent"
 

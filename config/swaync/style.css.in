@@ -8,12 +8,12 @@
    at-name-at placeholders coexist safely because a substitution needs the
    closing delimiter, which a GTK color reference never has. */
 @import url("accent.css");
-@define-color bg rgba(9, 9, 11, @elev-0-alpha@);
-@define-color surface rgba(18, 18, 22, @elev-0-alpha@);
-@define-color elevated rgba(24, 24, 28, @elev-2-alpha@);
-@define-color text #c4c0b6;
-@define-color muted #96969e;
-@define-color dim #6e6e76;
+@define-color bg rgba(29, 30, 33, @elev-0-alpha@);
+@define-color surface rgba(39, 40, 43, @elev-0-alpha@);
+@define-color elevated rgba(48, 49, 52, @elev-2-alpha@);
+@define-color text #f0efec;
+@define-color muted #d2cec8;
+@define-color dim #a9a6a1;
 @define-color border rgba(255, 255, 255, @elev-0-border@);
 @define-color warning #c29a5e;
 

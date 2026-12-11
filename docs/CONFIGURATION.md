@@ -29,6 +29,36 @@ hand: they are generated from the single source of truth by `accent.sh render`
 
 ## Tokens and accents
 
+### Ateliê desktop
+
+The default shell uses graphite frosted surfaces, Geist UI text, Fira Code
+for code, and compact padding. Hyprland owns the blur (size 8, two passes);
+inner cards do not allocate their own shadow textures. Kitty keeps its text
+opaque over a background opacity of 0.74 and 12/16px window padding.
+
+Open Quick Settings → Preferences → Barra → Estilo to choose **Ilhas**
+(three separated surfaces) or **Contínua** (one bar). Both modes keep the clock
+at the horizontal center of the output, independent of side content. Narrow
+outputs reduce secondary controls instead of pushing the clock off-center.
+The transparent gaps between islands pass pointer input through to the desktop.
+
+The choice is stored as `bar.layout` (`islands` or `continuous`) in
+`$XDG_STATE_HOME/hyprveil/settings.json`. Existing settings gain this key without
+resetting the dock, workspaces, scenes, or other choices. It can also be set
+through the settings owner:
+
+```bash
+~/.config/hypr/scripts/settings-store.sh set '{"bar":{"layout":"continuous"}}'
+~/.config/hypr/scripts/settings-store.sh set '{"bar":{"layout":"islands"}}'
+```
+
+The preferred popup monitor applies to the launcher, control center, calendar,
+preferences, and other modal surfaces. If that display is disconnected, popups
+fall back to the focused output, then the first available output. Geometry uses
+logical screen dimensions so mixed scaling does not apply the scale twice.
+
+### Rendering sources
+
 `config/hypr/tokens.conf` is the shared scale for radii, spacing, type, alpha,
 shadow, and timing values. After changing tokens, render the generated files:
 
@@ -76,6 +106,7 @@ title, or app stylesheet, and document the reason next to the rule.
 | `dock-pins.json` | `dock-manager.sh` | invalid file is preserved; empty dock restored |
 | `wallpapers.json` | `wallpaper.sh` | invalid file is preserved; bundled fallback restored |
 | `motion-profile` | `motion-profile.sh` | invalid file is preserved; `standard` restored |
+| `settings.json` | `settings-store.sh` | additive defaults preserve saved choices; invalid JSON is backed up |
 | `kitty-sessions/*.conf` | `kitty/hyprveil-session.sh` | explicit user snapshots; not read by the shell |
 | `backups/` | installer and manual backup | retained until the user removes it |
 

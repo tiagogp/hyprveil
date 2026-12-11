@@ -104,6 +104,7 @@ Scope {
     // confirm step, so the surrounding desktop should read as unavailable
     // rather than as something you could keep working in.
     PanelWindow {
+        screen: Displays.popupScreen
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }
         // Covering the screen must not push the bar and dock out of their own
