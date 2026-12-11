@@ -149,6 +149,7 @@ PY
 ok "Markdown files have valid local links and formatting"
 
 for test in tests/lock-smoke.sh \
+            tests/boot-theme-smoke.sh \
             tests/settings-smoke.sh \
             tests/session-smoke.sh \
             tests/connectivity-doctor-smoke.sh \
@@ -158,6 +159,9 @@ for test in tests/lock-smoke.sh \
     printf '\n== %s ==\n' "$test"
     "$test"
 done
+
+printf '\n== tests/plymouth-theme-smoke.py ==\n'
+python3 tests/plymouth-theme-smoke.py
 
 if python3 -c 'import PySide6.QtQml' >/dev/null 2>&1; then
     for test in tests/*-qml-smoke.py; do

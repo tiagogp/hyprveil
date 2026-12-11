@@ -91,7 +91,8 @@ does not answer within two seconds, the helper opens Rofi. **Super+Shift+Space**
 opens Rofi explicitly. Login to the Hyprland session shows one brief Hyprveil
 signature; hot reloads do not repeat it and reduced motion suppresses it.
 This signature is drawn after the compositor starts, rather than during firmware
-or kernel boot.
+or kernel boot. The separate optional [Plymouth boot theme](BOOT.md) covers the
+initramfs stage before login.
 
 In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
 The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.

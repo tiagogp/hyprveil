@@ -1,0 +1,69 @@
+[Plymouth Theme]
+Name=Hyprveil Ateliê
+Description=Graphite boot signature with a quiet breathing indicator and native prompts
+ModuleName=two-step
+
+[two-step]
+ImageDir=/usr/share/plymouth/themes/hyprveil-atelie
+Font=Sans 11
+TitleFont=Sans 14
+MonospaceFont=Monospace 10
+HorizontalAlignment=0.5
+VerticalAlignment=0.58
+WatermarkHorizontalAlignment=0.5
+WatermarkVerticalAlignment=0.43
+DialogHorizontalAlignment=0.5
+DialogVerticalAlignment=0.62
+BackgroundStartColor=0x1d1e21
+BackgroundEndColor=0x1d1e21
+MessageBelowAnimation=true
+Transition=none
+TransitionDuration=0.0
+ProgressBarWidth=180
+ProgressBarHeight=3
+ProgressBarBackgroundColor=0x303134
+ProgressBarForegroundColor=0xd2cec8
+
+[boot-up]
+UseAnimation=true
+UseEndAnimation=false
+UseFirmwareBackground=false
+SuppressMessages=false
+
+[shutdown]
+UseAnimation=false
+UseEndAnimation=false
+SuppressMessages=false
+
+[reboot]
+UseAnimation=false
+UseEndAnimation=false
+SuppressMessages=false
+
+[updates]
+UseAnimation=false
+UseProgressBar=true
+UseEndAnimation=false
+ProgressBarShowPercentComplete=true
+SuppressMessages=false
+
+[system-upgrade]
+UseAnimation=false
+UseProgressBar=true
+UseEndAnimation=false
+ProgressBarShowPercentComplete=true
+SuppressMessages=false
+
+[firmware-upgrade]
+UseAnimation=false
+UseProgressBar=true
+UseEndAnimation=false
+ProgressBarShowPercentComplete=true
+SuppressMessages=false
+
+[system-reset]
+UseAnimation=false
+UseProgressBar=true
+UseEndAnimation=false
+ProgressBarShowPercentComplete=true
+SuppressMessages=false

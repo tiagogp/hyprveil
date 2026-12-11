@@ -61,9 +61,18 @@ Important warnings:
   apps, and idle timers. For common single-monitor hardware the shipped catch-all
   layout already works; `setup` is what handles multi-monitor and custom scale
   without hand-editing `~/.config/hypr/monitors.conf`.
-- Hyprveil replaces only its managed configuration trees, but you should still
-  read [docs/INSTALL.md](docs/INSTALL.md) and [docs/RECOVERY.md](docs/RECOVERY.md)
+- Desktop deployment replaces its managed configuration trees; the separate
+  boot opt-in also changes Plymouth and one initramfs image. Read [docs/INSTALL.md](docs/INSTALL.md) and [docs/RECOVERY.md](docs/RECOVERY.md)
   before installing on a daily-driver machine.
+
+## Optional boot animation
+
+The Full install flow offers a separate Ateliê Plymouth boot theme with the
+Hyprveil logo. Preview with `./hyprveil boot`; apply explicitly using
+`sudo ./hyprveil boot --install` after installing its prerequisites. It targets
+conventional Fedora 43/44 GRUB+BLS systems, makes a verified recovery snapshot and
+rebuilds one kernel image. See [boot installation and recovery](docs/BOOT.md)
+for supported layouts, restore commands and the real-VM validation requirement.
 
 ## Features
 
@@ -94,6 +103,7 @@ The docs are intentionally small:
 - [docs/INSTALL.md](docs/INSTALL.md): installer behavior, reruns, and backups.
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): managed files, state, tokens,
   accents, keybindings, and optional dependencies.
+- [docs/BOOT.md](docs/BOOT.md): optional Plymouth theme, guarded installation and boot recovery.
 - [docs/HARDWARE.md](docs/HARDWARE.md): desktop/laptop and GPU profiles.
 - [docs/QUICK-SETTINGS.md](docs/QUICK-SETTINGS.md): panel controls and cheatsheet.
 - [docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md](docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md):

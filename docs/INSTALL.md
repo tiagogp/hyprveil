@@ -25,6 +25,15 @@ Before config deployment, `scripts/09-dependency-report.sh --preflight` lists
 required, optional, installed, available, and unavailable dependencies. A missing
 required dependency blocks the copy; missing optional dependencies do not.
 
+## Optional system boot theme
+
+Full install offers a separate boot-animation opt-in. The desktop's automatic
+`--yes` behavior does not select it. Its package group and privileged transaction
+are independent of user-config deployment. See [BOOT.md](BOOT.md) before applying;
+`./hyprveil boot` only previews, and `sudo ./hyprveil boot --install` applies it
+on supported conventional Fedora GRUB+BLS systems. This is the sole system boot
+exception to the managed-user-config scope.
+
 ## Validation checklist
 
 After installing and running `./hyprveil setup`, confirm the theme applied correctly:

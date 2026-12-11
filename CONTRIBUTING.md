@@ -1,8 +1,12 @@
 # Contributing
 
 Hyprveil is a Fedora + Hyprland desktop template. Contributions should keep
-that scope: user-config under `~/.config`, nothing that touches system files
-or another distro/compositor. See the README's "Requirements" section for why.
+that scope: user-config under `~/.config` for Fedora/Hyprland. The explicit
+exception is the optional Plymouth boot theme in `scripts/11-boot-theme.sh` and
+`assets/plymouth/`: it requires an explicit root operation, guarded preflight,
+verified recovery snapshot and isolated failure-injection tests. Other system
+files and other distros/compositors remain outside scope. See
+[docs/BOOT.md](docs/BOOT.md) for the boot contract and validation limits.
 
 ## Before you start
 

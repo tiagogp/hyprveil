@@ -58,3 +58,24 @@ jobs:
             echo "-- dependency report (informational: some optional packages will be genuinely unavailable in a bare container) --"
             HYPRVEIL_STATE_HOME=/tmp/hv-state ./scripts/09-dependency-report.sh || true
           '
+
+  # Uses the actual Fedora two-step plugin and X11 renderer in a disposable
+  # container. This validates loading/prompts, not firmware, DRM, LUKS or boot.
+  plymouth-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['43', '44']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load native Plymouth theme and password prompt under Xvfb
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:${{ matrix.fedora }} bash -c '
+            set -euo pipefail
+            dnf install -y plymouth plymouth-plugin-two-step plymouth-devel \
+              xorg-x11-server-Xvfb util-linux dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
+            xvfb-run -a -s "-screen 0 1280x720x24" \
+              script -q -e -c "bash tests/plymouth-runtime-smoke.sh --disposable-container" /dev/null
+          '

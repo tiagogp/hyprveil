@@ -224,3 +224,7 @@ else
 fi
 
 printf 'Uninstall complete. Kitty and zsh were left alone.\n'
+
+if [ -d /usr/share/plymouth/themes/hyprveil-atelie ]; then
+    printf 'The system boot theme is separate. Restore it with: sudo ./hyprveil boot --restore (see docs/BOOT.md).\n'
+fi

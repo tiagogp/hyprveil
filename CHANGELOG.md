@@ -39,6 +39,16 @@ clones pull these changes in.
 
 ### Added
 
+- Optional native Plymouth Ateliê theme with a Hyprveil mark/wordmark and tiny
+  breathing loop; native disk-password prompts and offline-update progress.
+- Explicit `hyprveil boot` preview/install/status/restore commands and a separate
+  full-installer opt-in. Conventional Fedora GRUB+BLS preflight, verified
+  initramfs/config backups, staged image validation, atomic replacement and
+  failure recovery keep this outside ordinary user-config deployment.
+- Boot transaction fault injection and deterministic theme asset tests; a
+  Fedora 43/44 Xvfb CI job exercises the real native plugin separately from
+  hardware/VM acceptance.
+
 - Native NetworkManager Wi-Fi controls and BlueZ adapter/device management,
   bounded discovery, error feedback and on-demand advanced editors. Bluetooth
   PIN pairing uses the current Blueman manager's authentication agent.
