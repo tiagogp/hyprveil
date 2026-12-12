@@ -72,10 +72,10 @@ case "$saved_backend" in
         ;;
 esac
 
-hv_install_group required "Hyprland lock, idle, and wallpaper services" "solopasha/hyprland" \
+hv_install_group required "Hyprland lock, idle, and wallpaper services" "$HV_HYPRLAND_COPR" \
     hyprlock hypridle hyprpaper || STAGE_FAIL=1
 
-hv_install_group optional "color picker shortcut" "solopasha/hyprland" hyprpicker
+hv_install_group optional "color picker shortcut" "$HV_HYPRLAND_COPR" hyprpicker
 
 # Install the supported backends and on-demand editors. Do not switch network
 # managers or enable radios/services here: report their readiness in doctor.sh.

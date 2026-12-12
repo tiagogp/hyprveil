@@ -12,8 +12,10 @@ records package selections in `$XDG_STATE_HOME/hyprveil/package-sources.tsv`.
 
 For every package group, official Fedora repositories are selected first. If a
 required Hyprland-family package is absent, the installer explains the affected
-feature and offers `solopasha/hyprland`; it never enables that COPR without an
-explicit yes. SwayNC is similarly offered from `erikreider/SwayNotificationCenter`
+feature and offers `mineiro/hyprland` with the usual COPR confirmation. This
+branch uses the Hyprland 0.56.x configuration format. The installer selects a
+matching compositor package and checks the installed version before deploying
+the desktop configuration. SwayNC is similarly offered from `erikreider/SwayNotificationCenter`
 only after official repositories are probed. Refusing that COPR leaves repositories
 unchanged and installs Fedora's Mako package as the notification fallback.
 Optional packages without a source are reported with only their affected shortcut

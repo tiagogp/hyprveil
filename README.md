@@ -39,6 +39,8 @@ wallpaper:
   distro or compositor is reasonable; the installer will not attempt it for
   you.
 - A Wayland-capable system that can run Hyprland.
+- Hyprland 0.56.x for the managed Hyprlang configuration. The installer uses
+  the Fedora repositories and offers the `mineiro/hyprland` COPR when needed.
 - `dnf`, Bash, and a user account allowed to install packages with `sudo`.
 - Network access during package installation, unless all required packages are
   already installed from enabled repositories.
