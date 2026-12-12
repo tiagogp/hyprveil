@@ -76,7 +76,7 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:${{ matrix.fedora }} bash -c '
             set -euo pipefail
             dnf install -y plymouth plymouth-plugin-two-step plymouth-devel \
-              xorg-x11-server-Xvfb util-linux dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
+              xorg-x11-server-Xvfb util-linux-script dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
             xvfb-run -a -s "-screen 0 1280x720x24" \
               script -q -e -c "bash tests/plymouth-runtime-smoke.sh --disposable-container" /dev/null
           '

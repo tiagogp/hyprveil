@@ -153,8 +153,10 @@ hv_dnf() {
 }
 
 # The managed desktop uses the Hyprland 0.56 Hyprlang configuration format.
+# Read by the core and shell package stages after sourcing this file.
+# shellcheck disable=SC2034
 HV_HYPRLAND_COPR=mineiro/hyprland
-HV_HYPRLAND_VERSION_GLOB='0.56.*'
+HV_HYPRLAND_SERIES=0.56
 
 hv_check_hyprland_version() {
     local version
@@ -165,10 +167,10 @@ hv_check_hyprland_version() {
     fi
 
     version=${version%%$'\n'*}
-    if [[ $version == $HV_HYPRLAND_VERSION_GLOB ]]; then
+    if [[ $version == "$HV_HYPRLAND_SERIES".* ]]; then
         return 0
     fi
-    hv_bad "Hyprveil's Hyprlang desktop requires Hyprland 0.56.x; found ${version:-unknown}."
+    hv_bad "Hyprveil's Hyprlang desktop requires Hyprland $HV_HYPRLAND_SERIES.x; found ${version:-unknown}."
     return 1
 }
 

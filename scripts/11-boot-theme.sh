@@ -24,6 +24,8 @@ if [ "$mode" = --install ] || [ "$mode" = --restore ]; then
     [ "$EUID" -eq 0 ] || { printf 'Run this explicit operation with sudo.\n' >&2; exit 1; }
     # Always enter the privileged library with a clean environment. No
     # caller-controlled marker can skip this boundary or redirect the root.
+    # The positional parameters belong to the inner bash command.
+    # shellcheck disable=SC2016
     exec env -i PATH="$PATH" HOME=/root LANG=C TERM="${TERM:-dumb}" \
         /bin/bash -c '
             set -euo pipefail

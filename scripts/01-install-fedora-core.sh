@@ -15,10 +15,10 @@ hv_show_enabled_repos
 # for individual required packages that the enabled official repos do not have.
 STAGE_FAIL=0
 hv_install_group required "Hyprland 0.56 compositor" "$HV_HYPRLAND_COPR" \
-    "hyprland-$HV_HYPRLAND_VERSION_GLOB" || STAGE_FAIL=1
+    "hyprland-$HV_HYPRLAND_SERIES.*" || STAGE_FAIL=1
 
 hv_install_group optional "Hyprland development headers" "$HV_HYPRLAND_COPR" \
-    "hyprland-devel-$HV_HYPRLAND_VERSION_GLOB"
+    "hyprland-devel-$HV_HYPRLAND_SERIES.*"
 
 hv_install_group required "core desktop utilities" - \
     kitty mate-polkit xdg-desktop-portal-gtk qt5-qtwayland qt6-qtwayland || STAGE_FAIL=1

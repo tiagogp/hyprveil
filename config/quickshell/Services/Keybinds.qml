@@ -259,6 +259,14 @@ Singleton {
         if (dispatcher === "exec")
             return _execDescribe(args, vars);
 
+        if (dispatcher === "layoutmsg") {
+            const splitAction = args.match(/^(togglesplit|splitratio)(?:\s+(.+))?$/);
+            if (splitAction) {
+                dispatcher = splitAction[1];
+                args = splitAction[2] || "";
+            }
+        }
+
         switch (dispatcher) {
         case "killactive":     return "Close the focused window";
         case "exit":           return "Exit Hyprland";
