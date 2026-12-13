@@ -16,6 +16,7 @@ Rectangle {
     property string glyph: ""
     property string accessibleName: text
     property bool primary: false
+    property bool quiet: false
     signal clicked()
 
     readonly property bool iconOnly: glyph !== "" && text === ""
@@ -36,7 +37,8 @@ Rectangle {
 
     color: root.primary
         ? (mouse.pressed ? Accent.accentSoft : Accent.accent)
-        : (mouse.pressed || mouse.containsMouse ? Tokens.stateHoverSurface : Tokens.elevated)
+        : mouse.pressed || mouse.containsMouse ? Tokens.stateHoverSurface
+            : quiet ? "transparent" : Tokens.elevated
     Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: if (root.enabled) root.clicked()

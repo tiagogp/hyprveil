@@ -24,6 +24,11 @@ import "../Services"
 Scope {
     id: root
 
+    component PreferenceGroup: Section {
+        framed: false
+        Layout.fillWidth: true
+    }
+
     property bool open: false
     // The Wallpapers scope, passed down from shell.qml — the same reference
     // QuickSettings.qml already holds, not a second instance.
@@ -141,6 +146,7 @@ Scope {
                     }
 
                     Button {
+                        quiet: true
                         glyph: "\u{f0156}"
                         accessibleName: "Fechar preferências"
                         onClicked: root.open = false
@@ -177,11 +183,10 @@ Scope {
                     ColumnLayout {
                         id: body
                         width: parent.width
-                        spacing: Tokens.spacing3
+                        spacing: Tokens.spacing5
 
                         // --- Bar --------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f005c}"
                             title: "Barra superior"
 
@@ -229,8 +234,7 @@ Scope {
                         }
 
                         // --- Dock -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0a79}"
                             title: "Dock"
 
@@ -290,8 +294,7 @@ Scope {
                         }
 
                         // --- Accent ------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0765}"
                             title: "Cor de destaque"
 
@@ -333,8 +336,7 @@ Scope {
                         }
 
                         // --- Calm Mode ---------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0e63}"
                             title: "Modo calmo"
 
@@ -369,8 +371,7 @@ Scope {
                         }
 
                         // --- Launcher providers ------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0349}"
                             title: "Busca no launcher"
 
@@ -406,8 +407,7 @@ Scope {
                         }
 
                         // --- Popups -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0403}"
                             title: "Monitor dos painéis"
 
@@ -422,8 +422,7 @@ Scope {
                         }
 
                         // --- Scenes -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0a1e}"
                             title: "Cenas"
 

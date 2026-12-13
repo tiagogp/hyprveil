@@ -1,6 +1,8 @@
 // One overview and dedicated views for the controls exposed by the bar.
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -52,11 +54,11 @@ Scope {
 
     ParallelAnimation {
         id: switchView
-        NumberAnimation { target: column; property: "opacity"; from: 0.74; to: 1; duration: Motion.duration(Tokens.dur2h) }
+        NumberAnimation { target: column; property: "opacity"; from: 0.84; to: 1; duration: Motion.duration(Tokens.dur2h) }
         NumberAnimation {
             target: viewOffset
-            property: "y"
-            from: 5
+            property: "x"
+            from: root.contextual ? Tokens.spacing3 : -Tokens.spacing3
             to: 0
             duration: Motion.duration(Tokens.dur2h)
             easing.type: Easing.BezierSpline
@@ -160,15 +162,24 @@ Scope {
         }
 
         Surface {
+            id: panel
             anchors.fill: parent
             elevation: 2
-            radius: Tokens.spacing5
+            radius: Tokens.spacing6
             tint: Tokens.base
             alphaOverride: 0.96
             opacity: root.reveal
             clip: true
             enabled: root.open
-            transform: Translate { y: Math.round(-9 * (1 - root.reveal)) }
+            transform: [
+                Scale {
+                    origin.x: panel.width - Tokens.spacing6
+                    origin.y: 0
+                    xScale: 0.97 + 0.03 * root.reveal
+                    yScale: xScale
+                },
+                Translate { y: Math.round(-Tokens.spacing2 * (1 - root.reveal)) }
+            ]
 
             focus: true
             Keys.onEscapePressed: root.open = false
@@ -188,7 +199,7 @@ Scope {
                     Button {
                         visible: root.contextual
                         glyph: "\u{f0141}"
-                        implicitWidth: Tokens.spacing8
+                        quiet: true
                         accessibleName: "Voltar às configurações rápidas"
                         onClicked: root.view = "all"
                     }
@@ -205,36 +216,11 @@ Scope {
                         color: Tokens.text
                     }
 
-                    Rectangle {
-                        implicitWidth: Tokens.spacing6
-                        implicitHeight: Tokens.spacing6
-                        radius: Tokens.radiusPill
-                        activeFocusOnTab: true
-                        color: closeMouse.containsMouse
-                            ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: activeFocus ? 1 : 0
-                        border.color: Accent.accent
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Fechar configurações rápidas"
-                        Accessible.onPressAction: root.open = false
-
-                        Keys.onReturnPressed: root.open = false
-                        Keys.onSpacePressed: root.open = false
-
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: "\u{f0156}"
-                            size: Tokens.iconSm
-                            color: closeMouse.containsMouse ? Accent.accent : Tokens.muted
-                        }
-
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.open = false
-                        }
+                    Button {
+                        quiet: true
+                        glyph: "\u{f0156}"
+                        accessibleName: "Fechar configurações rápidas"
+                        onClicked: root.open = false
                     }
                 }
 
@@ -248,6 +234,35 @@ Scope {
                     flickableDirection: Flickable.VerticalFlick
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
+
+                    Controls.ScrollBar.vertical: Controls.ScrollBar {
+                        id: scrollBar
+                        policy: viewport.contentHeight > viewport.height ? Controls.ScrollBar.AlwaysOn
+                            : Controls.ScrollBar.AlwaysOff
+                        width: 6
+                        padding: 1
+                        background: Item {}
+                        contentItem: Rectangle {
+                            radius: 2
+                            color: Qt.alpha(Tokens.text, scrollBar.active ? 0.55 : 0.30)
+                        }
+                    }
+
+                    Connections {
+                        target: viewport.Window.window
+                        function onActiveFocusItemChanged() {
+                            if (!root.open) return;
+                            const item = target?.activeFocusItem;
+                            for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+                                if (ancestor !== column) continue;
+                                const top = item.mapToItem(column, 0, 0).y;
+                                const bottom = top + item.height;
+                                const next = Math.min(top, Math.max(viewport.contentY, bottom - viewport.height));
+                                viewport.contentY = Math.max(0, Math.min(next, viewport.contentHeight - viewport.height));
+                                break;
+                            }
+                        }
+                    }
 
                     // Keyboard scroll keys bubble here from section controls;
                     // sliders consume their own Home/End before this handler.
@@ -275,6 +290,7 @@ Scope {
                             columnSpacing: Tokens.spacing2
 
                             QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 label: root.wiredOnly ? "Ethernet" : "Wi-Fi"
                                 status: root.wiredOnly ? "Conectada"
                                     : !root.wifiDevice ? "Sem adaptador"
@@ -291,6 +307,7 @@ Scope {
                             }
 
                             QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 label: "Bluetooth"
                                 status: !root.bluetoothAdapter ? "Sem adaptador"
                                     : !selected ? "Desativado"
@@ -316,12 +333,13 @@ Scope {
                             font.pixelSize: Tokens.textXs
                         }
 
-                        Surface {
+                        Rectangle {
                             Layout.fillWidth: true
                             Layout.topMargin: Tokens.spacing1
                             visible: root.view === "all"
                             implicitHeight: audioControls.implicitHeight + Tokens.spacing2
                             radius: Tokens.radiusLg
+                            color: Tokens.surface
 
                             ColumnLayout {
                                 id: audioControls
@@ -331,7 +349,7 @@ Scope {
 
                                 QuickControl {
                                     embedded: true
-                                    label: "Volume de saída"
+                                    label: "Som"
                                     status: root.volume?.muted ? "Silenciado"
                                         : Pipewire.defaultAudioSink?.description
                                             || Pipewire.defaultAudioSink?.nickname || "Sem saída disponível"
@@ -360,15 +378,17 @@ Scope {
                                         Layout.minimumWidth: 32
                                         horizontalAlignment: Text.AlignRight
                                         text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
-                                        color: Tokens.muted
+                                        color: Tokens.text
                                         font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.textXs
+                                        font.pixelSize: Tokens.textSm
+                                        font.weight: Tokens.weightSemibold
                                     }
                                 }
                             }
                         }
 
                         QuickControl {
+                            compact: true
                             Layout.topMargin: Tokens.spacing1
                             visible: root.view === "all"
                             label: "Notificações"
@@ -376,7 +396,7 @@ Scope {
                                 : root.notificationCount === 1 ? "1 notificação"
                                 : root.notificationCount > 1 ? root.notificationCount + " notificações"
                                 : notificationSection.earlierGroups.length > 0 ? "Ver histórico"
-                                : "Nenhuma notificação"
+                                : ""
                             glyph: root.dontDisturb ? "\u{f009b}" : "\u{f009a}"
                             selected: root.dontDisturb
                             toggleName: "Não perturbe"
@@ -431,18 +451,28 @@ Scope {
                             visible: root.view === "tools"
                         }
 
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            implicitHeight: 1
+                            color: Qt.alpha(Tokens.text, 0.10)
+                        }
+
                         GridLayout {
                             Layout.fillWidth: true
                             visible: root.view === "all"
-                            Layout.topMargin: Tokens.spacing2
-                            columns: win.implicitWidth >= 390 ? 3 : 1
-                            rowSpacing: Tokens.spacing2
-                            columnSpacing: Tokens.spacing2
+                            columns: win.implicitWidth >= 440 ? 4 : 2
+                            uniformCellWidths: true
+                            rowSpacing: Tokens.spacing1
+                            columnSpacing: Tokens.spacing1
 
                             Button {
                                 Layout.fillWidth: true
+                                quiet: true
                                 glyph: "\u{f02e9}"
-                                text: "Papéis de parede"
+                                text: "Wallpaper"
+                                accessibleName: "Papéis de parede"
                                 onClicked: {
                                     root.open = false;
                                     root.wallpapers.open = true;
@@ -450,6 +480,7 @@ Scope {
                             }
                             Button {
                                 Layout.fillWidth: true
+                                quiet: true
                                 glyph: "\u{f024b}"
                                 text: "Arquivos"
                                 onClicked: {
@@ -459,6 +490,7 @@ Scope {
                             }
                             Button {
                                 Layout.fillWidth: true
+                                quiet: true
                                 glyph: "\u{f0493}"
                                 text: "Preferências"
                                 onClicked: {
@@ -466,13 +498,14 @@ Scope {
                                     root.preferences.open = true;
                                 }
                             }
-                        }
-
-                        LinkRow {
-                            Layout.fillWidth: true
-                            visible: root.view === "all"
-                            text: "Mais controles"
-                            onClicked: root.view = "tools"
+                            Button {
+                                Layout.fillWidth: true
+                                quiet: true
+                                glyph: "\u{f01d8}"
+                                text: "Mais"
+                                accessibleName: "Mais controles"
+                                onClicked: root.view = "tools"
+                            }
                         }
 
                         LinkRow {

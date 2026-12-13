@@ -55,8 +55,8 @@ Item {
         anchors.fill: parent
         radius: Tokens.radiusSm
         color: "transparent"
-        border.width: slider.activeFocus ? 1 : 0
-        border.color: Accent.accent
+        border.width: slider.activeFocus ? 2 : 0
+        border.color: Tokens.text
     }
 
     Rectangle {

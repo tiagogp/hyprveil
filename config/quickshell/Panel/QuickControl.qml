@@ -11,13 +11,14 @@ FocusScope {
     required property string glyph
     property bool selected: false
     property bool embedded: false
+    property bool compact: false
     property bool canToggle: false
     property string toggleName: label
     signal toggled()
     signal detailsRequested()
 
     implicitWidth: 178
-    implicitHeight: 68
+    implicitHeight: compact ? 46 : embedded ? 52 : 76
     Layout.fillWidth: true
     Layout.minimumWidth: 0
 
@@ -25,11 +26,15 @@ FocusScope {
         anchors.fill: parent
         radius: Tokens.radiusLg
         antialiasing: true
+        readonly property color restingColor: control.embedded || control.compact
+            ? "transparent"
+            : control.selected ? Qt.tint(Tokens.surface, Qt.alpha(Accent.accent, 0.17))
+                : Tokens.surface
         color: details.hovered
-            ? Qt.tint(Tokens.elevated, Qt.rgba(1, 1, 1, 0.06))
-            : control.embedded ? "transparent" : Tokens.surface
-        border.width: details.activeFocus ? 1 : 0
-        border.color: Accent.accent
+            ? Qt.tint(restingColor, Qt.rgba(1, 1, 1, 0.08))
+            : restingColor
+        border.width: details.activeFocus ? 2 : 0
+        border.color: Tokens.text
         Behavior on color {
             ColorAnimation { duration: Motion.duration(Tokens.dur2) }
         }
@@ -37,16 +42,17 @@ FocusScope {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Tokens.spacing2h
-        spacing: Tokens.spacing2h
+        anchors.leftMargin: Tokens.spacing2h
+        anchors.rightMargin: Tokens.spacing3
+        spacing: Tokens.spacing3
 
         Rectangle {
             id: action
-            implicitWidth: 42
+            implicitWidth: control.compact || control.embedded ? 36 : 44
             implicitHeight: implicitWidth
             radius: control.selected ? Tokens.radiusMd : Tokens.radiusPill
             antialiasing: true
-            color: control.selected ? Accent.accent
+            color: control.selected && !control.embedded ? Accent.accent
                 : tap.pressed || hover.hovered ? Tokens.stateHoverSurface : Tokens.elevated
             activeFocusOnTab: control.canToggle
             border.width: activeFocus ? 2 : 0
@@ -74,7 +80,7 @@ FocusScope {
                 anchors.centerIn: parent
                 text: control.glyph
                 size: Tokens.iconMd
-                color: control.selected ? Accent.accentFg : Tokens.muted
+                color: control.selected && !control.embedded ? Accent.accentFg : Tokens.text
             }
             HoverHandler {
                 id: hover
@@ -120,18 +126,19 @@ FocusScope {
                         elide: Text.ElideRight
                         color: Tokens.text
                         font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textMd
+                        font.pixelSize: control.compact ? Tokens.textSm : Tokens.textMd
                         font.weight: Tokens.weightSemibold
                     }
                     Text {
                         Layout.fillWidth: true
+                        visible: control.status !== ""
                         text: control.status
                         renderType: Text.NativeRendering
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Tokens.muted
                         font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.text2xs
+                        font.pixelSize: Tokens.textXs
                     }
                 }
                 Glyph {

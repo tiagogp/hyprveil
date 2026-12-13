@@ -253,8 +253,7 @@ Scope {
             readonly property int innerMargin: compactHeight ? Tokens.spacing2h : Tokens.spacing4
             anchors.centerIn: parent
             elevation: 3
-            radius: Tokens.radiusSm
-            border.color: Accent.accent
+            radius: Tokens.radiusLg
 
             // Integral translation keeps the thumbnail and text at their original scale.
             opacity: root.reveal
@@ -338,62 +337,6 @@ Scope {
                     onPicked: v => root.purpose = v
                 }
 
-                RowLayout {
-                    visible: root.purpose === "lock"
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing2
-                    Text {
-                        Layout.fillWidth: true
-                        text: (Settings.data.lock?.wallpaperPath ?? "") === ""
-                            ? "Segue a área de trabalho" : "Imagem de bloqueio personalizada"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textXs
-                        color: Tokens.dim
-                        elide: Text.ElideRight
-                    }
-                    Button {
-                        text: card.width >= 480 ? "Seguir área de trabalho" : "Restaurar"
-                        accessibleName: "Usar o wallpaper da área de trabalho na tela de bloqueio"
-                        enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
-                        onClicked: {
-                            Settings.set({lock: {wallpaperPath: ""}});
-                            root.open = false;
-                        }
-                    }
-                }
-
-                GridLayout {
-                    visible: root.purpose === "desktop"
-                    Layout.fillWidth: true
-                    columns: card.width >= 610 && root.outputs.length <= 2 ? 2 : 1
-                    rowSpacing: Tokens.spacing2
-                    columnSpacing: Tokens.spacing2
-
-                    Segmented {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        Layout.maximumWidth: column.width
-                        accessibleName: "Monitor de destino"
-                        options: ["Todos os monitores"].concat(root.outputs)
-                        values: [""].concat(root.outputs)
-                        current: root.target
-                        onPicked: v => {
-                            root.target = v;
-                            root.fit = root.monitorWallpapers[v]?.fit ?? root.fallback.fit ?? "cover";
-                        }
-                    }
-
-                    Segmented {
-                        Layout.alignment: Qt.AlignLeft
-                        Layout.maximumWidth: column.width
-                        accessibleName: "Enquadramento do papel de parede"
-                        options: ["Preencher", "Ajustar"]
-                        values: ["cover", "contain"]
-                        current: root.fit
-                        onPicked: v => root.fit = v
-                    }
-                }
-
                 // Only the empty state; errors and progress belong to the
                 // footer status line, which is on screen either way.
                 Text {
@@ -416,11 +359,12 @@ Scope {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 530
-                        Layout.preferredHeight: Math.min(380, Math.ceil(count / columns) * cellHeight)
+                        Layout.preferredHeight: Math.min(380, Math.ceil(count / columns) * preferredCellHeight)
                         clip: true
                         readonly property int columns: count <= 1 ? 1 : Math.max(1, Math.floor(width / 176))
+                        readonly property int preferredCellHeight: card.compactHeight ? 112 : count <= 1 ? 210 : 146
                         cellWidth: width / columns
-                        cellHeight: card.compactHeight ? 94 : count <= 1 ? 162 : 132
+                        cellHeight: count === 1 && height > 0 ? Math.min(height, preferredCellHeight) : preferredCellHeight
                         model: root.images
 
                         delegate: Item {
@@ -436,7 +380,7 @@ Scope {
                                 id: tileFrame
 
                                 anchors.fill: parent
-                                anchors.margins: Tokens.spacing2
+                                anchors.margins: imageGrid.columns > 1 ? Tokens.spacing1 : 0
                                 radius: Tokens.radiusSm
                                 activeFocusOnTab: true
                                 color: Tokens.elevated
@@ -474,20 +418,29 @@ Scope {
                                     fillMode: Image.PreserveAspectCrop
                                 }
 
-                                Text {
-                                    renderType: Text.NativeRendering
+                                Rectangle {
                                     anchors.bottom: parent.bottom
                                     anchors.left: parent.left
                                     anchors.right: parent.right
-                                    anchors.margins: Tokens.spacing1
-                                    text: root.imageName(modelData)
-                                    font.family: Tokens.fontUi
-                                    font.pixelSize: Tokens.text2xs
-                                    color: Tokens.text
-                                    elide: Text.ElideMiddle
-                                    horizontalAlignment: Text.AlignHCenter
-                                    style: Text.Outline
-                                    styleColor: Qt.rgba(0, 0, 0, 0.75)
+                                    anchors.margins: tileFrame.imageInset
+                                    height: 40
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: "transparent" }
+                                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.90) }
+                                    }
+                                    Text {
+                                        renderType: Text.NativeRendering
+                                        anchors.bottom: parent.bottom
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.margins: Tokens.spacing2
+                                        text: root.imageName(modelData)
+                                        textFormat: Text.PlainText
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.textXs
+                                        color: "white"
+                                        elide: Text.ElideMiddle
+                                    }
                                 }
 
                                 Rectangle {
@@ -527,7 +480,8 @@ Scope {
                     }
 
                     ColumnLayout {
-                        visible: !card.compactHeight && card.width >= 630 && root.previewPath !== ""
+                        visible: !card.compactHeight && card.width >= 630
+                            && root.images.length > 1 && root.previewPath !== ""
                         Layout.fillWidth: false
                         Layout.preferredWidth: 260
                         Layout.alignment: Qt.AlignTop
@@ -550,10 +504,67 @@ Scope {
                                 sourceSize.width: 500
                                 sourceSize.height: 300
                                 asynchronous: true
+                                retainWhileLoading: true
                                 fillMode: root.purpose === "desktop" && root.fit === "contain"
                                     ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                             }
                         }
+                    }
+                }
+
+                RowLayout {
+                    visible: root.purpose === "lock"
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing2
+                    Text {
+                        Layout.fillWidth: true
+                        text: (Settings.data.lock?.wallpaperPath ?? "") === ""
+                            ? "Segue a área de trabalho" : "Imagem de bloqueio personalizada"
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        color: Tokens.dim
+                        elide: Text.ElideRight
+                    }
+                    Button {
+                        text: card.width >= 480 ? "Seguir área de trabalho" : "Restaurar"
+                        accessibleName: "Usar o wallpaper da área de trabalho na tela de bloqueio"
+                        enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
+                        onClicked: {
+                            Settings.set({lock: {wallpaperPath: ""}});
+                            root.open = false;
+                        }
+                    }
+                }
+
+                GridLayout {
+                    visible: root.purpose === "desktop"
+                    Layout.fillWidth: true
+                    columns: card.width >= 610 && root.outputs.length <= 2 ? 2 : 1
+                    rowSpacing: Tokens.spacing2
+                    columnSpacing: Tokens.spacing2
+
+                    Segmented {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: column.width
+                        accessibleName: "Monitor de destino"
+                        options: [card.width < 365 ? "Todos" : "Todos os monitores"].concat(root.outputs)
+                        values: [""].concat(root.outputs)
+                        current: root.target
+                        onPicked: v => {
+                            root.target = v;
+                            root.fit = root.monitorWallpapers[v]?.fit ?? root.fallback.fit ?? "cover";
+                        }
+                    }
+
+                    Segmented {
+                        Layout.alignment: Qt.AlignLeft
+                        Layout.maximumWidth: column.width
+                        accessibleName: "Enquadramento do papel de parede"
+                        options: ["Preencher", "Ajustar"]
+                        values: ["cover", "contain"]
+                        current: root.fit
+                        onPicked: v => root.fit = v
                     }
                 }
 
