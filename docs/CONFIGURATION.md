@@ -57,6 +57,23 @@ preferences, and other modal surfaces. If that display is disconnected, popups
 fall back to the focused output, then the first available output. Geometry uses
 logical screen dimensions so mixed scaling does not apply the scale twice.
 
+### Tonal dither for Kitty
+
+The `dither-tonal.conf` profile reduces the tones of the live blurred background
+and dithers between them. It preserves the backdrop's hue and renders Kitty's
+text above the effect. This profile targets the upstream Hyprland 0.56.2 build.
+
+Run these commands from a Hyprland session after deploying the configuration.
+
+```bash
+~/.config/hypr/scripts/terminal-dither.sh prepare
+~/.config/hypr/scripts/terminal-dither.sh apply
+kitty --config ~/.config/kitty/kitty.conf --config ~/.config/kitty/dither-tonal.conf
+```
+
+To use the profile on each login, add `exec = ~/.config/hypr/scripts/terminal-dither.sh apply`
+to Hyprland's `local.conf` and `include dither-tonal.conf` to `kitty.conf`.
+
 ### Connectivity and session experience
 
 The shell targets the [Quickshell 0.3.2 Networking API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Networking/)
