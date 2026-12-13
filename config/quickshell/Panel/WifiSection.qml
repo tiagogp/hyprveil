@@ -58,21 +58,15 @@ Section {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
+    ToggleRow {
         visible: Services.Network.device !== null
-        Text {
-            Layout.fillWidth: true
-            text: Services.Network.enabled ? "Wi-Fi ativado" : "Wi-Fi desativado"
-            font.family: Tokens.fontUi
-            font.pixelSize: Tokens.textXs
-            color: Tokens.muted
-        }
-        Toggle {
-            accessibleName: "Wi-Fi"
-            checked: Services.Network.enabled
-            onToggled: value => Services.Network.setEnabled(value)
-        }
+        label: "Wi-Fi"
+        status: !Services.Network.hardwareEnabled ? "Bloqueado pelo hardware ou modo avião"
+            : checked ? "Busca por redes disponível" : "Rádio desligado"
+        glyph: checked ? "\u{f05a9}" : "\u{f05aa}"
+        interactive: Services.Network.hardwareEnabled && !Services.Network.busy
+        checked: Services.Network.enabled
+        onToggled: value => Services.Network.setEnabled(value)
     }
     Repeater {
         model: Services.Network.devices.length > 1 ? Services.Network.devices : []
@@ -87,9 +81,8 @@ Section {
     }
     Text {
         Layout.fillWidth: true
-        visible: !Services.Network.device || !Services.Network.hardwareEnabled
-        text: !Services.Network.device ? "Nenhum adaptador Wi-Fi disponível."
-            : "Wi-Fi bloqueado pelo hardware ou modo avião."
+        visible: !Services.Network.device
+        text: "Nenhum adaptador Wi-Fi disponível."
         wrapMode: Text.WordWrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs

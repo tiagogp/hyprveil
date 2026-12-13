@@ -19,6 +19,7 @@ Section {
 
     readonly property var items:
         notifications?.notifications?.values?.slice()?.reverse() ?? []
+    readonly property bool hasHistory: items.length > 0 || earlierGroups.length > 0
 
     // Persisted entries from a session before this one — see Popups.sessionStartTs
     // — grouped by app so a dozen notifications from one chat client collapse
@@ -42,43 +43,25 @@ Section {
         }));
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.bottomMargin: Tokens.spacing1
-        spacing: Tokens.spacing2
-
-        Glyph {
-            text: root.notifications?.dontDisturb ? "\u{f009b}" : "\u{f009a}"
-            size: Tokens.iconSm
-            color: root.notifications?.dontDisturb ? Accent.accent : Tokens.muted
-        }
-
-        Text {
-            Layout.fillWidth: true
-            renderType: Text.NativeRendering
-            text: "Não perturbe"
-            font.family: Tokens.fontUi
-            font.pixelSize: Tokens.textSm
-            color: Tokens.text
-        }
-
-        Toggle {
-            accessibleName: "Não perturbe"
-            enabled: root.notifications !== null
-            checked: root.notifications?.dontDisturb ?? false
-            onToggled: value => root.notifications.dontDisturb = value
-        }
+    ToggleRow {
+        label: "Não perturbe"
+        status: checked ? "Alertas silenciados" : "Alertas na tela"
+        glyph: checked ? "\u{f009b}" : "\u{f009a}"
+        interactive: root.notifications !== null
+        checked: root.notifications?.dontDisturb ?? false
+        onToggled: value => root.notifications.dontDisturb = value
     }
 
     RowLayout {
         Layout.fillWidth: true
+        Layout.topMargin: Tokens.spacing2
+        visible: root.hasHistory
         spacing: Tokens.spacing2
 
         Text {
             Layout.fillWidth: true
             renderType: Text.NativeRendering
-            text: root.items.length > 0 || root.earlierGroups.length > 0
-                ? "Histórico" : "Sem notificações"
+            text: "Histórico"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textSm
             font.weight: Tokens.weightMedium
@@ -88,8 +71,30 @@ Section {
         Button {
             text: "Limpar"
             accessibleName: "Limpar histórico de notificações"
-            visible: root.items.length > 0 || root.earlierGroups.length > 0
             onClicked: root.notifications?.clearAll()
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: Tokens.spacing4
+        Layout.bottomMargin: Tokens.spacing4
+        visible: !root.hasHistory
+        spacing: Tokens.spacing2
+
+        Glyph {
+            Layout.alignment: Qt.AlignHCenter
+            text: "\u{f009a}"
+            color: Tokens.dim
+            size: Tokens.iconLg
+        }
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: "Nenhuma notificação"
+            color: Tokens.muted
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
         }
     }
 

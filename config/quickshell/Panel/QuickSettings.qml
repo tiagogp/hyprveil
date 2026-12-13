@@ -109,100 +109,6 @@ Scope {
         root.barWindows = root.barWindows.filter(w => w !== bar);
     }
 
-    component ControlTile: Rectangle {
-        id: tile
-        required property string label
-        required property string status
-        required property string glyph
-        required property string target
-        property bool highlighted: false
-
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
-        implicitWidth: 166
-        implicitHeight: content.implicitHeight + Tokens.spacing3 * 2
-        radius: Tokens.radiusLg
-        antialiasing: true
-        activeFocusOnTab: true
-        color: Qt.tint(Tokens.elevated, highlighted
-            ? Qt.rgba(Accent.accent.r, Accent.accent.g, Accent.accent.b, pointer.containsMouse ? 0.27 : 0.17)
-            : Qt.rgba(1, 1, 1, pointer.containsMouse ? 0.08 : 0.025))
-        border.width: 1
-        border.color: activeFocus ? Accent.accent
-            : highlighted ? Qt.rgba(Accent.accent.r, Accent.accent.g, Accent.accent.b, 0.32)
-            : Qt.rgba(1, 1, 1, Tokens.elev0Border)
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Accessible.description: status
-        Accessible.onPressAction: tile.activate()
-        Keys.onReturnPressed: tile.activate()
-        Keys.onSpacePressed: tile.activate()
-
-        function activate(): void { root.view = target; }
-
-        Behavior on color {
-            ColorAnimation {
-                duration: Motion.duration(Tokens.dur2h)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeEffect
-            }
-        }
-
-        RowLayout {
-            id: content
-            anchors.fill: parent
-            anchors.margins: Tokens.spacing3
-            spacing: Tokens.spacing2h
-
-            Rectangle {
-                implicitWidth: 38
-                implicitHeight: implicitWidth
-                radius: Tokens.radiusMd
-                color: tile.highlighted ? Accent.accent : Tokens.surface
-                antialiasing: true
-                Glyph {
-                    anchors.centerIn: parent
-                    text: tile.glyph
-                    size: Tokens.iconMd
-                    color: tile.highlighted ? Accent.accentFg : Tokens.muted
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Tokens.spacingHair
-                Text {
-                    Layout.fillWidth: true
-                    renderType: Text.NativeRendering
-                    text: tile.label
-                    elide: Text.ElideRight
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textMd
-                    font.weight: Tokens.weightSemibold
-                    color: Tokens.text
-                }
-                Text {
-                    Layout.fillWidth: true
-                    renderType: Text.NativeRendering
-                    text: tile.status
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.text2xs
-                    color: Tokens.muted
-                }
-            }
-        }
-
-        MouseArea {
-            id: pointer
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: tile.activate()
-        }
-    }
-
     PanelWindow {
         id: win
         visible: root.open || root.reveal > 0
@@ -223,8 +129,8 @@ Scope {
             (screen?.height ?? 900) - topInset - bottomInset - Tokens.spacing2)
         margins { top: win.topInset; right: Tokens.spacing3 }
 
-        implicitWidth: Math.max(0, Math.min(420,
-            (screen?.width ?? 420) - Tokens.spacing3 * 2))
+        implicitWidth: Math.max(0, Math.min(448,
+            (screen?.width ?? 448) - Tokens.spacing3 * 2))
         implicitHeight: Math.min(900, availableHeight,
             header.implicitHeight + column.implicitHeight
                 + Tokens.spacing4 * 2 + panelLayout.spacing + header.Layout.bottomMargin)
@@ -277,11 +183,12 @@ Scope {
                     id: header
                     Layout.fillWidth: true
                     Layout.minimumHeight: Tokens.spacing6
-                    Layout.bottomMargin: Tokens.spacing1
+                    Layout.bottomMargin: Tokens.spacing2
 
                     Button {
                         visible: root.contextual
-                        text: "‹"
+                        glyph: "\u{f0141}"
+                        implicitWidth: Tokens.spacing8
                         accessibleName: "Voltar às configurações rápidas"
                         onClicked: root.view = "all"
                     }
@@ -363,89 +270,119 @@ Scope {
                         GridLayout {
                             Layout.fillWidth: true
                             visible: root.view === "all"
-                            columns: win.implicitWidth >= 370 ? 2 : 1
+                            columns: win.implicitWidth >= 390 ? 2 : 1
                             rowSpacing: Tokens.spacing2
                             columnSpacing: Tokens.spacing2
 
-                            ControlTile {
-                                label: root.wiredOnly ? "Rede" : "Wi-Fi"
-                                status: root.wiredOnly ? "Ethernet conectada"
+                            QuickControl {
+                                label: root.wiredOnly ? "Ethernet" : "Wi-Fi"
+                                status: root.wiredOnly ? "Conectada"
                                     : !root.wifiDevice ? "Sem adaptador"
                                     : !Services.Network.hardwareEnabled ? "Bloqueado"
                                     : !Services.Network.enabled ? "Desativado"
-                                    : root.wifiNetwork?.name ?? "Desconectado"
-                                glyph: root.wiredOnly ? "\u{f0200}" : highlighted ? "\u{f05a9}" : "\u{f05aa}"
-                                target: "wifi"
-                                highlighted: root.wiredOnly || (root.wifiDevice !== null
+                                    : root.wifiNetwork?.name ?? "Disponível"
+                                glyph: root.wiredOnly ? "\u{f0200}" : selected ? "\u{f05a9}" : "\u{f05aa}"
+                                selected: root.wiredOnly || (!!root.wifiDevice
                                     && Services.Network.enabled && Services.Network.hardwareEnabled)
+                                canToggle: !!root.wifiDevice && Services.Network.hardwareEnabled
+                                    && !Services.Network.busy
+                                onToggled: Services.Network.setEnabled(!Services.Network.enabled)
+                                onDetailsRequested: root.view = "wifi"
                             }
-                            ControlTile {
+
+                            QuickControl {
                                 label: "Bluetooth"
                                 status: !root.bluetoothAdapter ? "Sem adaptador"
-                                    : !root.bluetoothAdapter.enabled ? "Desativado"
-                                    : root.bluetoothConnected === 0 ? "Sem conexão"
-                                    : root.bluetoothConnected === 1 ? "1 conectado"
-                                    : root.bluetoothConnected + " conectados"
+                                    : !selected ? "Desativado"
+                                    : root.bluetoothConnected === 0 ? "Disponível"
+                                    : root.bluetoothConnected === 1 ? "1 dispositivo"
+                                    : root.bluetoothConnected + " dispositivos"
                                 glyph: "\u{f00af}"
-                                target: "bluetooth"
-                                highlighted: root.bluetoothAdapter?.enabled ?? false
-                            }
-                            ControlTile {
-                                label: "Som"
-                                status: !root.volume ? "Sem saída de áudio"
-                                    : root.volume.muted ? "Silenciado"
-                                    : Number.isFinite(root.volume.volume)
-                                        ? Math.round(root.volume.volume * 100) + "% de volume"
-                                        : "Volume indisponível"
-                                glyph: highlighted ? "\u{f057e}" : "\u{f075f}"
-                                target: "audio"
-                                highlighted: root.volume !== null && !root.volume.muted
-                            }
-                            ControlTile {
-                                label: "Notificações"
-                                status: root.dontDisturb ? "Não perturbe"
-                                    : root.notificationCount === 0 ? "Sem notificações"
-                                    : root.notificationCount === 1 ? "1 notificação"
-                                    : root.notificationCount + " notificações"
-                                glyph: root.dontDisturb ? "\u{f009b}" : "\u{f009a}"
-                                target: "notifications"
-                                highlighted: root.dontDisturb || root.notificationCount > 0
+                                selected: root.bluetoothAdapter?.enabled ?? false
+                                canToggle: !!root.bluetoothAdapter && !BluetoothService.busy
+                                onToggled: BluetoothService.setEnabled(!selected)
+                                onDetailsRequested: root.view = "bluetooth"
                             }
                         }
 
-                        Rectangle {
+                        Text {
                             Layout.fillWidth: true
-                            visible: root.view === "all" && root.volumeReady
-                            implicitHeight: Tokens.spacing8 + Tokens.spacing2
-                            color: Tokens.surface
-                            radius: Tokens.radiusMd
-                            antialiasing: true
+                            visible: root.view === "all" && text !== ""
+                            text: Services.Network.error || BluetoothService.error
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            color: Tokens.warning
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                        }
 
-                            RowLayout {
+                        Surface {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            implicitHeight: audioControls.implicitHeight + Tokens.spacing2
+                            radius: Tokens.radiusLg
+
+                            ColumnLayout {
+                                id: audioControls
                                 anchors.fill: parent
-                                anchors.leftMargin: Tokens.spacing2
-                                anchors.rightMargin: Tokens.spacing3
-                                spacing: Tokens.spacing2
+                                anchors.bottomMargin: root.volumeReady ? Tokens.spacing2 : 0
+                                spacing: 0
 
-                                Button {
+                                QuickControl {
+                                    embedded: true
+                                    label: "Volume de saída"
+                                    status: root.volume?.muted ? "Silenciado"
+                                        : Pipewire.defaultAudioSink?.description
+                                            || Pipewire.defaultAudioSink?.nickname || "Sem saída disponível"
                                     glyph: root.volume?.muted ? "\u{f075f}" : "\u{f057e}"
-                                    implicitWidth: Tokens.spacing8
-                                    accessibleName: root.volume?.muted ? "Restaurar som" : "Silenciar"
-                                    onClicked: if (root.volume) root.volume.muted = !root.volume.muted
+                                    selected: root.volumeReady && !root.volume.muted
+                                    toggleName: "Silenciar saída de áudio"
+                                    canToggle: root.volumeReady
+                                    onToggled: root.volume.muted = !root.volume.muted
+                                    onDetailsRequested: root.view = "audio"
                                 }
-                                AudioSlider {
+
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    accessibleName: "Volume de saída"
-                                    maximum: 1.0
-                                    node: Pipewire.defaultAudioSink
-                                }
-                                Text {
-                                    text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
-                                    color: Tokens.muted
-                                    font.family: Tokens.fontUi
-                                    font.pixelSize: Tokens.textXs
+                                    Layout.leftMargin: Tokens.spacing3
+                                    Layout.rightMargin: Tokens.spacing3
+                                    visible: root.volumeReady
+                                    spacing: Tokens.spacing3
+
+                                    AudioSlider {
+                                        Layout.fillWidth: true
+                                        accessibleName: "Volume de saída"
+                                        maximum: 1.0
+                                        node: Pipewire.defaultAudioSink
+                                    }
+                                    Text {
+                                        Layout.minimumWidth: 32
+                                        horizontalAlignment: Text.AlignRight
+                                        text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
+                                        color: Tokens.muted
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.textXs
+                                    }
                                 }
                             }
+                        }
+
+                        QuickControl {
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            label: "Notificações"
+                            status: root.dontDisturb ? "Modo Não perturbe ativo"
+                                : root.notificationCount === 1 ? "1 notificação"
+                                : root.notificationCount > 1 ? root.notificationCount + " notificações"
+                                : notificationSection.earlierGroups.length > 0 ? "Ver histórico"
+                                : "Nenhuma notificação"
+                            glyph: root.dontDisturb ? "\u{f009b}" : "\u{f009a}"
+                            selected: root.dontDisturb
+                            toggleName: "Não perturbe"
+                            canToggle: root.notifications !== null
+                            onToggled: root.notifications.dontDisturb = !root.dontDisturb
+                            onDetailsRequested: root.view = "notifications"
                         }
 
                         WifiSection {
@@ -494,10 +431,13 @@ Scope {
                             visible: root.view === "tools"
                         }
 
-                        RowLayout {
+                        GridLayout {
                             Layout.fillWidth: true
                             visible: root.view === "all"
-                            spacing: Tokens.spacing2
+                            Layout.topMargin: Tokens.spacing2
+                            columns: win.implicitWidth >= 390 ? 3 : 1
+                            rowSpacing: Tokens.spacing2
+                            columnSpacing: Tokens.spacing2
 
                             Button {
                                 Layout.fillWidth: true

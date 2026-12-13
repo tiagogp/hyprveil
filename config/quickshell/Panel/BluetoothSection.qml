@@ -19,23 +19,15 @@ Section {
     Component.onCompleted: bt.active = active
     Component.onDestruction: bt.active = false
 
-    RowLayout {
-        Layout.fillWidth: true
+    ToggleRow {
         visible: root.bt.adapter !== null
-        Text {
-            Layout.fillWidth: true
-            text: root.bt.adapter?.name || root.bt.adapter?.adapterId || "Bluetooth"
-            font.family: Tokens.fontUi
-            font.pixelSize: Tokens.textXs
-            color: Tokens.muted
-            elide: Text.ElideRight
-        }
-        Toggle {
-            accessibleName: "Ativar Bluetooth"
-            enabled: !root.bt.busy
-            checked: root.bt.adapter?.enabled ?? false
-            onToggled: value => root.bt.setEnabled(value)
-        }
+        label: "Bluetooth"
+        status: !checked ? "Rádio desligado"
+            : root.bt.adapter?.name || root.bt.adapter?.adapterId || "Adaptador disponível"
+        glyph: "\u{f00af}"
+        interactive: !root.bt.busy
+        checked: root.bt.adapter?.enabled ?? false
+        onToggled: value => root.bt.setEnabled(value)
     }
     // A vertical choice list also fits machines with several USB adapters.
     Repeater {
@@ -66,8 +58,8 @@ Section {
     }
     Text {
         Layout.fillWidth: true
-        visible: !root.bt.adapter?.enabled
-        text: root.bt.adapter ? "Bluetooth desligado." : "Nenhum adaptador Bluetooth disponível."
+        visible: !root.bt.adapter
+        text: "Nenhum adaptador Bluetooth disponível."
         wrapMode: Text.Wrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs

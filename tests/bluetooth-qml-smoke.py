@@ -96,7 +96,7 @@ Item {
     for name in ["Tokens.qml", "Accent.qml", "Surface.qml", "Glyph.qml"]:
         put("shell/" + name, (repo / "config/quickshell" / name).read_text())
     put("shell/qmldir", "singleton Tokens 1.0 Tokens.qml\nsingleton Accent 1.0 Accent.qml\nSurface 1.0 Surface.qml\nGlyph 1.0 Glyph.qml")
-    for name in ["BluetoothSection.qml", "Section.qml", "Button.qml", "Toggle.qml"]:
+    for name in ["BluetoothSection.qml", "Section.qml", "Button.qml", "Toggle.qml", "ToggleRow.qml"]:
         put("shell/Panel/" + name, (repo / "config/quickshell/Panel" / name).read_text())
     put("shell/Services/BluetoothService.qml", (repo / "config/quickshell/Services/BluetoothService.qml").read_text())
     put("shell/Services/Motion.qml", "pragma Singleton\nimport QtQml\nQtObject { function duration(ms) { return 0; } }")
