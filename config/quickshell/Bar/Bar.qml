@@ -51,30 +51,35 @@ PanelWindow {
 
     // An empty gap between islands must pass clicks to the window beneath it.
     // Region does not follow Item.visible, so inactive shapes have zero width.
-    mask: Region {
+    component BarHitRegion: Region {
+        id: hitRegion
+        Component.onCompleted: {
+            // Older Quickshell builds only have rectangular input regions.
+            if (typeof hitRegion.radius !== "undefined")
+                hitRegion.radius = Qt.binding(() => Tokens.radiusMd);
+        }
+    }
+
+    mask: BarHitRegion {
         width: bar.islands ? 0 : bar.width
         height: bar.height
-        radius: Tokens.radiusMd
-        Region {
+        BarHitRegion {
             x: contentFrame.x + leftIsland.x
             y: leftIsland.y
             width: bar.islands ? leftIsland.width : 0
             height: leftIsland.height
-            radius: Tokens.radiusMd
         }
-        Region {
+        BarHitRegion {
             x: contentFrame.x + clockIsland.x
             y: clockIsland.y
             width: bar.islands ? clockIsland.width : 0
             height: clockIsland.height
-            radius: Tokens.radiusMd
         }
-        Region {
+        BarHitRegion {
             x: contentFrame.x + rightIsland.x
             y: rightIsland.y
             width: bar.islands ? rightIsland.width : 0
             height: rightIsland.height
-            radius: Tokens.radiusMd
         }
     }
 
