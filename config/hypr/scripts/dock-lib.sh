@@ -116,10 +116,33 @@ dock_state_current() {
     ' "$1" >/dev/null 2>&1
 }
 
+dock_default_pins() {
+    dock_desktop_entries | jq -Rn '
+        [inputs | split("\t") | {
+            desktop_id: .[0],
+            app_id: (if .[2] == "-" then (.[0] | sub("\\.desktop$"; "")) else .[2] end
+                     | ascii_downcase)
+        }] as $installed
+        | [
+            ["kitty.desktop"],
+            ["org.gnome.Nautilus.desktop", "thunar.desktop"],
+            ["org.mozilla.firefox.desktop", "firefox.desktop", "chromium.desktop"],
+            ["org.gnome.TextEditor.desktop", "gedit.desktop"],
+            ["org.gnome.Calculator.desktop"],
+            ["org.gnome.Software.desktop"],
+            ["org.gnome.Settings.desktop"]
+        ]
+        | map(first(.[] as $id | $installed[] | select(.desktop_id == $id)))
+        | reduce .[] as $pin ([];
+            if any(.[]; .app_id == $pin.app_id) then . else . + [$pin] end)
+    '
+}
+
 dock_ensure_state_locked() {
     local source normalized='[]' row app_id desktop_id resolved
     if [ ! -e "$DOCK_PINS_FILE" ]; then
-        dock_write_locked '[]'
+        normalized=$(dock_default_pins) || return 1
+        dock_write_locked "$normalized"
         return
     fi
     if ! dock_state_valid "$DOCK_PINS_FILE"; then

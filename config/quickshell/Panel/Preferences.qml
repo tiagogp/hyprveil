@@ -182,7 +182,7 @@ Scope {
                         Section {
                             Layout.fillWidth: true
                             glyph: "\u{f005c}"
-                            title: "Barra"
+                            title: "Barra superior"
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -195,7 +195,7 @@ Scope {
                                     color: Tokens.muted
                                 }
                                 Segmented {
-                                    options: ["Ilhas", "Contínua"]
+                                    options: ["Ilhas", "Inteira"]
                                     values: ["islands", "continuous"]
                                     current: Settings.bar.layout ?? "islands"
                                     accessibleName: "Estilo da barra"

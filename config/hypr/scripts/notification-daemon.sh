@@ -6,6 +6,7 @@ set -uo pipefail
 
 STATE_HOME="${HYPRVEIL_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/hyprveil}"
 STATE_FILE="$STATE_HOME/notification-backend"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 backend() {
     local selected=
@@ -72,6 +73,7 @@ start_daemon() {
             qs_running && return 0
         fi
         if command -v quickshell >/dev/null 2>&1; then
+            "$SCRIPT_DIR/dock-manager.sh" list >/dev/null || true
             # Every accent derivation rewrites Accent.qml, and every wallpaper
             # change derives an accent - so Quickshell's built-in reload toast
             # fired on each wallpaper click, announcing an internal mechanism as

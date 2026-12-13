@@ -36,8 +36,8 @@ for code, and compact padding. Hyprland owns the blur (size 8, two passes);
 inner cards do not allocate their own shadow textures. Kitty keeps its text
 opaque over a background opacity of 0.74 and 12/16px window padding.
 
-Open Quick Settings → Preferences → Barra → Estilo to choose **Ilhas**
-(three separated surfaces) or **Contínua** (one bar). Both modes keep the clock
+Open Quick Settings → Preferences → Barra superior → Estilo to choose **Ilhas**
+(three separated surfaces) or **Inteira** (one bar). Both modes keep the clock
 at the horizontal center of the output, independent of side content. Narrow
 outputs reduce secondary controls instead of pushing the clock off-center.
 The transparent gaps between islands pass pointer input through to the desktop.

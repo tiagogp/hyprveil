@@ -42,9 +42,13 @@ command -v starship >/dev/null && eval "$(starship init zsh)"
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 
-# Pokémon splash on new shells — opt-in, off by default. Flip to true to enable
-# (needs pokemon-colorscripts installed; scripts/04-install-fedora-theming.sh offers it).
-HYPRVEIL_POKEMON_SHELL=false
+# Pokémon splash on new shells. Persist the opt-in outside the managed config.
+_hyprveil_pokemon_state="${XDG_STATE_HOME:-$HOME/.local/state}/hyprveil/pokemon-shell"
+if [[ -z ${HYPRVEIL_POKEMON_SHELL+x} && -r "$_hyprveil_pokemon_state" ]]; then
+    IFS= read -r HYPRVEIL_POKEMON_SHELL < "$_hyprveil_pokemon_state" || true
+fi
+unset _hyprveil_pokemon_state
+HYPRVEIL_POKEMON_SHELL=${HYPRVEIL_POKEMON_SHELL:-false}
 if [ "$HYPRVEIL_POKEMON_SHELL" = true ] && command -v pokemon-colorscripts >/dev/null; then
     pokemon-colorscripts --no-title -r
 fi
