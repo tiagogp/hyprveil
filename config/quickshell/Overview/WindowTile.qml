@@ -46,7 +46,10 @@ Surface {
             ScreencopyView {
                 id: preview
                 anchors.centerIn: parent
-                captureSource: root.toplevel?.wayland ?? null
+                // Software rendering uses the icon instead of a GPU buffer.
+                captureSource: root.GraphicsInfo.api === GraphicsInfo.Unknown
+                    || root.GraphicsInfo.api === GraphicsInfo.Software
+                    ? null : (root.toplevel?.wayland ?? null)
                 live: true
                 // Constrains the implicit size to the tile while keeping the
                 // window's own aspect ratio — the view letterboxes itself rather

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pick, apply, and restore persistent per-monitor Hyprpaper wallpapers.
+# Pick, apply, and restore persistent per-monitor wallpapers.
 set -uo pipefail
 
 STATE_HOME="${HYPRVEIL_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/hyprveil}"
@@ -9,6 +9,7 @@ WALLPAPER_DIR="${HYPRVEIL_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEFAULT_WALLPAPER="${HYPRVEIL_DEFAULT_WALLPAPER:-$SCRIPT_DIR/../wallpaper-default.jpg}"
 ACCENT_HELPER="${HYPRVEIL_ACCENT_HELPER:-$SCRIPT_DIR/accent.sh}"
+BACKEND="${HYPRVEIL_WALLPAPER_BACKEND:-hyprpaper}"
 
 usage() {
     cat <<'EOF'
@@ -17,12 +18,14 @@ Usage:
   wallpaper.sh apply PATH [MONITOR] [cover|contain]
   wallpaper.sh apply PATH [cover|contain]
   wallpaper.sh list
+  wallpaper.sh start
   wallpaper.sh restore
 
 An omitted monitor updates the fallback and applies it to every connected monitor.
 `pick` opens the Quickshell grid when the shell is running and falls back to Rofi.
 `list` prints the catalog the Quickshell picker renders, as JSON.
 Selections are saved in $XDG_STATE_HOME/hyprveil/wallpapers.json.
+Set HYPRVEIL_WALLPAPER_BACKEND=swaybg when the GPU cannot run Hyprpaper.
 EOF
 }
 
@@ -179,6 +182,53 @@ runtime_path() {
     fi
 }
 
+swaybg_mode() {
+    case "$1" in
+        contain) printf 'fit\n' ;;
+        *) printf 'fill\n' ;;
+    esac
+}
+
+# swaybg replaces its image by restarting. Serialize replacements and only stop
+# the background process recorded for this Hyprland instance.
+apply_swaybg() (
+    local binary instance_dir pid_file previous monitor path fit runtime pid
+    local -a options=()
+    binary=$(command -v swaybg) || return 1
+    instance_dir="${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}"
+    [ -d "$instance_dir" ] || return 1
+    pid_file="$instance_dir/hyprveil-swaybg.pid"
+    exec 8>"$instance_dir/hyprveil-swaybg.lock" || return 1
+    flock 8 || return 1
+
+    path=$(jq -er '.fallback.path' "$STATE_FILE") || return 1
+    fit=$(jq -er '.fallback.fit' "$STATE_FILE") || return 1
+    runtime=$(runtime_path "$path") || return 1
+    options=(-i "$runtime" -m "$(swaybg_mode "$fit")")
+    while IFS= read -r monitor; do
+        path=$(jq -r --arg monitor "$monitor" '.monitors[$monitor].path // empty' "$STATE_FILE")
+        [ -n "$path" ] || continue
+        runtime=$(runtime_path "$path") || continue
+        fit=$(jq -r --arg monitor "$monitor" '.monitors[$monitor].fit' "$STATE_FILE")
+        options+=(-o "$monitor" -i "$runtime" -m "$(swaybg_mode "$fit")")
+    done < <(connected_monitors || true)
+
+    previous=$(cat "$pid_file" 2>/dev/null) || previous=
+    "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    pid=$!
+    sleep 0.15
+    kill -0 "$pid" 2>/dev/null || return 1
+    if ! printf '%s\n' "$pid" > "$pid_file"; then
+        kill "$pid" 2>/dev/null
+        return 1
+    fi
+    if [[ "$previous" =~ ^[1-9][0-9]+$ ]] \
+        && [ "$(readlink "/proc/$previous/exe" 2>/dev/null)" = "$(readlink -f "$binary")" ] \
+        && grep -zFxq "HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE" "/proc/$previous/environ" 2>/dev/null; then
+        kill "$previous" 2>/dev/null || true
+    fi
+)
+
 apply_all_connected() {
     local path=$1 fit=$2 monitor found=0 failed=0
     while IFS= read -r monitor; do
@@ -258,7 +308,9 @@ apply_command() {
     # the click recolored the desktop and left the wallpaper untouched. The
     # Quickshell picker no longer waits, but the ordering is what makes that
     # safe for every other caller, so keep the visible effect ahead of it.
-    if runtime=$(runtime_path "$path"); then
+    if [ "$BACKEND" = swaybg ]; then
+        apply_swaybg || warn "selection was saved but swaybg could not apply it"
+    elif runtime=$(runtime_path "$path"); then
         if [ -n "$monitor" ]; then
             if monitor_connected "$monitor"; then
                 apply_ipc "$monitor" "$runtime" "$fit" \
@@ -279,6 +331,12 @@ restore_command() {
     local attempts=${HYPRVEIL_RESTORE_ATTEMPTS:-40} delay=${HYPRVEIL_RESTORE_DELAY:-0.1}
     local help fallback_path fallback_fit runtime monitor path fit i
     ensure_state || { warn "could not initialize wallpaper state"; return 0; }
+
+    if [ "$BACKEND" = swaybg ]; then
+        apply_swaybg || warn "swaybg could not restore the wallpaper; login will continue"
+        derive_accent "$(jq -r '.fallback.path' "$STATE_FILE")"
+        return 0
+    fi
 
     help=
     for ((i=0; i<attempts; i++)); do
@@ -314,6 +372,13 @@ restore_command() {
     # wallpaper - deriving per monitor would take the accent lock, rewrite every
     # fragment and reload five daemons once per screen at every login.
     derive_accent "$fallback_path"
+}
+
+start_command() {
+    if [ "$BACKEND" != swaybg ]; then
+        hyprpaper </dev/null &
+    fi
+    restore_command
 }
 
 rofi_menu() {
@@ -420,6 +485,7 @@ case "$command" in
     pick) pick_command "$@" ;;
     apply) apply_command "$@" ;;
     list) list_command "$@" ;;
+    start) start_command ;;
     restore) restore_command "$@" ;;
     -h|--help) usage ;;
     *) usage >&2; exit 2 ;;

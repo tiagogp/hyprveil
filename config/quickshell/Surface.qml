@@ -42,7 +42,9 @@ Rectangle {
     // Inner cards (tiers 0/1) do not allocate an offscreen texture just for a
     // shadow. Keep one subtle shadow on floating windows/overlays, while the
     // compositor owns the background blur for the entire shell surface.
-    layer.enabled: root.elevation >= 2
+    // The Qt Quick software backend cannot draw MultiEffect. Keep the panel
+    // visible there by drawing the rectangle and its contents directly.
+    layer.enabled: root.elevation >= 2 && root.GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: Qt.rgba(0, 0, 0, [

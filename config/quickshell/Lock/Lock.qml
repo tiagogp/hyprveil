@@ -251,12 +251,14 @@ Scope {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    visible: false
+                    visible: GraphicsInfo.api === GraphicsInfo.Software
+                    opacity: visible ? 0.46 : 1
                 }
 
                 MultiEffect {
                     anchors.fill: wallpaper
                     source: wallpaper
+                    visible: GraphicsInfo.api !== GraphicsInfo.Software
                     blurEnabled: true
                     blurMax: 64
                     blur: 1.0
