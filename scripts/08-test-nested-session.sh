@@ -45,7 +45,9 @@ done
     exit 1
 }
 
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/hyprveil-nested.XXXXXX")
+# Hyprland appends its instance ID and a socket name to XDG_RUNTIME_DIR.
+# Keep the stage short enough for the Linux Unix-domain socket path limit.
+STAGE=$(mktemp -d /tmp/hv.XXXXXX)
 cleanup() {
     if [ "$KEEP" -eq 1 ]; then
         printf 'Nested stage retained at %s\n' "$STAGE"

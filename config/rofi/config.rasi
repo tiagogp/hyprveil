@@ -1,4 +1,4 @@
-/* Requires rofi-wayland (Fedora package). Theme implements the design's
+/* Fedora's rofi package includes the Wayland backend. Theme implements the design's
    launcher: 480px glass panel, search header, icon rows, accent selection. */
 
 configuration {

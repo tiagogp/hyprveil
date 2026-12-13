@@ -58,7 +58,7 @@ keep_package() {
 known_uninstall_package() {
     case "$1" in
         hyprland|hyprland-devel|mate-polkit|xdg-desktop-portal-hyprland|qt5-qtwayland|qt6-qtwayland|\
-        waybar|rofi-wayland|wlogout|gnome-control-center|fira-code-fonts|papirus-icon-theme|\
+        waybar|rofi|rofi-wayland|wlogout|gnome-control-center|fira-code-fonts|papirus-icon-theme|\
         quickshell|SwayNotificationCenter|mako|hyprlock|hypridle|hyprpaper|hyprpicker|\
         bluez|blueman|grim|slurp|cliphist|wl-clipboard|playerctl|brightnessctl|btop|rofimoji|tesseract|ImageMagick|\
         adw-gtk3-theme|qt5ct|qt6ct|zsh-autosuggestions|zsh-syntax-highlighting|starship|fzf|zoxide)
