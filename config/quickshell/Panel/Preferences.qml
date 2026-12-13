@@ -167,6 +167,7 @@ Scope {
                 Flickable {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredHeight: contentHeight
                     contentWidth: width
                     contentHeight: body.implicitHeight
                     clip: true
