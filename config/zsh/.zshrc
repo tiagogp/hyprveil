@@ -29,6 +29,9 @@ alias ll='ls -lah --color=auto'
 alias grep='grep --color=auto'
 alias ip='ip -color=auto'
 
+typeset -U path PATH
+path+=("$HOME/.local/bin")
+
 # Fedora plugin paths (dnf: zsh-autosuggestions zsh-syntax-highlighting)
 if [ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]; then
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
@@ -38,7 +41,11 @@ fi
 [ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
     source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
-command -v starship >/dev/null && eval "$(starship init zsh)"
+if command -v starship >/dev/null; then
+    eval "$(starship init zsh)"
+else
+    PROMPT=$'%F{yellow}%~%f\n%(?.%F{yellow}.%F{red})❯%f '
+fi
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 

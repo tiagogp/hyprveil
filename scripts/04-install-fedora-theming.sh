@@ -17,6 +17,16 @@ hv_install_group optional "application theming and zsh environment" - \
 
 hv_section "Starship prompt"
 hv_install_group optional "Starship prompt" - starship
+if ! command -v starship >/dev/null && [ ! -x "$HOME/.local/bin/starship" ]; then
+    if hv_confirm "Install the verified upstream Starship release to ~/.local/bin?"; then
+        if ! "$REPO/scripts/install-starship-user.sh"; then
+            hv_warn 'The upstream Starship installation failed.'
+        fi
+    fi
+fi
+if [ -x "$HOME/.local/bin/starship" ]; then
+    hv_record_source starship 'upstream user-local' 'Starship prompt'
+fi
 
 hv_section "Bibata cursor theme" "No sudo; installs to ~/.local/share/icons"
 if hv_confirm "Download and install the Bibata cursor?"; then
