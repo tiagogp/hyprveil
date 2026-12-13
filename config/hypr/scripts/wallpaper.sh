@@ -471,8 +471,8 @@ import_command() (
     done
     temporary=$(mktemp "$WALLPAPER_DIR/.import.XXXXXX") || return 1
     trap 'rm -f -- "$temporary"' EXIT
-    cp -- "$source" "$temporary" && ln -T -- "$temporary" "$destination" \
-        || die "could not save the wallpaper"
+    cp -- "$source" "$temporary" || die "could not copy the wallpaper"
+    ln -T -- "$temporary" "$destination" || die "could not save the wallpaper"
     jq -n --arg path "$(absolute_path "$destination")" '$path'
 )
 
