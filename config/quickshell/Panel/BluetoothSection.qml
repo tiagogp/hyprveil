@@ -70,11 +70,13 @@ Section {
         visible: root.bt.adapter?.enabled ?? false
         Button {
             Layout.fillWidth: true
+            glyph: "\u{f0349}"
             text: root.bt.scanOwner ? "Parar busca" : root.bt.adapter?.discovering ? "Busca em andamento" : "Buscar dispositivos"
             enabled: !root.bt.busy && (!!root.bt.scanOwner || !root.bt.adapter?.discovering)
             onClicked: root.bt.scan()
         }
         Button {
+            quiet: true
             text: "Emparelhar…"
             accessibleName: "Emparelhar com autenticação no Blueman"
             enabled: !root.bt.managerRunning && !root.bt.busy
@@ -90,109 +92,132 @@ Section {
         font.pixelSize: Tokens.textXs
         color: Tokens.dim
     }
+    Text {
+        Layout.topMargin: Tokens.spacing2
+        visible: (root.bt.adapter?.enabled ?? false) && root.bt.devices.length > 0
+        text: "Dispositivos"
+        color: Tokens.text
+        font.family: Tokens.fontUi
+        font.pixelSize: Tokens.textSm
+        font.weight: Tokens.weightSemibold
+    }
     Repeater {
         model: root.bt.adapter?.enabled ? root.bt.devices : []
-        ColumnLayout {
+        Rectangle {
             id: deviceRow
             required property var modelData
             readonly property bool pending: root.bt.pendingDevice === modelData
             readonly property bool transitional: modelData.state === BluetoothDeviceState.Connecting
                 || modelData.state === BluetoothDeviceState.Disconnecting || modelData.pairing
             Layout.fillWidth: true
-            spacing: Tokens.spacing1
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Tokens.spacing2
-                Glyph {
-                    text: "\u{f00af}"
-                    size: Tokens.iconSm
-                    color: deviceRow.modelData.connected ? Accent.accent : Tokens.muted
-                }
-                ColumnLayout {
+            implicitHeight: deviceContent.implicitHeight + Tokens.spacing2
+            radius: Tokens.radiusSm
+            antialiasing: true
+            color: modelData.connected ? Accent.accentSoft
+                : root.detailsDevice === modelData ? Tokens.surface : "transparent"
+
+            ColumnLayout {
+                id: deviceContent
+                width: Math.max(0, parent.width - Tokens.spacing3 * 2)
+                anchors.centerIn: parent
+
+                spacing: Tokens.spacing1
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 0
-                    Text {
+                    spacing: Tokens.spacing2
+                    Glyph {
+                        text: "\u{f00af}"
+                        size: Tokens.iconSm
+                        color: deviceRow.modelData.connected ? Accent.accent : Tokens.muted
+                    }
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: root.bt.label(deviceRow.modelData)
-                        textFormat: Text.PlainText
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textXs
-                        color: Tokens.text
-                        elide: Text.ElideRight
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: root.bt.label(deviceRow.modelData)
+                            textFormat: Text.PlainText
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textSm
+                            font.weight: deviceRow.modelData.connected ? Tokens.weightSemibold : Tokens.weightMedium
+                            color: Tokens.text
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: deviceRow.modelData.blocked ? "Bloqueado" : deviceRow.modelData.pairing ? "Emparelhando…"
+                                : deviceRow.modelData.state === BluetoothDeviceState.Connecting ? "Conectando…"
+                                : deviceRow.modelData.state === BluetoothDeviceState.Disconnecting ? "Desconectando…"
+                                : deviceRow.modelData.connected ? "Conectado" : deviceRow.modelData.paired ? "Emparelhado" : "Não emparelhado"
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                            color: Tokens.muted
+                            elide: Text.ElideRight
+                        }
                     }
                     Text {
-                        Layout.fillWidth: true
-                        text: deviceRow.modelData.blocked ? "Bloqueado" : deviceRow.modelData.pairing ? "Emparelhando…"
-                            : deviceRow.modelData.state === BluetoothDeviceState.Connecting ? "Conectando…"
-                            : deviceRow.modelData.state === BluetoothDeviceState.Disconnecting ? "Desconectando…"
-                            : deviceRow.modelData.connected ? "Conectado" : deviceRow.modelData.paired ? "Emparelhado" : "Não emparelhado"
+                        visible: deviceRow.modelData.batteryAvailable ?? false
+                        text: Math.round((deviceRow.modelData.battery ?? 0) * 100) + "%"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.dim
-                        elide: Text.ElideRight
+                    }
+                    Button {
+                        glyph: root.detailsDevice === deviceRow.modelData ? "\u{f0143}" : "\u{f0140}"
+                        quiet: true
+                        accessibleName: "Opções de " + root.bt.label(deviceRow.modelData)
+                        onClicked: { root.forgetTarget = null; root.detailsDevice = root.detailsDevice === deviceRow.modelData ? null : deviceRow.modelData; }
                     }
                 }
-                Text {
-                    visible: deviceRow.modelData.batteryAvailable ?? false
-                    text: Math.round((deviceRow.modelData.battery ?? 0) * 100) + "%"
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
-                }
-                Button {
-                    text: "···"
-                    accessibleName: "Opções de " + root.bt.label(deviceRow.modelData)
-                    onClicked: { root.forgetTarget = null; root.detailsDevice = root.detailsDevice === deviceRow.modelData ? null : deviceRow.modelData; }
-                }
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                visible: root.detailsDevice === deviceRow.modelData
-                Text {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: deviceRow.modelData.address || "Endereço indisponível"
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Button {
+                    visible: root.detailsDevice === deviceRow.modelData
+                    Text {
                         Layout.fillWidth: true
-                        text: deviceRow.pending && root.bt.pendingAction === "connect" ? "Cancelar conexão"
-                            : !deviceRow.modelData.paired ? "Emparelhar no Blueman"
-                            : deviceRow.modelData.connected ? "Desconectar" : "Conectar"
-                        enabled: !deviceRow.modelData.blocked && (!root.bt.busy || (deviceRow.pending && root.bt.pendingAction === "connect"))
-                            && (!deviceRow.transitional || deviceRow.pending)
-                        onClicked: {
-                            if (deviceRow.pending) root.bt.cancelConnection();
-                            else if (!deviceRow.modelData.paired) root.bt.openManager();
-                            else root.bt.begin(deviceRow.modelData, deviceRow.modelData.connected ? "disconnect" : "connect");
+                        text: deviceRow.modelData.address || "Endereço indisponível"
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        color: Tokens.dim
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Button {
+                            Layout.fillWidth: true
+                            text: deviceRow.pending && root.bt.pendingAction === "connect" ? "Cancelar conexão"
+                                : !deviceRow.modelData.paired ? "Emparelhar no Blueman"
+                                : deviceRow.modelData.connected ? "Desconectar" : "Conectar"
+                            enabled: !deviceRow.modelData.blocked && (!root.bt.busy || (deviceRow.pending && root.bt.pendingAction === "connect"))
+                                && (!deviceRow.transitional || deviceRow.pending)
+                            onClicked: {
+                                if (deviceRow.pending) root.bt.cancelConnection();
+                                else if (!deviceRow.modelData.paired) root.bt.openManager();
+                                else root.bt.begin(deviceRow.modelData, deviceRow.modelData.connected ? "disconnect" : "connect");
+                            }
+                        }
+                        Button {
+                            visible: deviceRow.modelData.paired
+                            text: "Esquecer…"
+                            enabled: !root.bt.busy && !deviceRow.transitional
+                            onClicked: root.forgetTarget = deviceRow.modelData
                         }
                     }
-                    Button {
-                        visible: deviceRow.modelData.paired
-                        text: "Esquecer…"
-                        enabled: !root.bt.busy && !deviceRow.transitional
-                        onClicked: root.forgetTarget = deviceRow.modelData
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.forgetTarget === deviceRow.modelData
+                        text: "Remover o emparelhamento? Será necessário autenticar este dispositivo novamente."
+                        wrapMode: Text.Wrap
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        color: Tokens.muted
                     }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: root.forgetTarget === deviceRow.modelData
-                    text: "Remover o emparelhamento? Será necessário autenticar este dispositivo novamente."
-                    wrapMode: Text.Wrap
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Tokens.muted
-                }
-                RowLayout {
-                    visible: root.forgetTarget === deviceRow.modelData
-                    Button { text: "Cancelar"; onClicked: root.forgetTarget = null }
-                    Button {
-                        text: "Confirmar remoção"
-                        enabled: !root.bt.busy
-                        onClicked: { root.bt.begin(deviceRow.modelData, "forget"); root.forgetTarget = null; }
+                    RowLayout {
+                        visible: root.forgetTarget === deviceRow.modelData
+                        Button { text: "Cancelar"; onClicked: root.forgetTarget = null }
+                        Button {
+                            text: "Confirmar remoção"
+                            enabled: !root.bt.busy
+                            onClicked: { root.bt.begin(deviceRow.modelData, "forget"); root.forgetTarget = null; }
+                        }
                     }
                 }
             }

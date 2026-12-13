@@ -28,24 +28,26 @@ Surface {
     signal dismissed()
 
     implicitWidth: 340
-    implicitHeight: layout.implicitHeight + Tokens.spacing4 * 2
+    readonly property int padding: popup ? Tokens.spacing4 : Tokens.spacing3
+    implicitHeight: layout.implicitHeight + padding * 2
 
     // Rev 02 groups every floating widget on one shadow tier — see
     // MediaCard.qml. History cards stay at tier 1: they sit inside a panel
     // that already carries its own elevation.
     elevation: popup ? 2 : 1
     radius: Tokens.radiusMd
+    border.width: popup || critical ? 1 : 0
     // Critical borrows the accent border rather than inventing a red: the
     // palette has exactly one attention color and two would compete.
     border.color: critical ? Accent.accent : Qt.rgba(1, 1, 1, _border)
     color: critical
         ? Qt.rgba(Accent.accent.r, Accent.accent.g, Accent.accent.b, 0.12)
-        : Qt.rgba(tint.r, tint.g, tint.b, low ? _alpha * 0.8 : _alpha)
+        : !popup ? Tokens.surface : Qt.rgba(tint.r, tint.g, tint.b, low ? _alpha * 0.8 : _alpha)
 
     RowLayout {
         id: layout
         anchors.fill: parent
-        anchors.margins: Tokens.spacing4
+        anchors.margins: card.padding
         spacing: Tokens.spacing3
 
         // The tinted circle behind the app icon. mako cannot draw this at all,
@@ -61,18 +63,19 @@ Surface {
             border.color: Accent.accent
 
             IconImage {
+                id: appIcon
                 anchors.centerIn: parent
                 implicitSize: Tokens.iconMd
                 // Same as the dock: an app icon arrives as a theme name, and an
                 // unresolvable one has to fall through to the glyph below rather
                 // than warn on every repaint.
                 source: Quickshell.iconPath(card.notif?.appIcon ?? "", true)
-                visible: source !== ""
+                visible: String(source) !== ""
             }
 
             Glyph {
                 anchors.centerIn: parent
-                visible: (card.notif?.appIcon ?? "") === ""
+                visible: !appIcon.visible
                 text: "\u{f009a}"
                 size: Tokens.iconSm
                 color: Accent.accent
@@ -91,15 +94,19 @@ Surface {
                     renderType: Text.NativeRendering
                     Layout.fillWidth: true
                     text: card.notif?.summary ?? ""
+                    textFormat: Text.PlainText
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textSm
                     font.weight: Tokens.weightSemibold
                     color: card.critical ? Accent.accent : Tokens.text
+                    wrapMode: card.popup ? Text.NoWrap : Text.Wrap
+                    maximumLineCount: card.popup ? 1 : 2
                     elide: Text.ElideRight
                 }
 
                 Text {
                     renderType: Text.NativeRendering
+                    Layout.alignment: Qt.AlignTop
                     text: Time.ago(card.received)
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.text2xs
@@ -147,7 +154,8 @@ Surface {
                         border.width: activeFocus ? 1 : 0
                         border.color: Accent.accent
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Notification action " + modelData.text
+                        Accessible.name: "Ação da notificação: " + modelData.text
+                        Accessible.onPressAction: modelData.invoke()
 
                         Keys.onReturnPressed: modelData.invoke()
                         Keys.onSpacePressed: modelData.invoke()
@@ -187,10 +195,11 @@ Surface {
             color: closeMouse.containsMouse
                 ? Accent.accentSoft
                 : Qt.rgba(1, 1, 1, 0.08)
-            border.width: activeFocus ? 1 : 0
-            border.color: Accent.accent
+            border.width: activeFocus ? 2 : 0
+            border.color: Tokens.text
             Accessible.role: Accessible.Button
-            Accessible.name: "Dismiss notification"
+            Accessible.name: "Dispensar notificação"
+            Accessible.onPressAction: card.dismissed()
 
             Keys.onReturnPressed: card.dismissed()
             Keys.onSpacePressed: card.dismissed()

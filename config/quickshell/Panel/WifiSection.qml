@@ -62,7 +62,7 @@ Section {
         visible: Services.Network.device !== null
         label: "Wi-Fi"
         status: !Services.Network.hardwareEnabled ? "Bloqueado pelo hardware ou modo avião"
-            : checked ? "Busca por redes disponível" : "Rádio desligado"
+            : checked ? "Rádio ligado" : "Rádio desligado"
         glyph: checked ? "\u{f05a9}" : "\u{f05aa}"
         interactive: Services.Network.hardwareEnabled && !Services.Network.busy
         checked: Services.Network.enabled
@@ -172,7 +172,17 @@ Section {
     ColumnLayout {
         Layout.fillWidth: true
         visible: Services.Network.enabled && Services.Network.hardwareEnabled
-        spacing: Tokens.spacing1
+        spacing: Tokens.spacingHair
+        Text {
+            Layout.topMargin: Tokens.spacing2
+            Layout.bottomMargin: Tokens.spacing1
+            visible: Services.Network.networks.length > 0
+            text: "Redes Wi-Fi"
+            color: Tokens.text
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
+            font.weight: Tokens.weightSemibold
+        }
         Repeater {
             model: Services.Network.networks
             Rectangle {
@@ -180,12 +190,13 @@ Section {
                 required property var modelData
                 readonly property bool pending: Services.Network.busy && Services.Network.target === modelData
                 Layout.fillWidth: true
-                implicitHeight: Tokens.iconHit + Tokens.spacing1
+                implicitHeight: 50
                 radius: Tokens.radiusSm
                 activeFocusOnTab: true
-                color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                border.width: activeFocus ? 1 : 0
-                border.color: Accent.accent
+                color: mouse.containsMouse ? Tokens.stateHoverSurface
+                    : modelData.connected ? Accent.accentSoft : "transparent"
+                border.width: activeFocus ? 2 : 0
+                border.color: Tokens.text
                 opacity: Services.Network.busy && !pending ? 0.55 : 1
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.name + (modelData.connected ? ", desconectar" : ", conectar")
@@ -210,9 +221,9 @@ Section {
                 }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Tokens.spacing2
+                    anchors.leftMargin: Tokens.spacing3
                     anchors.rightMargin: Tokens.spacing2
-                    spacing: Tokens.spacing2
+                    spacing: Tokens.spacing3
                     Glyph {
                         text: modelData.signalStrength >= 0.6 ? "\u{f0928}" : "\u{f0922}"
                         size: Tokens.iconSm
@@ -227,25 +238,27 @@ Section {
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.family: Tokens.fontUi
-                            font.pixelSize: Tokens.textXs
-                            color: modelData.connected ? Tokens.text : Tokens.muted
+                            font.pixelSize: Tokens.textSm
+                            font.weight: modelData.connected ? Tokens.weightSemibold : Tokens.weightMedium
+                            color: Tokens.text
                         }
                         Text {
                             Layout.fillWidth: true
                             text: row.pending ? (Services.Network.operation === "connect"
                                     ? "Conectando · clique para cancelar"
                                     : Services.Network.operation === "disconnect" ? "Desconectando…" : "Removendo rede…")
-                                : modelData.connected ? "Conectado · clique para desconectar"
+                                : modelData.connected ? "Conectado"
                                 : modelData.known ? "Rede salva"
                                 : modelData.security === WifiSecurityType.Open ? "Rede aberta" : "Rede protegida"
                             elide: Text.ElideRight
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textXs
-                            color: Tokens.dim
+                            color: Tokens.muted
                         }
                     }
                     Button {
                         visible: (modelData.known ?? false) && !Services.Network.busy
+                        quiet: true
                         text: "Esquecer"
                         accessibleName: "Esquecer rede " + modelData.name
                         onClicked: root.forgetCandidate = modelData
@@ -311,6 +324,7 @@ Section {
         }
         Button {
             Layout.fillWidth: true
+            quiet: true
             text: "Conexões avançadas"
             onClicked: Services.Network.openAdvanced()
         }

@@ -1,6 +1,6 @@
 // One overview and dedicated views for the controls exposed by the bar.
 import QtQuick
-import QtQuick.Controls as Controls
+import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
@@ -35,7 +35,7 @@ Scope {
     readonly property bool dontDisturb: notifications?.dontDisturb ?? false
     readonly property string viewTitle: {
         switch (view) {
-        case "wifi": return "Rede";
+        case "wifi": return wiredOnly ? "Rede" : "Wi-Fi";
         case "bluetooth": return "Bluetooth";
         case "audio": return "Som";
         case "notifications": return "Notificações";

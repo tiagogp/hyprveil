@@ -21,6 +21,12 @@ Section {
         notifications?.notifications?.values?.slice()?.reverse() ?? []
     readonly property bool hasHistory: items.length > 0 || earlierGroups.length > 0
 
+    function clearGroup(sids) {
+        // Removing an entry rebuilds the delegates, so keep the loop in the section.
+        const history = notifications;
+        for (const sid of sids) history?.removePersisted(sid);
+    }
+
     // Persisted entries from a session before this one — see Popups.sessionStartTs
     // — grouped by app so a dozen notifications from one chat client collapse
     // into one row instead of burying everything else in the panel. Newest
@@ -29,9 +35,9 @@ Section {
         const cutoff = notifications?.sessionStartTs ?? 0;
         const earlier = (notifications?.persistedHistory ?? []).filter(n => n.ts < cutoff);
         const order = [];
-        const byApp = {};
+        const byApp = Object.create(null);
         for (const n of earlier) {
-            const key = n.app || "Unknown";
+            const key = n.app || "Aplicativo";
             if (!byApp[key]) { byApp[key] = []; order.push(key); }
             byApp[key].push(n);
         }
@@ -61,15 +67,16 @@ Section {
         Text {
             Layout.fillWidth: true
             renderType: Text.NativeRendering
-            text: "Histórico"
+            text: root.items.length > 0 ? "Recentes" : "Histórico"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textSm
-            font.weight: Tokens.weightMedium
-            color: Tokens.muted
+            font.weight: Tokens.weightSemibold
+            color: Tokens.text
         }
 
         Button {
             text: "Limpar"
+            quiet: true
             accessibleName: "Limpar histórico de notificações"
             onClicked: root.notifications?.clearAll()
         }
@@ -82,11 +89,19 @@ Section {
         visible: !root.hasHistory
         spacing: Tokens.spacing2
 
-        Glyph {
+        Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            text: "\u{f009a}"
-            color: Tokens.dim
-            size: Tokens.iconLg
+            implicitWidth: 48
+            implicitHeight: 48
+            radius: Tokens.radiusPill
+            color: Tokens.surface
+
+            Glyph {
+                anchors.centerIn: parent
+                text: "\u{f009a}"
+                color: Tokens.muted
+                size: Tokens.iconLg
+            }
         }
         Text {
             Layout.fillWidth: true
@@ -100,7 +115,7 @@ Section {
 
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: Tokens.spacing3
+        spacing: Tokens.spacing2
         visible: root.items.length > 0
 
         Repeater {
@@ -127,13 +142,14 @@ Section {
     ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: root.items.length > 0 ? Tokens.spacing2 : 0
-        spacing: Tokens.spacingHair
+        spacing: Tokens.spacing1
         visible: root.earlierGroups.length > 0
 
         Text {
             renderType: Text.NativeRendering
             Layout.fillWidth: true
             text: "Anteriores"
+            visible: root.items.length > 0
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.text2xs
             font.weight: Tokens.weightSemibold
@@ -141,8 +157,7 @@ Section {
         }
 
         Repeater {
-            // Groups, not raw entries — capped generously since each row is
-            // one line regardless of how many notifications it represents.
+            // Keep one row per app, regardless of the number of notifications.
             model: root.earlierGroups.slice(0, 8)
 
             RowLayout {
@@ -150,59 +165,43 @@ Section {
                 Layout.fillWidth: true
                 spacing: Tokens.spacing2
 
-                Text {
-                    renderType: Text.NativeRendering
-                    Layout.preferredWidth: 96
-                    text: modelData.app
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    font.weight: Tokens.weightMedium
+                Glyph {
+                    text: "\u{f05da}"
+                    size: Tokens.iconSm
                     color: Tokens.muted
-                    elide: Text.ElideRight
                 }
 
-                Text {
-                    renderType: Text.NativeRendering
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: modelData.entries.length > 1
-                        ? modelData.latest.summary + " (+" + (modelData.entries.length - 1) + ")"
-                        : modelData.latest.summary
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
-                    elide: Text.ElideRight
+                    spacing: Tokens.spacingHair
+                    Text {
+                        renderType: Text.NativeRendering
+                        Layout.fillWidth: true
+                        text: modelData.app + (modelData.entries.length > 1 ? " · " + modelData.entries.length : "")
+                        textFormat: Text.PlainText
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textSm
+                        font.weight: Tokens.weightMedium
+                        color: Tokens.text
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Text.NativeRendering
+                        Layout.fillWidth: true
+                        text: modelData.latest.summary ?? ""
+                        textFormat: Text.PlainText
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        color: Tokens.muted
+                        elide: Text.ElideRight
+                    }
                 }
 
-                Rectangle {
-                    implicitWidth: Tokens.spacing5
-                    implicitHeight: Tokens.spacing5
-                    radius: Tokens.radiusSm
-                    activeFocusOnTab: true
-                    color: earlierDismiss.containsMouse ? Accent.accentSoft : "transparent"
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Limpar histórico de " + modelData.app
-
-                    function clear() {
-                        for (const sid of modelData.sids)
-                            root.notifications?.removePersisted(sid);
-                    }
-                    Keys.onReturnPressed: clear()
-                    Keys.onSpacePressed: clear()
-
-                    Glyph {
-                        anchors.centerIn: parent
-                        text: "\u{f0156}"
-                        size: Tokens.iconSm
-                        color: earlierDismiss.containsMouse ? Accent.accent : Tokens.dim
-                    }
-
-                    MouseArea {
-                        id: earlierDismiss
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: parent.clear()
-                    }
+                Button {
+                    quiet: true
+                    glyph: "\u{f0156}"
+                    accessibleName: "Limpar histórico de " + modelData.app
+                    onClicked: root.clearGroup(modelData.sids)
                 }
             }
         }
