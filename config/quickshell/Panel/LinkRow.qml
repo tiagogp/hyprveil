@@ -4,7 +4,9 @@
 // answers a question the surface is already asking. This one spans the panel
 // and hands off to another surface — the panel closes behind it.
 import QtQuick
+import QtQuick.Layouts
 import ".."
+import "../Services"
 
 Rectangle {
     id: root
@@ -14,25 +16,42 @@ Rectangle {
 
     signal clicked()
 
-    implicitHeight: Tokens.spacing8
+    implicitHeight: 40
     radius: Tokens.radiusSm
+    antialiasing: true
+    opacity: enabled ? 1 : 0.4
     activeFocusOnTab: true
-    border.width: activeFocus ? 1 : 0
-    border.color: Accent.accent
+    border.width: activeFocus ? 2 : 0
+    border.color: Tokens.text
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
-    color: mouse.containsMouse || activeFocus ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.06)
+    Accessible.onPressAction: if (root.enabled) root.clicked()
+    color: mouse.containsMouse || activeFocus ? Tokens.stateHoverSurface : Tokens.surface
+    Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: root.clicked()
     Keys.onSpacePressed: root.clicked()
 
-    Text {
-        renderType: Text.NativeRendering
-        anchors.centerIn: parent
-        text: root.text
-        font.family: Tokens.fontUi
-        font.pixelSize: Tokens.textXs
-        color: mouse.containsMouse || root.activeFocus ? Accent.accent : Tokens.muted
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: Tokens.spacing3
+        anchors.rightMargin: Tokens.spacing3
+        spacing: Tokens.spacing2
+        Text {
+            Layout.fillWidth: true
+            renderType: Text.NativeRendering
+            textFormat: Text.PlainText
+            text: root.text
+            elide: Text.ElideRight
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.text
+        }
+        Glyph {
+            text: "\u{f0142}"
+            size: Tokens.iconSm
+            color: Tokens.muted
+        }
     }
 
     MouseArea {

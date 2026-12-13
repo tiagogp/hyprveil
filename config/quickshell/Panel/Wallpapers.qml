@@ -161,6 +161,7 @@ Scope {
             // with a choice the user made in some earlier session.
             root.selected = "";
             lister.running = true;
+            Qt.callLater(() => { if (root.open) card.forceActiveFocus(); });
         }
     }
 
@@ -237,9 +238,6 @@ Scope {
 
             opacity: root.reveal
 
-            focus: true
-            Keys.onEscapePressed: root.open = false
-
             // Click-outside-to-dismiss. Sits under the dialog, so the dialog's
             // own MouseArea below swallows clicks that land on it.
             MouseArea {
@@ -250,6 +248,9 @@ Scope {
 
         Surface {
             id: card
+            Keys.onEscapePressed: root.open = false
+            readonly property bool compactHeight: parent.height < 520
+            readonly property int innerMargin: compactHeight ? Tokens.spacing2h : Tokens.spacing4
             anchors.centerIn: parent
             elevation: 3
             radius: Tokens.radiusSm
@@ -261,8 +262,8 @@ Scope {
 
             implicitWidth: Math.max(0, Math.min(root.images.length <= 1 ? 690 : 850,
                 parent.width - Tokens.spacing4 * 2))
-            implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
-                                     parent.height - Tokens.spacing8 * 2)
+            implicitHeight: Math.max(0, Math.min(column.implicitHeight + innerMargin * 2,
+                                                 parent.height - Tokens.spacing3 * 2))
 
             // Stops a click inside the dialog from reaching the scrim and
             // dismissing the thing the user is aiming at.
@@ -271,8 +272,8 @@ Scope {
             ColumnLayout {
                 id: column
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing4
-                spacing: Tokens.spacing3
+                anchors.margins: card.innerMargin
+                spacing: card.compactHeight ? Tokens.spacing2 : Tokens.spacing3
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -280,6 +281,7 @@ Scope {
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: "Papéis de parede"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
@@ -288,7 +290,9 @@ Scope {
                     }
 
                     Button {
-                        text: "Adicionar imagem…"
+                        text: card.width >= 440 ? "Adicionar imagem…" : card.width >= 365 ? "Adicionar" : ""
+                        glyph: "\u{f0415}"
+                        accessibleName: "Adicionar imagem à biblioteca"
                         enabled: !importer.running
                         onClicked: imagePicker.open()
                     }
@@ -326,6 +330,7 @@ Scope {
                 }
 
                 Segmented {
+                    Layout.maximumWidth: column.width
                     accessibleName: "Destino do papel de parede"
                     options: ["Área de trabalho", "Tela de bloqueio"]
                     values: ["desktop", "lock"]
@@ -347,7 +352,8 @@ Scope {
                         elide: Text.ElideRight
                     }
                     Button {
-                        text: "Seguir área de trabalho"
+                        text: card.width >= 480 ? "Seguir área de trabalho" : "Restaurar"
+                        accessibleName: "Usar o wallpaper da área de trabalho na tela de bloqueio"
                         enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
                         onClicked: {
                             Settings.set({lock: {wallpaperPath: ""}});
@@ -356,12 +362,17 @@ Scope {
                     }
                 }
 
-                RowLayout {
+                GridLayout {
                     visible: root.purpose === "desktop"
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing2
+                    columns: card.width >= 610 && root.outputs.length <= 2 ? 2 : 1
+                    rowSpacing: Tokens.spacing2
+                    columnSpacing: Tokens.spacing2
 
                     Segmented {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: column.width
                         accessibleName: "Monitor de destino"
                         options: ["Todos os monitores"].concat(root.outputs)
                         values: [""].concat(root.outputs)
@@ -372,9 +383,9 @@ Scope {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
                     Segmented {
+                        Layout.alignment: Qt.AlignLeft
+                        Layout.maximumWidth: column.width
                         accessibleName: "Enquadramento do papel de parede"
                         options: ["Preencher", "Ajustar"]
                         values: ["cover", "contain"]
@@ -409,12 +420,13 @@ Scope {
                         clip: true
                         readonly property int columns: count <= 1 ? 1 : Math.max(1, Math.floor(width / 176))
                         cellWidth: width / columns
-                        cellHeight: count <= 1 ? 162 : 132
+                        cellHeight: card.compactHeight ? 94 : count <= 1 ? 162 : 132
                         model: root.images
 
                         delegate: Item {
                             id: tile
                             required property string modelData
+                            required property int index
                             readonly property bool chosen: root.selected === modelData
                             readonly property bool applied: root.activePath === modelData
                             width: imageGrid.cellWidth
@@ -438,6 +450,11 @@ Scope {
                                 border.color: Accent.accent
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Selecionar " + root.imageName(modelData)
+                                Accessible.selected: tile.chosen
+                                Accessible.description: tile.applied ? "Em uso" : ""
+                                Accessible.onPressAction: root.selected = modelData
+                                onActiveFocusChanged: if (activeFocus)
+                                    imageGrid.positionViewAtIndex(tile.index, GridView.Contain)
 
                                 Keys.onReturnPressed: root.selected = modelData
                                 Keys.onSpacePressed: root.selected = modelData
@@ -510,7 +527,7 @@ Scope {
                     }
 
                     ColumnLayout {
-                        visible: card.width >= 630 && root.previewPath !== ""
+                        visible: !card.compactHeight && card.width >= 630 && root.previewPath !== ""
                         Layout.fillWidth: false
                         Layout.preferredWidth: 260
                         Layout.alignment: Qt.AlignTop
@@ -540,13 +557,10 @@ Scope {
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Tokens.spacing2
 
-                    // The status line shares the footer rather than owning a
-                    // row of its own, so the dialog does not change height as a
-                    // message appears and clears.
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
@@ -556,19 +570,25 @@ Scope {
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.dim
-                        elide: Text.ElideMiddle
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                     }
 
-                    Button {
-                        text: "Cancelar"
-                        onClicked: root.open = false
-                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing2
+                        Item { Layout.fillWidth: true }
 
-                    Button {
-                        text: "Aplicar"
-                        primary: true
-                        enabled: root.selected !== ""
-                        onClicked: root.apply()
+                        Button {
+                            text: "Cancelar"
+                            onClicked: root.open = false
+                        }
+                        Button {
+                            text: "Aplicar"
+                            primary: true
+                            enabled: root.selected !== ""
+                            onClicked: root.apply()
+                        }
                     }
                 }
             }

@@ -22,10 +22,13 @@ Rectangle {
     radius: Tokens.radiusSm
     color: Qt.rgba(1, 1, 1, 0.06)
     activeFocusOnTab: true
-    border.width: activeFocus ? 1 : 0
-    border.color: Accent.accent
+    border.width: activeFocus ? 2 : 0
+    border.color: Tokens.text
     Accessible.role: Accessible.Grouping
     Accessible.name: accessibleName
+    Accessible.description: options[currentIndex()] ?? ""
+    onCurrentChanged: Qt.callLater(root.revealSelection)
+    onWidthChanged: Qt.callLater(root.revealSelection)
 
     function currentIndex() {
         const index = values.indexOf(current);
@@ -39,8 +42,25 @@ Rectangle {
         root.picked(values[next] ?? "");
     }
 
+    function revealSelection() {
+        const item = choices.itemAt(values.indexOf(current));
+        if (!item || strip.width <= 0) return;
+        const left = row.x + item.x;
+        const right = left + item.width;
+        const offset = left < strip.contentX ? left
+            : right > strip.contentX + strip.width ? right - strip.width : strip.contentX;
+        strip.contentX = Math.max(0, Math.min(offset, strip.contentWidth - strip.width));
+    }
+
     Keys.onLeftPressed: root.pickOffset(-1)
     Keys.onRightPressed: root.pickOffset(1)
+    Keys.onPressed: event => {
+        if (values.length === 0) return;
+        if (event.key === Qt.Key_Home) root.picked(values[0]);
+        else if (event.key === Qt.Key_End) root.picked(values[values.length - 1]);
+        else return;
+        event.accepted = true;
+    }
     Keys.onSpacePressed: {
         if (values.length > 0)
             root.picked(values[currentIndex()] ?? "");
@@ -50,43 +70,67 @@ Rectangle {
             root.picked(values[currentIndex()] ?? "");
     }
 
-    RowLayout {
-        id: row
-        anchors.centerIn: parent
-        spacing: Tokens.spacingHair
+    Flickable {
+        id: strip
+        anchors.fill: parent
+        anchors.margins: Tokens.spacingHair
+        contentWidth: Math.max(width, row.implicitWidth)
+        contentHeight: height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.HorizontalFlick
 
-        Repeater {
-            model: root.options.length
+        RowLayout {
+            id: row
+            x: Math.max(0, (strip.width - implicitWidth) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Tokens.spacingHair
 
-            Rectangle {
-                required property int index
-                readonly property string value: root.values[index] ?? ""
-                readonly property bool active: root.current === value
+            Repeater {
+                id: choices
+                model: Math.min(root.options.length, root.values.length)
+                onItemAdded: Qt.callLater(root.revealSelection)
 
-                implicitWidth: label.implicitWidth + Tokens.spacing2h * 2
-                implicitHeight: label.implicitHeight + Tokens.spacing1h * 2
-                radius: Tokens.radiusXs
-                color: active ? Accent.accentSoft
-                     : segMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06)
-                     : "transparent"
+                Rectangle {
+                    required property int index
+                    readonly property string value: root.values[index] ?? ""
+                    readonly property bool active: root.current === value
 
-                Text {
-                    id: label
-                    renderType: Text.NativeRendering
-                    anchors.centerIn: parent
-                    text: root.options[parent.index] ?? ""
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    font.weight: parent.active ? Tokens.weightSemibold : Tokens.weightRegular
-                    color: parent.active ? Accent.accent : Tokens.muted
-                }
+                    implicitWidth: label.implicitWidth + Tokens.spacing2h * 2
+                    implicitHeight: Math.max(34, label.implicitHeight + Tokens.spacing1h * 2)
+                    radius: Tokens.radiusXs
+                    antialiasing: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: label.text
+                    Accessible.checkable: true
+                    Accessible.checked: active
+                    Accessible.onPressAction: root.picked(value)
+                    color: active ? Accent.accentSoft
+                         : segMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06)
+                         : "transparent"
 
-                MouseArea {
-                    id: segMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.picked(parent.value)
+                    Text {
+                        id: label
+                        renderType: Text.NativeRendering
+                        anchors.centerIn: parent
+                        text: root.options[parent.index] ?? ""
+                        textFormat: Text.PlainText
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXs
+                        font.weight: parent.active ? Tokens.weightSemibold : Tokens.weightRegular
+                        color: parent.active ? Tokens.text : Tokens.muted
+                    }
+
+                    MouseArea {
+                        id: segMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.forceActiveFocus();
+                            root.picked(parent.value);
+                        }
+                    }
                 }
             }
         }

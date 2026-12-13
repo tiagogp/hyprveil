@@ -17,10 +17,13 @@ Rectangle {
     implicitWidth: 40
     implicitHeight: 24
     radius: Tokens.radiusPill
+    antialiasing: true
     activeFocusOnTab: true
+    opacity: enabled ? 1 : 0.45
     color: checked ? Accent.accent : Qt.rgba(1, 1, 1, 0.1)
     border.width: activeFocus ? 2 : 1
-    border.color: activeFocus || checked ? Accent.accent : Qt.rgba(1, 1, 1, Tokens.elev0Border)
+    border.color: activeFocus ? Tokens.text
+        : checked ? Accent.accent : Qt.rgba(1, 1, 1, Tokens.elev0Border)
     Accessible.role: Accessible.CheckBox
     Accessible.name: accessibleName
     Accessible.checkable: true
@@ -43,6 +46,7 @@ Rectangle {
         width: parent.height - 4
         height: width
         radius: Tokens.radiusPill
+        antialiasing: true
         color: root.checked ? Accent.accentFg : Tokens.muted
         anchors.verticalCenter: parent.verticalCenter
         x: root.checked ? parent.width - width - 2 : 2
@@ -59,6 +63,9 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggled(!root.checked)
+        onClicked: {
+            root.forceActiveFocus();
+            root.toggled(!root.checked);
+        }
     }
 }

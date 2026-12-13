@@ -18,6 +18,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import ".."
 import "../Services"
+import "../Panel" as Controls
 
 Scope {
     id: root
@@ -28,15 +29,15 @@ Scope {
     property int confirming: -1
 
     readonly property var actions: [
-        { id: "lock", label: "Lock", glyph: "\u{f033e}", confirm: false,
+        { id: "lock", label: "Bloquear", glyph: "\u{f033e}", confirm: false,
           run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/lock.sh"]) },
-        { id: "suspend", label: "Suspend", glyph: "\u{f04b2}", confirm: false,
+        { id: "suspend", label: "Suspender", glyph: "\u{f04b2}", confirm: false,
           run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
-        { id: "logout", label: "Log out", glyph: "\u{f0343}", confirm: true,
+        { id: "logout", label: "Sair da sessão", glyph: "\u{f0343}", confirm: true,
           run: () => Hyprland.dispatch("exit") },
-        { id: "reboot", label: "Restart", glyph: "\u{f0453}", confirm: true,
+        { id: "reboot", label: "Reiniciar", glyph: "\u{f0453}", confirm: true,
           run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
-        { id: "shutdown", label: "Shut down", glyph: "\u{f0425}", confirm: true,
+        { id: "shutdown", label: "Desligar", glyph: "\u{f0425}", confirm: true,
           run: () => Quickshell.execDetached(["systemctl", "poweroff"]) }
     ]
 
@@ -44,6 +45,7 @@ Scope {
         if (open) {
             root.selected = 0;
             root.confirming = -1;
+            Qt.callLater(() => { if (root.open) card.forceActiveFocus(); });
         }
     }
 
@@ -52,6 +54,7 @@ Scope {
         if (!action) return;
         if (action.confirm) {
             root.confirming = index;
+            Qt.callLater(() => { if (root.open && root.confirming === index) cancel.forceActiveFocus(); });
         } else {
             action.run();
             root.open = false;
@@ -69,8 +72,15 @@ Scope {
     // the picker closed entirely — never a silent no-op on the key that
     // exists specifically to let someone bail.
     function back() {
-        if (root.confirming >= 0) root.confirming = -1;
-        else root.open = false;
+        if (root.confirming >= 0) {
+            root.confirming = -1;
+            Qt.callLater(() => { if (root.open && root.confirming < 0) root.select(root.selected); });
+        } else root.open = false;
+    }
+
+    function select(index) {
+        root.selected = Math.max(0, Math.min(root.actions.length - 1, index));
+        actionTiles.itemAt(root.selected)?.forceActiveFocus();
     }
 
     PanelWindow {
@@ -91,6 +101,7 @@ Scope {
         }
 
         Surface {
+            id: card
             anchors.centerIn: parent
             elevation: 3
             radius: Tokens.radiusLg
@@ -106,16 +117,16 @@ Scope {
                 }
             }
 
-            implicitWidth: Math.min(420, parent.width - Tokens.spacing8 * 2)
+            implicitWidth: Math.max(0, Math.min(496, parent.width - Tokens.spacing4 * 2))
             implicitHeight: column.implicitHeight + Tokens.spacing4 * 2
 
             focus: true
             Keys.onEscapePressed: root.back()
-            Keys.onLeftPressed: if (root.confirming < 0)
-                root.selected = Math.max(0, root.selected - 1)
-            Keys.onRightPressed: if (root.confirming < 0)
-                root.selected = Math.min(root.actions.length - 1, root.selected + 1)
-            Keys.onReturnPressed: root.confirming < 0 ? root.choose(root.selected) : root.confirm()
+            Keys.onLeftPressed: if (root.confirming < 0) root.select(root.selected - 1)
+            Keys.onRightPressed: if (root.confirming < 0) root.select(root.selected + 1)
+            Keys.onUpPressed: if (root.confirming < 0) root.select(root.selected - actionGrid.columns)
+            Keys.onDownPressed: if (root.confirming < 0) root.select(root.selected + actionGrid.columns)
+            Keys.onReturnPressed: if (root.confirming < 0) root.choose(root.selected)
             MouseArea { anchors.fill: parent }
 
             ColumnLayout {
@@ -133,7 +144,7 @@ Scope {
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
-                        text: "Session"
+                        text: "Sessão"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
@@ -141,29 +152,43 @@ Scope {
                         horizontalAlignment: Text.AlignHCenter
                     }
 
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: Tokens.spacing2
+                    GridLayout {
+                        id: actionGrid
+                        Layout.fillWidth: true
+                        columns: card.width >= 465 ? 5 : card.width >= 305 ? 3 : 2
+                        rowSpacing: Tokens.spacing2
+                        columnSpacing: Tokens.spacing2
 
                         Repeater {
+                            id: actionTiles
                             model: root.actions
 
                             Rectangle {
                                 required property var modelData
                                 required property int index
-                                implicitWidth: 72
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.columnSpan: actionGrid.columns === 2 && index === root.actions.length - 1 ? 2 : 1
+                                implicitWidth: 78
                                 implicitHeight: 72
                                 radius: Tokens.radiusMd
-                                color: root.selected === index
-                                    ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.06)
-                                border.width: root.selected === index ? 1 : 0
-                                border.color: Accent.accent
+                                antialiasing: true
+                                activeFocusOnTab: true
+                                onActiveFocusChanged: if (activeFocus) root.selected = index
+                                color: root.selected === index ? Accent.accentSoft
+                                    : actionMouse.containsMouse ? Tokens.stateHoverSurface : Tokens.surface
+                                border.width: activeFocus ? 2 : root.selected === index ? 1 : 0
+                                border.color: activeFocus ? Tokens.text : Accent.accent
 
                                 Accessible.role: Accessible.Button
                                 Accessible.name: modelData.label
+                                Accessible.onPressAction: root.choose(index)
+                                Keys.onReturnPressed: root.choose(index)
+                                Keys.onSpacePressed: root.choose(index)
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
+                                    width: Math.max(0, parent.width - Tokens.spacing2)
                                     spacing: Tokens.spacing1
 
                                     Glyph {
@@ -174,8 +199,10 @@ Scope {
                                     }
                                     Text {
                                         renderType: Text.NativeRendering
-                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.fillWidth: true
                                         text: modelData.label
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.text2xs
                                         font.weight: Tokens.weightMedium
@@ -184,25 +211,16 @@ Scope {
                                 }
 
                                 MouseArea {
+                                    id: actionMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.selected = index
                                     onClicked: root.choose(index)
                                 }
                             }
                         }
                     }
 
-                    Text {
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                        text: "← → to choose, Enter to select, Escape to cancel"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.text2xs
-                        color: Tokens.dim
-                        horizontalAlignment: Text.AlignHCenter
-                    }
                 }
 
                 // --- Confirmation ----------------------------------------
@@ -214,75 +232,34 @@ Scope {
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
-                        text: root.confirming >= 0
-                            ? "Log out, restart, and shut down end your session — "
-                              + (root.actions[root.confirming]?.label ?? "") + " now?"
-                            : ""
+                        text: (root.actions[root.confirming]?.label ?? "") + "?"
+                        font.family: Tokens.fontUi
+                        font.pixelSize: Tokens.textXl
+                        font.weight: Tokens.weightBold
+                        color: Tokens.text
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "A sessão será encerrada. Salve seus arquivos antes de continuar."
                         wrapMode: Text.WordWrap
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textSm
-                        color: Tokens.text
-                        horizontalAlignment: Text.AlignHCenter
+                        color: Tokens.muted
                     }
 
                     RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillWidth: true
                         spacing: Tokens.spacing2
-
-                        Rectangle {
-                            implicitWidth: 96
-                            implicitHeight: Tokens.spacing8
-                            radius: Tokens.radiusSm
-                            color: Qt.rgba(1, 1, 1, 0.08)
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Cancel"
-                            activeFocusOnTab: true
-                            Keys.onReturnPressed: root.back()
-                            Keys.onSpacePressed: root.back()
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                anchors.centerIn: parent
-                                text: "Cancel"
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textSm
-                                color: Tokens.muted
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.back()
-                            }
+                        Item { Layout.fillWidth: true }
+                        Controls.Button {
+                            id: cancel
+                            text: "Cancelar"
+                            onClicked: root.back()
                         }
-
-                        Rectangle {
-                            implicitWidth: 96
-                            implicitHeight: Tokens.spacing8
-                            radius: Tokens.radiusSm
-                            color: Accent.accentSoft
-                            border.width: 1
-                            border.color: Accent.accent
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Confirm " + (root.actions[root.confirming]?.label ?? "")
-                            activeFocusOnTab: true
-                            focus: root.confirming >= 0
-                            Keys.onReturnPressed: root.confirm()
-                            Keys.onSpacePressed: root.confirm()
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                anchors.centerIn: parent
-                                text: "Confirm"
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textSm
-                                font.weight: Tokens.weightSemibold
-                                color: Accent.accent
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.confirm()
-                            }
+                        Controls.Button {
+                            text: root.actions[root.confirming]?.label ?? ""
+                            primary: true
+                            onClicked: root.confirm()
                         }
                     }
                 }

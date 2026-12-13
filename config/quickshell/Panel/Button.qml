@@ -5,7 +5,9 @@
 // hairline that only fills on hover, because two competing filled buttons make
 // neither of them the answer.
 import QtQuick
+import QtQuick.Layouts
 import ".."
+import "../Services"
 
 Rectangle {
     id: root
@@ -14,20 +16,16 @@ Rectangle {
     property string glyph: ""
     property string accessibleName: text
     property bool primary: false
-    // `enabled` is Item's own and is deliberately not redeclared — setting it
-    // false already stops this item and its MouseArea from taking events, so
-    // the only thing left to do is look disabled.
-
     signal clicked()
 
-    readonly property int iconSpace: glyph === "" ? 0 : Tokens.iconSm + Tokens.spacing2
-    implicitWidth: label.implicitWidth + Tokens.spacing3 * 2 + iconSpace
-    implicitHeight: Math.max(Tokens.spacing8,
-        label.implicitHeight + Tokens.spacing2 * 2)
+    readonly property bool iconOnly: glyph !== "" && text === ""
+    implicitWidth: iconOnly ? 38 : content.implicitWidth + Tokens.spacing3 * 2
+    implicitHeight: Math.max(38, content.implicitHeight + Tokens.spacing2h * 2)
     radius: Tokens.radiusSm
+    antialiasing: true
     activeFocusOnTab: true
-    border.width: activeFocus ? 1 : 0
-    border.color: Accent.accent
+    border.width: activeFocus ? 2 : 0
+    border.color: Tokens.text
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: if (root.enabled) root.clicked()
@@ -37,39 +35,38 @@ Rectangle {
     opacity: root.enabled ? 1.0 : 0.4
 
     color: root.primary
-         ? (mouse.containsMouse && root.enabled ? Accent.accent : Accent.accentSoft)
-         : (mouse.containsMouse && root.enabled ? Qt.rgba(1, 1, 1, 0.10)
-                                                : Qt.rgba(1, 1, 1, 0.06))
+        ? (mouse.pressed ? Accent.accentSoft : Accent.accent)
+        : (mouse.pressed || mouse.containsMouse ? Tokens.stateHoverSurface : Tokens.elevated)
+    Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: if (root.enabled) root.clicked()
     Keys.onSpacePressed: if (root.enabled) root.clicked()
 
-    Glyph {
-        visible: root.glyph !== ""
-        anchors.left: parent.left
-        anchors.leftMargin: Tokens.spacing2h
-        anchors.verticalCenter: parent.verticalCenter
-        text: root.glyph
-        color: label.color
-        size: Tokens.iconSm
-    }
+    RowLayout {
+        id: content
+        anchors.centerIn: parent
+        width: Math.max(0, Math.min(implicitWidth, parent.width - Tokens.spacing2 * 2))
+        spacing: Tokens.spacing1h
 
-    Text {
-        id: label
-        renderType: Text.NativeRendering
-        anchors.fill: parent
-        anchors.leftMargin: Tokens.spacing3 + root.iconSpace
-        anchors.rightMargin: Tokens.spacing3
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        text: root.text
-        font.family: Tokens.fontUi
-        font.pixelSize: Tokens.textXs
-        font.weight: root.primary ? Tokens.weightSemibold : Tokens.weightMedium
-        color: root.primary
-             ? (mouse.containsMouse && root.enabled ? Tokens.text : Accent.accent)
-             : Tokens.muted
+        Glyph {
+            visible: root.glyph !== ""
+            text: root.glyph
+            color: label.color
+            size: Tokens.iconSm
+        }
+        Text {
+            id: label
+            Layout.fillWidth: true
+            visible: root.text !== ""
+            renderType: Text.NativeRendering
+            textFormat: Text.PlainText
+            text: root.text
+            elide: Text.ElideRight
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            font.weight: root.primary ? Tokens.weightSemibold : Tokens.weightMedium
+            color: root.primary && !mouse.pressed ? Accent.accentFg : Tokens.text
+        }
     }
 
     MouseArea {
@@ -77,6 +74,9 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onClicked: {
+            root.forceActiveFocus();
+            root.clicked();
+        }
     }
 }
