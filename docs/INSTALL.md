@@ -59,7 +59,7 @@ Application theming:
 - [x] Qt app (e.g. pavucontrol if Qt, or run `qt6ct` itself): dark Fusion palette
       with red highlight — open qt6ct and check the preview
 - [x] New Kitty window drops you in zsh with the Starship prompt: red directory,
-      red `❯`, git branch shown inside a repo
+      accent-colored `$`, git branch shown inside a repo
 - [x] Typing shows gray ghost autosuggestions; invalid commands render red
       (syntax highlighting)
 

@@ -70,5 +70,5 @@ style = 'muted'
 format = 'took [$duration]($style) '
 
 [character]
-success_symbol = '[❯](bold accent)'
-error_symbol = '[❯](bold error)'
+success_symbol = '[\$](bold accent)'
+error_symbol = '[\$](bold error)'
