@@ -517,7 +517,8 @@ render_hypr() {
 \$accent        = rgba(${accent#\#}ff)
 \$accent-hover  = rgba(${hover#\#}ff)
 \$accent-soft   = rgba(${accent#\#}26)
-\$border-active = rgba(${accent#\#}b3)"
+\$border-active = rgba(${accent#\#}b3)
+\$border-terminal-active = rgba(${accent#\#}55)"
     write_if_changed "$CONFIG_HOME/hypr/accent.conf" "$content"
 }
 
