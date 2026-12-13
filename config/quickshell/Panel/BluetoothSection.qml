@@ -21,16 +21,16 @@ Section {
 
     RowLayout {
         Layout.fillWidth: true
+        visible: root.bt.adapter !== null
         Text {
             Layout.fillWidth: true
-            text: root.bt.adapter ? (root.bt.adapter.name || root.bt.adapter.adapterId) : "Nenhum adaptador Bluetooth"
+            text: root.bt.adapter?.name || root.bt.adapter?.adapterId || "Bluetooth"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
             color: Tokens.muted
             elide: Text.ElideRight
         }
         Toggle {
-            visible: root.bt.adapter !== null
             accessibleName: "Ativar Bluetooth"
             enabled: !root.bt.busy
             checked: root.bt.adapter?.enabled ?? false
@@ -67,7 +67,7 @@ Section {
     Text {
         Layout.fillWidth: true
         visible: !root.bt.adapter?.enabled
-        text: root.bt.adapter ? "Bluetooth desligado" : "Conecte um adaptador e verifique o serviço Bluetooth."
+        text: root.bt.adapter ? "Bluetooth desligado." : "Nenhum adaptador Bluetooth disponível."
         wrapMode: Text.Wrap
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs

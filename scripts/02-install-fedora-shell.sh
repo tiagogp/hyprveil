@@ -74,6 +74,9 @@ esac
 
 hv_install_group required "Hyprland lock, idle, and wallpaper services" "$HV_HYPRLAND_COPR" \
     hyprlock hypridle hyprpaper || STAGE_FAIL=1
+if [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
+    hv_install_group required "VMware wallpaper renderer" - swaybg || STAGE_FAIL=1
+fi
 
 hv_install_group optional "color picker shortcut" "$HV_HYPRLAND_COPR" hyprpicker
 

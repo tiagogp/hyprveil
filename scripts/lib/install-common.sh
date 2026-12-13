@@ -560,6 +560,27 @@ hv_deploy_configs() {
     printf 'Hyprveil-managed configuration installed without merging stale files.\n'
 }
 
+hv_set_default_hyprland_session() {
+    local uid object property expected current
+    uid=$(id -u)
+    [ "$uid" -ne 0 ] || return 1
+    [ -r /usr/share/wayland-sessions/hyprland.desktop ] && command -v start-hyprland >/dev/null || return 1
+    command -v busctl >/dev/null || return 1
+    object="/org/freedesktop/Accounts/User$uid"
+    local -a service=(busctl --timeout=8 --system)
+    local -a account=(org.freedesktop.Accounts "$object" org.freedesktop.Accounts.User)
+    for property in SessionType Session; do
+        expected=wayland
+        [ "$property" != Session ] || expected=hyprland
+        current=$("${service[@]}" get-property "${account[@]}" "$property") || return 1
+        if [ "$current" != "s \"$expected\"" ]; then
+            "${service[@]}" call "${account[@]}" "Set$property" s "$expected" || return 1
+        fi
+        current=$("${service[@]}" get-property "${account[@]}" "$property") || return 1
+        [ "$current" = "s \"$expected\"" ] || return 1
+    done
+}
+
 hv_reload_live_session() {
     local backend joined reloaded=() skipped=()
 

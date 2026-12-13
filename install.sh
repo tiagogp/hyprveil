@@ -256,6 +256,13 @@ if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
         hv_bad "Installed hyprland.conf does not match the managed template."
         INSTALL_OK=0
     else
+        if [ "$MODE" = "Full install" ] && [ "$PACKAGE_STAGE_FAIL" -eq 0 ]; then
+            if hv_set_default_hyprland_session; then
+                hv_ok "Hyprland is selected for the next graphical login."
+            else
+                hv_warn "Could not set the default session. Select Hyprland on the login screen."
+            fi
+        fi
         hv_reload_live_session
     fi
 fi

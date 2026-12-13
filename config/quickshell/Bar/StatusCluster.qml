@@ -21,6 +21,10 @@ RowLayout {
         root.quickSettings?.toggleSection(section);
     }
 
+    PwObjectTracker {
+        objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
+    }
+
     BarAction {
         readonly property var adapter: Services.BluetoothService.adapter
         readonly property var connected:
@@ -57,7 +61,7 @@ RowLayout {
 
     BarAction {
         readonly property var sink: Pipewire.defaultAudioSink
-        readonly property real volume: sink?.audio?.volume ?? 0
+        readonly property real volume: Number.isFinite(sink?.audio?.volume) ? sink.audio.volume : 0
 
         glyph: (sink?.audio?.muted ?? false) ? "\u{f075f}"
             : volume > 0.5 ? "\u{f057e}"

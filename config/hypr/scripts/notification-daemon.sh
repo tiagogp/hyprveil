@@ -74,6 +74,9 @@ start_daemon() {
         fi
         if command -v quickshell >/dev/null 2>&1; then
             "$SCRIPT_DIR/dock-manager.sh" list >/dev/null || true
+            if [ -z "${QT_QUICK_BACKEND:-}" ] && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
+                export QT_QUICK_BACKEND=software
+            fi
             # Every accent derivation rewrites Accent.qml, and every wallpaper
             # change derives an accent - so Quickshell's built-in reload toast
             # fired on each wallpaper click, announcing an internal mechanism as

@@ -10,6 +10,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEFAULT_WALLPAPER="${HYPRVEIL_DEFAULT_WALLPAPER:-$SCRIPT_DIR/../wallpaper-default.jpg}"
 ACCENT_HELPER="${HYPRVEIL_ACCENT_HELPER:-$SCRIPT_DIR/accent.sh}"
 BACKEND="${HYPRVEIL_WALLPAPER_BACKEND:-hyprpaper}"
+if [ -z "${HYPRVEIL_WALLPAPER_BACKEND:-}" ] \
+    && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ] \
+    && command -v swaybg >/dev/null 2>&1; then
+    BACKEND=swaybg
+fi
 
 usage() {
     cat <<'EOF'
@@ -17,6 +22,7 @@ Usage:
   wallpaper.sh pick
   wallpaper.sh apply PATH [MONITOR] [cover|contain]
   wallpaper.sh apply PATH [cover|contain]
+  wallpaper.sh import PATH
   wallpaper.sh list
   wallpaper.sh start
   wallpaper.sh restore
@@ -406,7 +412,7 @@ json_array() {
 # saved selection it highlights as active.
 list_command() {
     local -a images=() outputs=()
-    local path monitor images_json outputs_json
+    local path monitor images_json outputs_json fallback_path bundled='' accent_auto=false
     while IFS= read -r -d '' path; do
         images+=("$path")
     done < <(find_images)
@@ -415,16 +421,60 @@ list_command() {
     done < <(connected_monitors || true)
 
     ensure_state || die "could not initialize wallpaper state"
+    if [ -r "$DEFAULT_WALLPAPER" ]; then
+        bundled=$(absolute_path "$DEFAULT_WALLPAPER")
+    fi
+    fallback_path=$(jq -r '.fallback.path' "$STATE_FILE")
+    if [ -f "$fallback_path" ]; then
+        fallback_path=$(absolute_path "$fallback_path")
+    else
+        fallback_path=$bundled
+    fi
+    if [ -x "$ACCENT_HELPER" ] && "$ACCENT_HELPER" is-auto >/dev/null 2>&1; then
+        accent_auto=true
+    fi
     images_json=$(json_array "${images[@]}")
     outputs_json=$(json_array "${outputs[@]}")
     jq -n \
         --arg dir "$WALLPAPER_DIR" \
+        --arg bundled "$bundled" \
+        --arg fallbackPath "$fallback_path" \
+        --argjson accentAuto "$accent_auto" \
         --argjson images "$images_json" \
         --argjson outputs "$outputs_json" \
         --slurpfile state "$STATE_FILE" \
-        '{dir: $dir, images: $images, outputs: $outputs,
-          fallback: $state[0].fallback, monitors: $state[0].monitors}'
+        '{dir: $dir, bundled: $bundled, accentAuto: $accentAuto, images: $images, outputs: $outputs,
+          fallback: ($state[0].fallback + {path: $fallbackPath}), monitors: $state[0].monitors}'
 }
+
+import_command() (
+    local source=${1:-} name stem extension destination suffix=2 temporary
+    [ "$#" -eq 1 ] && [ -f "$source" ] && [ -r "$source" ] || die "choose a readable image file"
+    name=$(basename -- "$source")
+    extension=${name##*.}
+    case "${extension,,}" in
+        jpg|jpeg|png|webp|jxl|bmp) ;;
+        *) die "unsupported image format: $extension" ;;
+    esac
+    mkdir -p -- "$WALLPAPER_DIR" "$STATE_HOME" || die "could not create the wallpaper library"
+    exec 8>"$LOCK_FILE" || return 1
+    flock 8 || return 1
+    stem=${name%.*}
+    destination="$WALLPAPER_DIR/$name"
+    while [ -e "$destination" ] || [ -L "$destination" ]; do
+        if [ -f "$destination" ] && cmp -s -- "$source" "$destination"; then
+            jq -n --arg path "$(absolute_path "$destination")" '$path'
+            return
+        fi
+        destination="$WALLPAPER_DIR/$stem ($suffix).$extension"
+        suffix=$((suffix + 1))
+    done
+    temporary=$(mktemp "$WALLPAPER_DIR/.import.XXXXXX") || return 1
+    trap 'rm -f -- "$temporary"' EXIT
+    cp -- "$source" "$temporary" && ln -T -- "$temporary" "$destination" \
+        || die "could not save the wallpaper"
+    jq -n --arg path "$(absolute_path "$destination")" '$path'
+)
 
 # The Quickshell shell owns the graphical picker whenever it is running; Rofi is
 # the fallback for the SwayNC/Mako backends and for a session without the panel.
@@ -441,10 +491,9 @@ pick_command() {
     # The shell shows a thumbnail grid that stays open across selections; Rofi
     # keeps the picker usable when it is not running.
     qs_picker && return 0
-    if [ ! -d "$WALLPAPER_DIR" ]; then
-        rofi -e "No wallpaper directory: $WALLPAPER_DIR" 2>/dev/null || true
-        warn "create $WALLPAPER_DIR and add an image"
-        return 0
+    if [ -r "$DEFAULT_WALLPAPER" ]; then
+        paths+=("$(absolute_path "$DEFAULT_WALLPAPER")")
+        labels+=("1 Padrão do Hyprveil")
     fi
     while IFS= read -r -d '' path; do
         paths+=("$path")
@@ -484,6 +533,7 @@ shift 2>/dev/null || true
 case "$command" in
     pick) pick_command "$@" ;;
     apply) apply_command "$@" ;;
+    import) import_command "$@" ;;
     list) list_command "$@" ;;
     start) start_command ;;
     restore) restore_command "$@" ;;

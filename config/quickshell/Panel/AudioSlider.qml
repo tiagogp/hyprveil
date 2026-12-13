@@ -11,7 +11,8 @@ Item {
     readonly property real minimumValue: 0
     readonly property real maximumValue: maximum * 100
     readonly property real stepSize: 5
-    readonly property real value: (node?.audio?.volume ?? 0) * 100
+    readonly property real volume: Number.isFinite(node?.audio?.volume) ? node.audio.volume : 0
+    readonly property real value: volume * 100
     activeFocusOnTab: true
     enabled: node?.audio !== undefined && node?.audio !== null
     Accessible.role: Accessible.Slider
@@ -75,8 +76,7 @@ Item {
                 top: parent.top
                 bottom: parent.bottom
             }
-            width: parent.width * Math.min(slider.maximum,
-                slider.node?.audio?.volume ?? 0) / slider.maximum
+            width: parent.width * Math.min(slider.maximum, slider.volume) / slider.maximum
             radius: Tokens.radiusPill
             color: slider.node?.audio?.muted ? Tokens.dim : Accent.accent
 
@@ -94,8 +94,7 @@ Item {
             height: Tokens.spacing4
             radius: Tokens.radiusPill
             x: Math.max(0, Math.min(parent.width - width,
-                (parent.width * Math.min(slider.maximum,
-                    slider.node?.audio?.volume ?? 0) / slider.maximum) - width / 2))
+                (parent.width * Math.min(slider.maximum, slider.volume) / slider.maximum) - width / 2))
             anchors.verticalCenter: parent.verticalCenter
             color: slider.node?.audio?.muted ? Tokens.muted : Accent.accentFg
             border.width: 1

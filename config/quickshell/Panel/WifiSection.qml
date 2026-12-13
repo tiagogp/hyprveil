@@ -36,6 +36,7 @@ Section {
 
     RowLayout {
         Layout.fillWidth: true
+        visible: Services.Network.device !== null
         Text {
             Layout.fillWidth: true
             text: Services.Network.enabled ? "Wi-Fi ativado" : "Wi-Fi desativado"
@@ -44,7 +45,6 @@ Section {
             color: Tokens.muted
         }
         Toggle {
-            visible: Services.Network.devices.length > 0
             accessibleName: "Wi-Fi"
             checked: Services.Network.enabled
             onToggled: value => Services.Network.setEnabled(value)

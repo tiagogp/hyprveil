@@ -12,7 +12,7 @@ import "../Notif"
 Section {
     id: root
     glyph: "\u{f009a}"
-    title: "Notifications"
+    title: "Notificações"
 
     // The Popups scope, passed down from shell.qml. One server, one history.
     property var notifications: null
@@ -47,85 +47,50 @@ Section {
         Layout.bottomMargin: Tokens.spacing1
         spacing: Tokens.spacing2
 
-        Item { Layout.fillWidth: true }
-
-        Rectangle {
-            implicitWidth: Tokens.spacing6 + Tokens.spacingHair
-            implicitHeight: Tokens.spacing6 + Tokens.spacingHair
-            radius: Tokens.radiusSm
-            activeFocusOnTab: true
-            color: dndMouse.containsMouse || (root.notifications?.dontDisturb ?? false)
-                ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.07)
-            border.width: activeFocus ? 1 : 0
-            border.color: Accent.accent
-            Accessible.role: Accessible.CheckBox
-            Accessible.name: "Do not disturb"
-
-            function activate() {
-                if (root.notifications)
-                    root.notifications.dontDisturb = !root.notifications.dontDisturb;
-            }
-
-            Keys.onReturnPressed: activate()
-            Keys.onSpacePressed: activate()
-
-            Glyph {
-                anchors.centerIn: parent
-                text: (root.notifications?.dontDisturb ?? false)
-                    ? "\u{f009b}" : "\u{f009a}"
-                size: Tokens.iconSm
-                color: (root.notifications?.dontDisturb ?? false)
-                    ? Accent.accent : Tokens.muted
-            }
-
-            MouseArea {
-                id: dndMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: parent.activate()
-            }
+        Glyph {
+            text: root.notifications?.dontDisturb ? "\u{f009b}" : "\u{f009a}"
+            size: Tokens.iconSm
+            color: root.notifications?.dontDisturb ? Accent.accent : Tokens.muted
         }
 
-        Rectangle {
-            implicitWidth: Tokens.spacing6 + Tokens.spacingHair
-            implicitHeight: Tokens.spacing6 + Tokens.spacingHair
-            radius: Tokens.radiusSm
-            activeFocusOnTab: true
-            color: clearMouse.containsMouse ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.07)
-            border.width: activeFocus ? 1 : 0
-            border.color: Accent.accent
-            Accessible.role: Accessible.Button
-            Accessible.name: "Clear notifications"
+        Text {
+            Layout.fillWidth: true
+            renderType: Text.NativeRendering
+            text: "Não perturbe"
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
+            color: Tokens.text
+        }
 
-            Keys.onReturnPressed: root.notifications?.clearAll()
-            Keys.onSpacePressed: root.notifications?.clearAll()
-
-            Glyph {
-                anchors.centerIn: parent
-                text: "\u{f00e2}"
-                size: Tokens.iconSm
-                color: clearMouse.containsMouse ? Accent.accent : Tokens.muted
-            }
-
-            MouseArea {
-                id: clearMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.notifications?.clearAll()
-            }
+        Toggle {
+            accessibleName: "Não perturbe"
+            enabled: root.notifications !== null
+            checked: root.notifications?.dontDisturb ?? false
+            onToggled: value => root.notifications.dontDisturb = value
         }
     }
 
-    Text {
-        renderType: Text.NativeRendering
+    RowLayout {
         Layout.fillWidth: true
-        visible: root.items.length === 0
-        text: "No notifications"
-        font.family: Tokens.fontUi
-        font.pixelSize: Tokens.textXs
-        color: Tokens.dim
+        spacing: Tokens.spacing2
+
+        Text {
+            Layout.fillWidth: true
+            renderType: Text.NativeRendering
+            text: root.items.length > 0 || root.earlierGroups.length > 0
+                ? "Histórico" : "Sem notificações"
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
+            font.weight: Tokens.weightMedium
+            color: Tokens.muted
+        }
+
+        Button {
+            text: "Limpar"
+            accessibleName: "Limpar histórico de notificações"
+            visible: root.items.length > 0 || root.earlierGroups.length > 0
+            onClicked: root.notifications?.clearAll()
+        }
     }
 
     ColumnLayout {
@@ -163,7 +128,7 @@ Section {
         Text {
             renderType: Text.NativeRendering
             Layout.fillWidth: true
-            text: "Earlier"
+            text: "Anteriores"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.text2xs
             font.weight: Tokens.weightSemibold
@@ -210,7 +175,7 @@ Section {
                     activeFocusOnTab: true
                     color: earlierDismiss.containsMouse ? Accent.accentSoft : "transparent"
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Clear " + modelData.app + " history"
+                    Accessible.name: "Limpar histórico de " + modelData.app
 
                     function clear() {
                         for (const sid of modelData.sids)

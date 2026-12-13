@@ -124,6 +124,7 @@ Item {
             // IconImage directly makes it look for a file of that name and warn
             // once per repaint; iconSource has already been through the theme.
             source: tile.iconSource
+            mipmap: true
             // Every tile draws at full strength. Dimming off-workspace apps
             // made them read as disabled — a greyed icon says "you cannot
             // click this", when in fact clicking is how you get to that

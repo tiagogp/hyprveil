@@ -9,7 +9,10 @@
 // keep the window responsive. QML's Image does all of that with three
 // properties, which is most of why this file is a third the size.
 import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -21,9 +24,12 @@ Scope {
 
     property bool open: false
 
-    property string dir: ""
     property var images: []
     property var outputs: []
+    property var fallback: ({})
+    property var monitorWallpapers: ({})
+    property string bundled: ""
+    property bool accentAuto: false
     // "" means every monitor, matching what wallpaper.sh apply expects.
     property string target: ""
     property string purpose: "desktop"
@@ -33,15 +39,28 @@ Scope {
     // Hyprpaper until Apply is pressed, so a misclick costs a second click
     // rather than a wallpaper change and an accent re-derivation.
     property string selected: ""
+    readonly property string activePath: purpose === "lock"
+        ? (Settings.lock.wallpaperPath || fallback.path || "")
+        : (monitorWallpapers[target]?.path ?? fallback.path ?? "")
+    readonly property string previewPath: selected || activePath
+    readonly property string wallpaperHelper:
+        Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper.sh"
+
+    function imageUrl(path: string): string {
+        return path === "" ? "" : "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
+    function imageName(path: string): string {
+        return path === root.bundled ? "Padrão do Hyprveil" : path.split("/").pop();
+    }
 
     Process {
         id: lister
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper.sh", "list"]
+        command: [root.wallpaperHelper, "list"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const c = JSON.parse(text);
-                    root.dir = c.dir ?? "";
                     // Reassigning root.images always replaces the GridView's
                     // model with a new array, even when the contents are
                     // identical — the view can't tell it's the same list, so
@@ -52,7 +71,16 @@ Scope {
                     // was just destroyed and recreated. Keeping the old
                     // array when nothing changed keeps the delegates (and
                     // their decoded thumbnails) alive across reopenings.
-                    const newImages = c.images ?? [];
+                    root.fallback = c.fallback ?? {};
+                    root.monitorWallpapers = c.monitors ?? {};
+                    root.bundled = c.bundled ?? "";
+                    root.accentAuto = c.accentAuto === true;
+                    const newImages = Array.from(new Set([
+                        root.activePath, root.bundled, root.fallback.path ?? "",
+                        Settings.lock.wallpaperPath ?? "",
+                        ...Object.values(root.monitorWallpapers).map(selection => selection.path),
+                        ...(c.images ?? [])
+                    ].filter(p => p !== "")));
                     const sameImages = newImages.length === root.images.length
                         && newImages.every((p, i) => p === root.images[i]);
                     if (!sameImages)
@@ -62,11 +90,32 @@ Scope {
                     // "all" rather than silently applying to a dead output.
                     if (root.target !== "" && !root.outputs.includes(root.target))
                         root.target = "";
+                    if (root.selected === "")
+                        root.fit = root.monitorWallpapers[root.target]?.fit ?? root.fallback.fit ?? "cover";
                     root.status = "";
                 } catch (e) {
                     root.images = [];
-                    root.status = "Could not read the wallpaper list";
+                    root.status = "Não foi possível ler a biblioteca";
                 }
+            }
+        }
+    }
+
+    Process {
+        id: importer
+        property string localImage: ""
+        command: [root.wallpaperHelper, "import", localImage]
+        stdout: StdioCollector { id: importedImage }
+        onExited: (code) => {
+            if (code !== 0) {
+                root.status = "Não foi possível adicionar a imagem";
+                return;
+            }
+            try {
+                root.selected = JSON.parse(importedImage.text);
+                lister.running = true;
+            } catch (e) {
+                root.status = "Não foi possível ler a imagem importada";
             }
         }
     }
@@ -90,7 +139,7 @@ Scope {
             return;
         }
         Quickshell.execDetached([
-            Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper.sh",
+            root.wallpaperHelper,
             "apply", root.selected, root.target, root.fit
         ]);
         root.open = false;
@@ -123,6 +172,53 @@ Scope {
         // Exclusive, unlike the panels: a modal owning Escape only when it
         // happens to have been clicked is not a modal.
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+        Binding {
+            target: imagePicker.parentWindow
+            property: "palette"
+            when: imagePicker.parentWindow !== null
+            value: Palette {
+                window: Tokens.surface
+                base: Tokens.base
+                alternateBase: Tokens.surface
+                button: Tokens.elevated
+                light: Tokens.elevated
+                midlight: Tokens.elevated
+                mid: Tokens.hairline
+                dark: Tokens.base
+                shadow: Tokens.base
+                text: Tokens.text
+                windowText: Tokens.text
+                buttonText: Tokens.text
+                highlight: Accent.accent
+                highlightedText: Accent.accentFg
+            }
+        }
+
+        Dialogs.FileDialog {
+            id: imagePicker
+            title: "Adicionar papel de parede"
+            parentWindow: card.Window.window
+            options: Dialogs.FileDialog.DontUseNativeDialog
+            Component.onCompleted: {
+                if (typeof imagePicker.popupType !== "undefined")
+                    imagePicker.popupType = Controls.Popup.Item;
+            }
+            currentFolder: root.imageUrl(Quickshell.env("HOME") + "/Pictures")
+            nameFilters: ["Imagens (*.jpg *.jpeg *.png *.webp *.jxl *.bmp)"]
+            acceptLabel: "Adicionar"
+            rejectLabel: "Cancelar"
+            onAccepted: {
+                const selectedUrl = String(selectedFile);
+                if (!selectedUrl.startsWith("file:///")) {
+                    root.status = "Escolha uma imagem salva neste computador";
+                    return;
+                }
+                importer.localImage = decodeURIComponent(selectedUrl.slice(7));
+                root.status = "Adicionando imagem…";
+                importer.running = true;
+            }
+        }
 
         Rectangle {
             id: scrim
@@ -192,7 +288,7 @@ Scope {
                 }
             }
 
-            implicitWidth: Math.max(0, Math.min(620, parent.width - Tokens.spacing4 * 2))
+            implicitWidth: Math.max(0, Math.min(850, parent.width - Tokens.spacing4 * 2))
             implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
                                      parent.height - Tokens.spacing8 * 2)
 
@@ -212,11 +308,17 @@ Scope {
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
-                        text: "Wallpapers"
+                        text: "Papéis de parede"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
                         color: Tokens.text
+                    }
+
+                    Button {
+                        text: "Adicionar imagem…"
+                        enabled: !importer.running
+                        onClicked: imagePicker.open()
                     }
 
                     Rectangle {
@@ -229,7 +331,7 @@ Scope {
                         border.width: activeFocus ? 1 : 0
                         border.color: Accent.accent
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Close wallpaper picker"
+                        Accessible.name: "Fechar seletor de papel de parede"
 
                         Keys.onReturnPressed: root.open = false
                         Keys.onSpacePressed: root.open = false
@@ -252,8 +354,8 @@ Scope {
                 }
 
                 Segmented {
-                    accessibleName: "Wallpaper destination"
-                    options: ["Desktop", "Lock screen"]
+                    accessibleName: "Destino do papel de parede"
+                    options: ["Área de trabalho", "Tela de bloqueio"]
                     values: ["desktop", "lock"]
                     current: root.purpose
                     onPicked: v => root.purpose = v
@@ -266,14 +368,14 @@ Scope {
                     Text {
                         Layout.fillWidth: true
                         text: (Settings.data.lock?.wallpaperPath ?? "") === ""
-                            ? "Following desktop wallpaper" : "Custom lock wallpaper"
+                            ? "Segue a área de trabalho" : "Imagem de bloqueio personalizada"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.dim
                         elide: Text.ElideRight
                     }
                     Button {
-                        text: "Follow desktop"
+                        text: "Seguir área de trabalho"
                         enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
                         onClicked: {
                             Settings.set({lock: {wallpaperPath: ""}});
@@ -288,18 +390,21 @@ Scope {
                     spacing: Tokens.spacing2
 
                     Segmented {
-                        accessibleName: "Wallpaper target monitor"
-                        options: ["All monitors"].concat(root.outputs)
+                        accessibleName: "Monitor de destino"
+                        options: ["Todos os monitores"].concat(root.outputs)
                         values: [""].concat(root.outputs)
                         current: root.target
-                        onPicked: v => root.target = v
+                        onPicked: v => {
+                            root.target = v;
+                            root.fit = root.monitorWallpapers[v]?.fit ?? root.fallback.fit ?? "cover";
+                        }
                     }
 
                     Item { Layout.fillWidth: true }
 
                     Segmented {
-                        accessibleName: "Wallpaper fit"
-                        options: ["Cover", "Contain"]
+                        accessibleName: "Enquadramento do papel de parede"
+                        options: ["Preencher", "Ajustar"]
                         values: ["cover", "contain"]
                         current: root.fit
                         onPicked: v => root.fit = v
@@ -312,94 +417,152 @@ Scope {
                     renderType: Text.NativeRendering
                     Layout.fillWidth: true
                     visible: root.images.length === 0
-                    text: "No images in " + root.dir
+                    text: "Adicione uma imagem para começar"
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textXs
                     color: Tokens.dim
                 }
 
-                GridView {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(contentHeight, 400)
+                    spacing: Tokens.spacing3
                     visible: root.images.length > 0
-                    clip: true
-                    id: imageGrid
-                    readonly property int columns: Math.max(1, Math.floor(width / 176))
-                    cellWidth: width / columns
-                    cellHeight: 132
-                    model: root.images
 
-                    delegate: Item {
-                        required property string modelData
-                        readonly property bool chosen: root.selected === modelData
-                        width: imageGrid.cellWidth
-                        height: 132
+                    GridView {
+                        id: imageGrid
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: 530
+                        Layout.preferredHeight: Math.min(380, Math.ceil(count / columns) * cellHeight)
+                        clip: true
+                        readonly property int columns: Math.max(1, Math.floor(width / 176))
+                        cellWidth: width / columns
+                        cellHeight: 132
+                        model: root.images
 
+                        delegate: Item {
+                            id: tile
+                            required property string modelData
+                            readonly property bool chosen: root.selected === modelData
+                            readonly property bool applied: root.activePath === modelData
+                            width: imageGrid.cellWidth
+                            height: 132
+
+                            Rectangle {
+                                id: tileFrame
+
+                                anchors.fill: parent
+                                anchors.margins: Tokens.spacing2
+                                radius: Tokens.radiusSm
+                                activeFocusOnTab: true
+                                color: Tokens.elevated
+                                antialiasing: true
+                                property int imageInset: Tokens.spacing1
+                                // The staged tile carries a heavier border than a
+                                // hovered one, so the choice stays legible once the
+                                // pointer has moved on to Apply.
+                                border.width: tile.chosen || activeFocus ? 2
+                                            : tileMouse.containsMouse ? 1 : 0
+                                border.color: Accent.accent
+                                Accessible.role: Accessible.Button
+                                Accessible.name: "Selecionar " + root.imageName(modelData)
+
+                                Keys.onReturnPressed: root.selected = modelData
+                                Keys.onSpacePressed: root.selected = modelData
+
+                                // sourceSize decodes at thumbnail resolution rather
+                                // than loading a 5120x2880 original and scaling it,
+                                // asynchronous keeps the decode off the render
+                                // thread, and cache keeps it across reopenings.
+                                Image {
+                                    anchors.fill: parent
+                                    anchors.margins: tileFrame.imageInset
+                                    source: root.imageUrl(modelData)
+                                    sourceSize.width: 176
+                                    sourceSize.height: 99
+                                    asynchronous: true
+                                    cache: true
+                                    fillMode: Image.PreserveAspectCrop
+                                }
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    anchors.bottom: parent.bottom
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.margins: Tokens.spacing1
+                                    text: root.imageName(modelData)
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.text2xs
+                                    color: Tokens.text
+                                    elide: Text.ElideMiddle
+                                    horizontalAlignment: Text.AlignHCenter
+                                    style: Text.Outline
+                                    styleColor: Qt.rgba(0, 0, 0, 0.75)
+                                }
+
+                                Rectangle {
+                                    visible: tile.applied
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    anchors.margins: Tokens.spacing2
+                                    radius: Tokens.radiusSm
+                                    color: Tokens.surface
+                                    width: badge.implicitWidth + Tokens.spacing2 * 2
+                                    height: badge.implicitHeight + Tokens.spacingHair * 4
+                                    Text {
+                                        id: badge
+                                        anchors.centerIn: parent
+                                        text: "Em uso"
+                                        color: Tokens.text
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.text2xs
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: tileMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.selected = modelData
+                                    // Double-click is the shortcut for people who
+                                    // already know which one they want.
+                                    onDoubleClicked: {
+                                        root.selected = modelData;
+                                        root.apply();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: card.width >= 700 && root.previewPath !== ""
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 260
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Tokens.spacing2
+
+                        Text {
+                            text: "Prévia"
+                            color: Tokens.text
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                        }
                         Rectangle {
-                            id: tileFrame
-
-                            anchors.fill: parent
-                            anchors.margins: Tokens.spacing2
-                            radius: Tokens.radiusSm
-                            activeFocusOnTab: true
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 146
                             color: Tokens.elevated
-                            antialiasing: true
-                            property int imageInset: Tokens.spacing1
-                            // The staged tile carries a heavier border than a
-                            // hovered one, so the choice stays legible once the
-                            // pointer has moved on to Apply.
-                            border.width: parent.chosen || activeFocus ? 2
-                                        : tileMouse.containsMouse ? 1 : 0
-                            border.color: Accent.accent
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Select wallpaper " + modelData.split("/").pop()
-
-                            Keys.onReturnPressed: root.selected = modelData
-                            Keys.onSpacePressed: root.selected = modelData
-
-                            // sourceSize decodes at thumbnail resolution rather
-                            // than loading a 5120x2880 original and scaling it,
-                            // asynchronous keeps the decode off the render
-                            // thread, and cache keeps it across reopenings.
+                            clip: true
                             Image {
                                 anchors.fill: parent
-                                anchors.margins: tileFrame.imageInset
-                                source: "file://" + modelData.split("/").map(encodeURIComponent).join("/")
-                                sourceSize.width: 176
-                                sourceSize.height: 99
+                                source: root.imageUrl(root.previewPath)
+                                sourceSize.width: 500
+                                sourceSize.height: 300
                                 asynchronous: true
-                                cache: true
-                                fillMode: Image.PreserveAspectCrop
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                anchors.bottom: parent.bottom
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.margins: Tokens.spacing1
-                                text: modelData.split("/").pop()
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.text2xs
-                                color: Tokens.text
-                                elide: Text.ElideMiddle
-                                horizontalAlignment: Text.AlignHCenter
-                                style: Text.Outline
-                                styleColor: Qt.rgba(0, 0, 0, 0.75)
-                            }
-
-                            MouseArea {
-                                id: tileMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selected = modelData
-                                // Double-click is the shortcut for people who
-                                // already know which one they want.
-                                onDoubleClicked: {
-                                    root.selected = modelData;
-                                    root.apply();
-                                }
+                                fillMode: root.purpose === "desktop" && root.fit === "contain"
+                                    ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                             }
                         }
                     }
@@ -411,14 +574,13 @@ Scope {
 
                     // The status line shares the footer rather than owning a
                     // row of its own, so the dialog does not change height as a
-                    // message appears and clears. Only `list` reports here now;
-                    // `apply` is detached and has no result to wait for.
+                    // message appears and clears.
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
                         text: root.status !== "" ? root.status
-                            : root.selected !== "" ? root.selected.split("/").pop()
-                            : "Pick a wallpaper"
+                            : root.selected !== "" ? root.imageName(root.selected)
+                            : root.accentAuto ? "A cor de destaque segue o wallpaper" : "Cor de destaque fixa"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.dim
@@ -426,12 +588,12 @@ Scope {
                     }
 
                     Button {
-                        text: "Cancel"
+                        text: "Cancelar"
                         onClicked: root.open = false
                     }
 
                     Button {
-                        text: "Apply"
+                        text: "Aplicar"
                         primary: true
                         enabled: root.selected !== ""
                         onClicked: root.apply()

@@ -50,10 +50,14 @@ Singleton {
         if (preferredPath !== "")
             return preferredPath;
 
+        const desktopName = (desktopId ?? "").replace(/\.desktop$/, "");
+        const windowClass = appId ?? "";
         const candidates = [
             entryIcon ?? "",
-            (desktopId ?? "").replace(/\.desktop$/, ""),
-            appId ?? "",
+            desktopName,
+            windowClass,
+            desktopName.includes(".") ? desktopName.split(".").pop() : "",
+            windowClass.includes(".") ? windowClass.split(".").pop() : "",
             // Only where a generic square beats an empty one. A tile carrying
             // its own glyph is meant to draw that glyph, not a mystery binary.
             generic ? "application-x-executable" : ""

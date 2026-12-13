@@ -14,7 +14,8 @@ Section {
     id: root
 
     glyph: "\u{f057e}"
-    title: "Audio"
+    title: "Som"
+    property bool active: false
 
     function hasType(node, flag) {
         return node !== null && (node.type & flag) === flag;
@@ -38,11 +39,20 @@ Section {
             && (root.hasType(n, PwNodeType.AudioOutStream)
                 || root.hasType(n, PwNodeType.AudioInStream))))
 
+    PwObjectTracker {
+        objects: root.active ? root.outputDevices.concat(root.inputDevices, root.streams) : []
+    }
+
+    function volumeLabel(node) {
+        const volume = node.audio?.volume;
+        return Number.isFinite(volume) ? Math.round(volume * 100) + "%" : "—";
+    }
+
     Text {
         renderType: Text.NativeRendering
         Layout.fillWidth: true
         visible: !Pipewire.ready
-        text: "Audio service unavailable"
+        text: "Serviço de áudio indisponível"
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
         color: Tokens.dim
@@ -59,7 +69,7 @@ Section {
 
             Text {
                 renderType: Text.NativeRendering
-                text: "Output"
+                text: "Saída"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.text2xs
                 font.weight: Tokens.weightSemibold
@@ -80,7 +90,7 @@ Section {
                     border.width: activeFocus ? 1 : 0
                     border.color: Accent.accent
                     Accessible.role: Accessible.Button
-                    Accessible.name: "Select audio output " + root.nodeTitle(modelData)
+                    Accessible.name: "Selecionar saída de áudio " + root.nodeTitle(modelData)
 
                     Keys.onReturnPressed: Pipewire.preferredDefaultAudioSink = modelData
                     Keys.onSpacePressed: Pipewire.preferredDefaultAudioSink = modelData
@@ -126,7 +136,7 @@ Section {
 
                             Text {
                                 renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
+                                text: root.volumeLabel(modelData)
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.text2xs
                                 color: Tokens.dim
@@ -171,7 +181,7 @@ Section {
                 renderType: Text.NativeRendering
                 Layout.fillWidth: true
                 visible: root.outputDevices.length === 0
-                text: "No output devices"
+                text: "Nenhuma saída de áudio"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.textXs
                 color: Tokens.dim
@@ -184,7 +194,7 @@ Section {
 
             Text {
                 renderType: Text.NativeRendering
-                text: "Input"
+                text: "Entrada"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.text2xs
                 font.weight: Tokens.weightSemibold
@@ -251,7 +261,7 @@ Section {
 
                             Text {
                                 renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
+                                text: root.volumeLabel(modelData)
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.text2xs
                                 color: Tokens.dim
@@ -296,7 +306,7 @@ Section {
                 renderType: Text.NativeRendering
                 Layout.fillWidth: true
                 visible: root.inputDevices.length === 0
-                text: "No input devices"
+                text: "Nenhuma entrada de áudio"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.textXs
                 color: Tokens.dim
@@ -310,7 +320,7 @@ Section {
 
             Text {
                 renderType: Text.NativeRendering
-                text: "Streams"
+                text: "Aplicativos"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.text2xs
                 font.weight: Tokens.weightSemibold
@@ -370,7 +380,7 @@ Section {
 
                             Text {
                                 renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
+                                text: root.volumeLabel(modelData)
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.text2xs
                                 color: Tokens.dim
@@ -409,7 +419,7 @@ Section {
 
         Button {
             Layout.alignment: Qt.AlignRight
-            text: "Sound settings"
+            text: "Configurações de som"
             onClicked: Quickshell.execDetached(
                 ["env", "XDG_CURRENT_DESKTOP=GNOME",
                  "gnome-control-center", "sound"])
