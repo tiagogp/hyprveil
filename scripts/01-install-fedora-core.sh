@@ -22,8 +22,8 @@ hv_install_group optional "Hyprland development headers" "$HV_HYPRLAND_COPR" \
 
 hv_install_group required "core desktop utilities" - \
     kitty mate-polkit xdg-desktop-portal-gtk qt5-qtwayland qt6-qtwayland || STAGE_FAIL=1
-hv_install_group required "Hyprland desktop portal" "$HV_HYPRLAND_COPR" \
-    xdg-desktop-portal-hyprland || STAGE_FAIL=1
+hv_install_group required "Hyprland desktop portal and dialogs" "$HV_HYPRLAND_COPR" \
+    xdg-desktop-portal-hyprland hyprland-guiutils || STAGE_FAIL=1
 
 echo
 hv_ok "Stage 1 complete. Package choices were recorded in $HV_SOURCE_LOG"

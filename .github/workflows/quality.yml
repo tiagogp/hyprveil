@@ -48,7 +48,7 @@ jobs:
             hv_install_group required "Hyprland lock, idle, and wallpaper services" \
               "$HV_HYPRLAND_COPR" hyprlock hypridle hyprpaper
             hv_check_hyprland_version
-            rpm -q hyprland xdg-desktop-portal-hyprland hyprlock hypridle hyprpaper
+            rpm -q hyprland xdg-desktop-portal-hyprland hyprland-guiutils hyprlock hypridle hyprpaper
 
             test_home=$(mktemp -d)
             mkdir -p "$test_home/.config" "$test_home/run"
