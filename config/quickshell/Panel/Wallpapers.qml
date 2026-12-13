@@ -23,6 +23,15 @@ Scope {
     id: root
 
     property bool open: false
+    property real reveal: open ? 1 : 0
+
+    Behavior on reveal {
+        NumberAnimation {
+            duration: Motion.duration(root.open ? Tokens.dur3 : Tokens.dur2h)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.open ? Tokens.easePanelEnter : Tokens.easePanelExit
+        }
+    }
 
     property var images: []
     property var outputs: []
@@ -56,6 +65,7 @@ Scope {
 
     Process {
         id: lister
+        running: true
         command: [root.wallpaperHelper, "list"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -160,7 +170,7 @@ Scope {
     // rather than as something you could keep working in.
     PanelWindow {
         screen: Displays.popupScreen
-        visible: root.open
+        visible: root.open || root.reveal > 0
         anchors { top: true; bottom: true; left: true; right: true }
         // Covering the screen must not push the bar and dock out of their own
         // space — the modal is transient, the reserved layout is not.
@@ -171,7 +181,7 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         // Exclusive, unlike the panels: a modal owning Escape only when it
         // happens to have been clicked is not a modal.
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
         Binding {
             target: imagePicker.parentWindow
@@ -225,18 +235,7 @@ Scope {
             anchors.fill: parent
             color: Qt.rgba(0, 0, 0, 0.5)
 
-            // The layer appears at once (noanim); the entrance runs here so the
-            // scrim and the dialog can move on their own timing instead of the
-            // compositor fading the whole surface as one block. See the
-            // hyprveil-wallpapers layer rule in hypr/window-rules.conf.
-            opacity: root.open ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Motion.duration(Tokens.durModal)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeModal
-                }
-            }
+            opacity: root.reveal
 
             focus: true
             Keys.onEscapePressed: root.open = false
@@ -256,39 +255,12 @@ Scope {
             radius: Tokens.radiusSm
             border.color: Accent.accent
 
-            // The dialog carries its own entrance so it blooms from the centre
-            // while the scrim fades independently behind it. A full-screen layer
-            // cannot slide or fade on the compositor without dragging the dim
-            // across the desktop, so the motion lives here — the same way the
-            // sibling modals in Dock/PinPicker.qml and Panel/Cheatsheet.qml do.
-            // Opacity fades on the plain ease-out; the scale carries the
-            // overshoot so the card blooms slightly past full size and settles.
-            // Overshoot belongs on the transform, never the opacity — a fade
-            // that ran past 1 would just clip and hold a flat spot.
-            opacity: root.open ? 1 : 0
-            transform: Scale {
-                origin.x: card.width / 2
-                origin.y: card.height / 2
-                xScale: root.open ? 1 : 0.94
-                yScale: xScale
+            // Integral translation keeps the thumbnail and text at their original scale.
+            opacity: root.reveal
+            transform: Translate { y: Math.round(12 * (1 - root.reveal)) }
 
-                Behavior on xScale {
-                    NumberAnimation {
-                        duration: Motion.duration(Tokens.durModal)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Tokens.easeBloom
-                    }
-                }
-            }
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Motion.duration(Tokens.durModal)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeModal
-                }
-            }
-
-            implicitWidth: Math.max(0, Math.min(850, parent.width - Tokens.spacing4 * 2))
+            implicitWidth: Math.max(0, Math.min(root.images.length <= 1 ? 690 : 850,
+                parent.width - Tokens.spacing4 * 2))
             implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
                                      parent.height - Tokens.spacing8 * 2)
 
@@ -435,9 +407,9 @@ Scope {
                         Layout.preferredWidth: 530
                         Layout.preferredHeight: Math.min(380, Math.ceil(count / columns) * cellHeight)
                         clip: true
-                        readonly property int columns: Math.max(1, Math.floor(width / 176))
+                        readonly property int columns: count <= 1 ? 1 : Math.max(1, Math.floor(width / 176))
                         cellWidth: width / columns
-                        cellHeight: 132
+                        cellHeight: count <= 1 ? 162 : 132
                         model: root.images
 
                         delegate: Item {
@@ -446,7 +418,7 @@ Scope {
                             readonly property bool chosen: root.selected === modelData
                             readonly property bool applied: root.activePath === modelData
                             width: imageGrid.cellWidth
-                            height: 132
+                            height: imageGrid.cellHeight
 
                             Rectangle {
                                 id: tileFrame
@@ -478,8 +450,8 @@ Scope {
                                     anchors.fill: parent
                                     anchors.margins: tileFrame.imageInset
                                     source: root.imageUrl(modelData)
-                                    sourceSize.width: 176
-                                    sourceSize.height: 99
+                                    sourceSize.width: Math.min(385, Math.ceil(tile.width))
+                                    sourceSize.height: Math.ceil(tile.height)
                                     asynchronous: true
                                     cache: true
                                     fillMode: Image.PreserveAspectCrop
@@ -538,7 +510,7 @@ Scope {
                     }
 
                     ColumnLayout {
-                        visible: card.width >= 700 && root.previewPath !== ""
+                        visible: card.width >= 630 && root.previewPath !== ""
                         Layout.fillWidth: false
                         Layout.preferredWidth: 260
                         Layout.alignment: Qt.AlignTop

@@ -481,8 +481,7 @@ import_command() (
 # Return non-zero and pick_command falls through to the Rofi flow, so a missing or
 # wedged shell degrades to a working picker rather than to nothing.
 qs_picker() {
-    command -v qs >/dev/null 2>&1 || return 1
-    timeout 5 qs ipc call wallpapers open >/dev/null 2>&1
+    timeout 5 "$SCRIPT_DIR/notification-daemon.sh" ipc wallpapers open >/dev/null 2>&1
 }
 
 pick_command() {

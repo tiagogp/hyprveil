@@ -11,6 +11,7 @@ Rectangle {
     id: root
 
     property string text: ""
+    property string glyph: ""
     property string accessibleName: text
     property bool primary: false
     // `enabled` is Item's own and is deliberately not redeclared — setting it
@@ -19,7 +20,8 @@ Rectangle {
 
     signal clicked()
 
-    implicitWidth: label.implicitWidth + Tokens.spacing3 * 2
+    readonly property int iconSpace: glyph === "" ? 0 : Tokens.iconSm + Tokens.spacing2
+    implicitWidth: label.implicitWidth + Tokens.spacing3 * 2 + iconSpace
     implicitHeight: Math.max(Tokens.spacing8,
         label.implicitHeight + Tokens.spacing2 * 2)
     radius: Tokens.radiusSm
@@ -42,11 +44,21 @@ Rectangle {
     Keys.onReturnPressed: if (root.enabled) root.clicked()
     Keys.onSpacePressed: if (root.enabled) root.clicked()
 
+    Glyph {
+        visible: root.glyph !== ""
+        anchors.left: parent.left
+        anchors.leftMargin: Tokens.spacing2h
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.glyph
+        color: label.color
+        size: Tokens.iconSm
+    }
+
     Text {
         id: label
         renderType: Text.NativeRendering
         anchors.fill: parent
-        anchors.leftMargin: Tokens.spacing3
+        anchors.leftMargin: Tokens.spacing3 + root.iconSpace
         anchors.rightMargin: Tokens.spacing3
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter

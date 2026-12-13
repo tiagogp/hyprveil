@@ -46,9 +46,12 @@ vec3 hyprveilDither(vec3 backdrop, bool markedBackground) {
 
     vec3 color = clamp(backdrop, 0.0, 1.0);
     float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    float shades = light * 3.0;
-    float tone = (floor(shades) + step(hyprveilThreshold(ivec2(gl_FragCoord.xy)), fract(shades))) / 3.0;
-    return clamp(vec3(tone) + 0.80 * (color - vec3(light)), 0.0, 1.0);
+    const float levels = 4.0;
+    float shades = light * levels;
+    float tone = (floor(shades) + step(hyprveilThreshold(ivec2(gl_FragCoord.xy)), fract(shades))) / levels;
+    vec3 ordered = clamp(vec3(tone) + 0.86 * (color - vec3(light)), 0.0, 1.0);
+    float strength = 0.68 * smoothstep(0.035, 0.2, light);
+    return mix(color, ordered, strength);
 }
 #endif
 """

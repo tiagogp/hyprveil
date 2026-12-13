@@ -36,6 +36,30 @@ Section {
 
     RowLayout {
         Layout.fillWidth: true
+        visible: Services.Network.wiredInterface !== ""
+        Layout.bottomMargin: Tokens.spacing1
+        Glyph {
+            text: "\u{f0200}"
+            size: Tokens.iconSm
+            color: Accent.accent
+        }
+        Text {
+            Layout.fillWidth: true
+            text: "Ethernet conectada"
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
+            color: Tokens.text
+        }
+        Text {
+            text: Services.Network.wiredInterface
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+            color: Tokens.muted
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
         visible: Services.Network.device !== null
         Text {
             Layout.fillWidth: true

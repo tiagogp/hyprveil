@@ -19,6 +19,7 @@ set -uo pipefail
 # developer's session. That happened.
 QS_BIN="${HYPRVEIL_QS_BIN:-qs}"
 HYPRLOCK_BIN="${HYPRVEIL_HYPRLOCK_BIN:-hyprlock}"
+QS_CONFIG="${HYPRVEIL_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/quickshell/shell.qml"
 
 log() { printf 'Lock: %s\n' "$*" >&2; }
 
@@ -71,14 +72,16 @@ command -v "$QS_BIN" >/dev/null 2>&1 || fallback "Quickshell is not installed"
 
 # `qs ipc call` fails if no instance is running, if the target is missing, or if
 # the shell is wedged. All three mean the same thing here.
-state=$(timeout 5 "$QS_BIN" ipc call lock lock 2>/dev/null) || fallback "the shell did not answer"
+state=$(QS_CONFIG_PATH="$QS_CONFIG" timeout 5 env -u QS_CONFIG_NAME -u QS_MANIFEST \
+    "$QS_BIN" ipc call lock lock 2>/dev/null) || fallback "the shell did not answer"
 # Setting `locked` requests the protocol; only `secure` confirms that the
 # compositor accepted it. Give that asynchronous acknowledgement a bounded wait.
 if [ "$state" = locking ]; then
     deadline=$((SECONDS + 5))
     while [ "$SECONDS" -lt "$deadline" ]; do
         sleep 0.1
-        state=$(timeout 1 "$QS_BIN" ipc call lock isLocked 2>/dev/null) \
+        state=$(QS_CONFIG_PATH="$QS_CONFIG" timeout 1 env -u QS_CONFIG_NAME -u QS_MANIFEST \
+            "$QS_BIN" ipc call lock isLocked 2>/dev/null) \
             || fallback "the shell stopped answering while locking"
         [ "$state" != locking ] || continue
         break

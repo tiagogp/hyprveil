@@ -59,7 +59,11 @@ ShellRoot {
     // Popups are deliberately NOT per-monitor. The design stacks them top-right
     // on the focused output; drawing the same toast on every screen is noise,
     // and AGS had the multi-monitor path written but never instantiated it.
-    Popups { id: notifs; statusCapsule: statusCapsule }
+    Popups {
+        id: notifs
+        statusCapsule: statusCapsule
+        panelOpen: qsPanel.open || wallpaperPicker.open
+    }
 
     // The panel reads the popup scope's server rather than owning one, so the
     // history it lists and the toasts that appeared are the same objects.
@@ -75,6 +79,7 @@ ShellRoot {
         cheatsheet: keybindSheet
         integrations: integrationsPanel
         preferences: preferencesPanel
+        appLauncher: launcher
     }
 
     // "Sistema > Integrações" — the capability doctor, reachable from Quick

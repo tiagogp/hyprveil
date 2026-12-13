@@ -30,6 +30,7 @@ Item {
     // its own results list that Launcher.qml merges in alongside the rest.
     property var fileResults: []
     property string _query: ""
+    readonly property bool filesPending: fileDebounce.running || fileSearch.running
 
     function enabled(id) {
         return Settings.modules.launcherProviders?.[id] ?? false;
@@ -173,35 +174,36 @@ Item {
         id: fileDebounce
         interval: 150
         onTriggered: {
-            if (root._query.trim() === "") { root.fileResults = []; return; }
-            fileSearch.query = root._query.trim();
+            if (root._query === "" || fileSearch.running) return;
+            fileSearch.query = root._query;
             fileSearch.running = true;
         }
     }
 
-    function search(query) {
-        root._query = query;
-        const provider = root.providerByKind("files");
-        if (!provider) { root.fileResults = []; return; }
-        fileDebounce.restart();
+    function search(query, onlyFiles) {
+        root._query = onlyFiles || root.providerByKind("files") ? query.trim() : "";
+        root.fileResults = [];
+        if (root._query !== "") fileDebounce.restart();
+        else fileDebounce.stop();
     }
 
     Process {
         id: fileSearch
         property string query: ""
-        // -iname wraps the query, not a shell-interpolated string, so a
-        // query containing quotes or shell metacharacters cannot escape the
-        // -iname argument the way it could through `sh -c "...$query..."`.
+        readonly property string pattern: "*" + query.replace(/[\\*?[\]]/g, "\\$&") + "*"
+        // Prune hidden directories before traversing their children.
         command: ["timeout", "2", "find", Quickshell.env("HOME"),
-            "-maxdepth", "6", "-iname", "*" + fileSearch.query + "*",
-            "-not", "-path", "*/.*"]
+            "-mindepth", "1", "-maxdepth", "6", "-name", ".*", "-prune", "-o",
+            "-iname", fileSearch.pattern, "-print0"]
+        onExited: if (root._query !== "" && root._query !== query) fileDebounce.restart()
         stdout: StdioCollector {
             onStreamFinished: {
-                const provider = root.providerByKind("files");
-                const lines = text.split("\n").filter(l => l !== "").slice(0, 8);
+                if (fileSearch.query !== root._query) return;
+                const provider = root.registry.find(p => p.kind === "files");
+                const lines = text.split("\u0000").filter(l => l !== "").slice(0, 8);
                 root.fileResults = lines.map(path => ({
                     kind: "action", id: "provider-file-" + path, label: path.split("/").pop(),
-                    sub: path,
+                    sub: path.replace(Quickshell.env("HOME") + "/", "~/"),
                     glyph: String.fromCodePoint(provider?.glyphCodepoint ?? 0x1F4C1),
                     run: () => Quickshell.execDetached(["xdg-open", path])
                 }));

@@ -34,8 +34,13 @@ with tempfile.TemporaryDirectory(prefix='hyprveil-wifi-') as temporary:
             lines.append(('singleton ' if singleton else '') + cls + ' 1.0 ' + cls + '.qml')
         put(folder + '/qmldir', '\n'.join(lines))
     module('Quickshell', {'Singleton': ('import QtQml\nQtObject { default property list<QtObject> data }', False)})
-    module('Quickshell.Io', {'Process': ('''import QtQml
-QtObject { objectName: "mockEditor"; property var command; property bool running: false; signal exited(int code, int status) }''', False)})
+    module('Quickshell.Io', {
+        'Process': ('''import QtQml
+QtObject { objectName: "mockEditor"; property var command; property bool running: false;
+property var environment; property QtObject stdout; signal exited(int code, int status) }''', False),
+        'StdioCollector': ('''import QtQml
+QtObject { property string text: ""; signal streamFinished() }''', False),
+    })
     module('Quickshell.Networking', {
         'Networking': ('''import QtQml
 QtObject { property var devices: ({values:[]}); property bool wifiEnabled: true;
@@ -117,6 +122,13 @@ Item {
     function setup() { Services.Network.backend = backend; }
     function exercise() {
         const n = Services.Network;
+        const wired = Array.from(n.data).find(item => item.objectName === "wiredStatus");
+        wired.stdout.text = "ethernet:ens160:connected\\nloopback:lo:connected (externally)";
+        wired.stdout.streamFinished();
+        check("older backend shows Ethernet from NetworkManager", n.wiredInterface === "ens160");
+        wired.stdout.text = "ethernet:ens160:disconnected\\nloopback:lo:connected (externally)";
+        wired.stdout.streamFinished();
+        check("disconnected Ethernet clears the network label", n.wiredInterface === "");
         check("hidden networks filtered and saved sorted first", n.networks.length === 2 && n.networks[0] === second);
         check("scanner idle when panel closed", !wifi.scannerEnabled);
         panel.active = true;

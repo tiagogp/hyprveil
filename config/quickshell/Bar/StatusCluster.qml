@@ -50,11 +50,12 @@ RowLayout {
     BarAction {
         readonly property var wifiDevice:
             Services.Network.device
+        readonly property bool wiredOnly: wifiDevice === null && Services.Network.wiredInterface !== ""
 
-        glyph: wifiDevice !== null && !Services.Network.enabled
+        glyph: wiredOnly ? "\u{f0200}" : wifiDevice !== null && !Services.Network.enabled
             ? "\u{f092f}" : "\u{f05a9}"
-        tooltip: wifiDevice === null ? "Network" :
-            Services.Network.enabled ? "Wi-Fi" : "Wi-Fi off"
+        tooltip: wiredOnly ? "Ethernet conectada" : wifiDevice === null ? "Rede" :
+            Services.Network.enabled ? "Wi-Fi" : "Wi-Fi desativado"
         active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "wifi"
         onClicked: root.toggleSection("wifi")
     }

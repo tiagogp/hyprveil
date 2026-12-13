@@ -21,6 +21,10 @@ Singleton {
     readonly property bool busy: operation !== ""
     readonly property bool enabled: backend.wifiEnabled
     readonly property bool hardwareEnabled: backend.wifiHardwareEnabled
+    readonly property int wiredType: DeviceType.Wired ?? DeviceType.Ethernet ?? -1
+    property string _wiredInterface: ""
+    readonly property string wiredInterface: backend.devices.values.find(d => d.type === wiredType && d.connected)?.name
+        ?? _wiredInterface
     readonly property var devices: backend.devices.values.filter(d => d.type === DeviceType.Wifi)
     readonly property var device: devices.find(d => d.name === selectedDeviceName)
         ?? devices.find(d => d.connected) ?? devices[0] ?? null
@@ -143,7 +147,11 @@ Singleton {
             else fail("A rede não está mais disponível.");
         }
     }
-    onActiveChanged: { syncScanner(); if (!active) cancelPassword(); }
+    onActiveChanged: {
+        syncScanner();
+        if (active) wiredStatus.running = true;
+        else cancelPassword();
+    }
     onEnabledChanged: {
         syncScanner();
         if (!enabled) { if (busy) cancel(); cancelPassword(); }
@@ -175,6 +183,24 @@ Singleton {
         }
         function onKnownChanged() {
             if (root.operation === "forget" && root.target && !root.target.known) root.finish("Rede removida.");
+        }
+    }
+    Connections {
+        target: root.backend
+        function onConnectivityChanged() { wiredStatus.running = true; }
+    }
+    Process {
+        id: wiredStatus
+        objectName: "wiredStatus"
+        running: true
+        command: ["nmcli", "--terse", "--escape", "no", "--fields", "TYPE,DEVICE,STATE", "device", "status"]
+        environment: ({ LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // Older Quickshell builds expose Wi-Fi devices only.
+                const rows = text.split("\n").map(line => line.split(":"));
+                root._wiredInterface = rows.find(row => row[0] === "ethernet" && row[2] === "connected")?.[1] ?? "";
+            }
         }
     }
     Timer {

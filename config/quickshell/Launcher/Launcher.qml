@@ -23,6 +23,7 @@ Scope {
     property bool open: false
     property string query: ""
     property int selected: 0
+    property bool fileMode: false
 
     // Keep every keyboard-selectable row visible, including on short outputs.
     readonly property int visibleResultLimit: Math.max(1, Math.min(9,
@@ -34,7 +35,20 @@ Scope {
     // Files/calculator/emoji — off by default except calculator; see
     // Providers.qml and Panel/Preferences.qml's "Launcher providers" section.
     Providers { id: providers }
-    onQueryChanged: providers.search(root.query)
+    onQueryChanged: providers.search(root.query, root.fileMode)
+    onFileModeChanged: providers.search(root.query, root.fileMode)
+
+    readonly property var openHome: {
+        return { kind: "action", id: "file-home", label: "Abrir pasta pessoal",
+            glyph: "\u{f024b}", run: () => Quickshell.execDetached(["xdg-open", Quickshell.env("HOME")]) };
+    }
+
+    function openFiles(): void {
+        root.fileMode = true;
+        root.open = true;
+        search.text = "";
+        root.selected = 0;
+    }
 
     readonly property var systemActions: [
         { kind: "action", id: "lock", label: "Lock", glyph: "\u{f033e}",
@@ -85,6 +99,8 @@ Scope {
 
     readonly property var results: {
         const q = root.query.trim().toLowerCase();
+        if (root.fileMode)
+            return q === "" ? [root.openHome] : providers.fileResults;
         const apps = root.appEntries.filter(e => root._matches(e.label, "", q));
         const wins = root.windowEntries.filter(e => root._matches(e.label, e.sub, q));
         const actions = root.systemActions.filter(e => root._matches(e.label, "", q));
@@ -115,6 +131,9 @@ Scope {
             root.query = "";
             root.selected = 0;
             Hyprland.refreshToplevels();
+        } else {
+            root.query = "";
+            root.fileMode = false;
         }
     }
 
@@ -187,7 +206,7 @@ Scope {
                             Layout.fillWidth: true
                             focus: true
                             Accessible.role: Accessible.EditableText
-                            Accessible.name: "Search apps, windows, and actions"
+                            Accessible.name: root.fileMode ? "Buscar arquivos" : "Search apps, windows, and actions"
                             color: Tokens.text
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textSm
@@ -211,7 +230,7 @@ Scope {
                                 renderType: Text.NativeRendering
                                 anchors.fill: parent
                                 visible: search.text === ""
-                                text: "Search apps, windows, actions…"
+                                text: root.fileMode ? "Buscar na pasta pessoal…" : "Search apps, windows, actions…"
                                 font: search.font
                                 color: Tokens.dim
                                 verticalAlignment: Text.AlignVCenter
@@ -224,7 +243,8 @@ Scope {
                     renderType: Text.NativeRendering
                     Layout.fillWidth: true
                     visible: root.results.length === 0
-                    text: "No matches"
+                    text: root.fileMode
+                        ? (providers.filesPending ? "Buscando…" : "Nenhum arquivo encontrado") : "No matches"
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textXs
                     color: Tokens.dim
@@ -253,6 +273,7 @@ Scope {
 
                             Accessible.role: Accessible.ListItem
                             Accessible.name: modelData.label
+                            Accessible.description: modelData.sub ?? ""
 
                             RowLayout {
                                 anchors.fill: parent
@@ -286,7 +307,8 @@ Scope {
 
                                 Text {
                                     renderType: Text.NativeRendering
-                                    visible: modelData.kind === "window"
+                                    visible: modelData.kind === "window" || (root.fileMode && !!modelData.sub)
+                                    Layout.maximumWidth: list.width * 0.47
                                     text: modelData.sub ?? ""
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.text2xs
@@ -317,6 +339,7 @@ Scope {
             return root.open ? "open" : "closed";
         }
         function open(): string { root.open = true; return "open"; }
+        function files(): string { root.openFiles(); return "open"; }
         function close(): string { root.open = false; return "closed"; }
     }
 }

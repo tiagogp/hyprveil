@@ -135,6 +135,12 @@ Singleton {
     readonly property var easeModal:    [0.28, 0.72, 0, 1, 1, 1]
     readonly property var easeStandard: [0.2, 0.8, 0.2, 1, 1, 1]
     readonly property var easeReduced:  [0.2, 0, 0, 1, 1, 1]
+    // Material motion curves used by end4-pC's panel elements and effects.
+    // https://github.com/pctrade/end4-pC/blob/main/modules/common/Appearance.qml
+    readonly property var easePanelEnter: [0.05, 0.7, 0.1, 1, 1, 1]
+    readonly property var easePanelExit: [0.3, 0, 0.8, 0.15, 1, 1]
+    readonly property var easePanelResize: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
+    readonly property var easeEffect: [0.34, 0.8, 0.34, 1, 1, 1]
     // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [0.16, 1, 0.3, 1, 1, 1]
 

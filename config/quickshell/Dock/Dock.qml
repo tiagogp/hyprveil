@@ -179,7 +179,7 @@ PanelWindow {
                 NumberAnimation {
                     duration: Motion.duration(Tokens.dur2h)
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeStandard
+                    easing.bezierCurve: Tokens.easeEffect
                 }
             }
         }
