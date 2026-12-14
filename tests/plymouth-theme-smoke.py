@@ -58,7 +58,9 @@ frames = sorted(folder.glob('throbber-*.png'))
 assert [p.name for p in frames] == [f'throbber-{n:04d}.png' for n in range(60)]
 contents = []
 compressed = decoded = 0
-for path in folder.glob('*.png'):
+# Directory enumeration order differs across filesystems. Compare animation
+# frames in filename/timeline order, as Plymouth does, rather than disk order.
+for path in sorted(folder.glob('*.png')):
     w, h, data = read_png(path)
     compressed += path.stat().st_size
     decoded += w * h * 4
