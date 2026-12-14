@@ -149,11 +149,30 @@ PY
 ok "Markdown files have valid local links and formatting"
 
 for test in tests/lock-smoke.sh \
+            tests/boot-theme-smoke.sh \
+            tests/settings-smoke.sh \
+            tests/session-smoke.sh \
+            tests/connectivity-doctor-smoke.sh \
+            tests/bluetooth-tools-smoke.sh \
             tests/palette-drift-smoke.sh \
             tests/qml-load-smoke.sh; do
     printf '\n== %s ==\n' "$test"
     "$test"
 done
+
+printf '\n== tests/plymouth-theme-smoke.py ==\n'
+python3 tests/plymouth-theme-smoke.py
+
+if python3 -c 'import PySide6.QtQml' >/dev/null 2>&1; then
+    for test in tests/*-qml-smoke.py; do
+        printf '\n== %s (Qt engine + mocked services) ==\n' "$test"
+        QT_QPA_PLATFORM=offscreen python3 "$test"
+    done
+elif [ "${HYPRVEIL_REQUIRE_QT_TESTS:-0}" = 1 ]; then
+    fail "PySide6-Essentials is required for QML behavior tests"
+else
+    printf 'SKIP: PySide6 unavailable; QML behavior tests were not run\n' >&2
+fi
 
 printf '\n== tests/bench.sh --check ==\n'
 tests/bench.sh --check

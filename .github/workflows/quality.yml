@@ -12,41 +12,71 @@ jobs:
       - name: Install validation tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y jq shellcheck gawk
+          sudo apt-get install -y jq shellcheck gawk libegl1 libopengl0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Qt engine for mocked service behavior tests
+        run: python -m pip install PySide6-Essentials==6.8.3
       - name: Run lightweight quality gate
+        env:
+          HYPRVEIL_REQUIRE_QT_TESTS: '1'
+          QT_QPA_PLATFORM: offscreen
         run: ./tests/run.sh --require-shellcheck
 
-  # The job above mocks every dnf/repoquery call, so the actual command syntax
-  # in scripts/lib/install-common.sh (hv_load_fedora, hv_show_enabled_repos,
-  # hv_package_source, hv_enable_copr) never runs against a real dnf. This job
-  # exercises those same functions for real inside a disposable Fedora
-  # container — it installs nothing on the runner itself and never touches the
-  # managed config trees, only the read-only detection/probe path plus a COPR
-  # enable (against the container's own throwaway dnf state, not the runner).
-  # Bump the image tag alongside support/fedora-releases.conf.
+  # Exercise the real package resolver and Hyprland's config parser in Fedora.
+  # Keep the image tags aligned with support/fedora-releases.conf.
   fedora-dnf-probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['43', '44']
     steps:
       - uses: actions/checkout@v4
-      - name: Probe real dnf/repoquery/copr paths inside Fedora 44
+      - name: Install the Hyprland dependencies and verify the desktop config
         run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:44 bash -c '
-            set -uo pipefail
-            dnf install -y dnf5-plugins >/dev/null
+          docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:${{ matrix.fedora }} bash -c '
+            set -euo pipefail
+            dnf install -y dnf5-plugins util-linux >/dev/null
+            export HYPRVEIL_ASSUME_YES=1 HYPRVEIL_STATE_HOME=/tmp/hv-state
+            ./scripts/01-install-fedora-core.sh
             # shellcheck disable=SC1091
             . scripts/lib/install-common.sh
 
-            hv_load_fedora || { echo "hv_load_fedora did not recognize this Fedora container" >&2; exit 1; }
-            echo "Detected: $HV_OS_NAME"
+            hv_install_group required "Hyprland lock, idle, and wallpaper services" \
+              "$HV_HYPRLAND_COPR" hyprlock hypridle hyprpaper
+            hv_check_hyprland_version
+            rpm -q hyprland xdg-desktop-portal-hyprland hyprland-guiutils hyprlock hypridle hyprpaper
 
-            hv_show_enabled_repos || { echo "hv_show_enabled_repos failed against real dnf" >&2; exit 1; }
+            test_home=$(mktemp -d)
+            mkdir -p "$test_home/.config" "$test_home/run"
+            cp -a config/hypr "$test_home/.config/"
+            chown -R nobody:nobody "$test_home"
+            chmod 700 "$test_home/run"
+            env HOME="$test_home" XDG_CONFIG_HOME="$test_home/.config" XDG_RUNTIME_DIR="$test_home/run" \
+              setpriv --reuid=nobody --regid=nobody --clear-groups \
+              Hyprland --verify-config -c "$test_home/.config/hypr/hyprland.conf"
+          '
 
-            # hyprlock/hypridle/hyprpaper are not in official Fedora repos yet,
-            # matching what a real install of this COPR-fallback path enables.
-            HYPRVEIL_ASSUME_YES=1 hv_enable_copr solopasha/hyprland "CI probe" \
-                || { echo "hv_enable_copr failed against real dnf" >&2; exit 1; }
-
-            echo
-            echo "-- dependency report (informational: some optional packages will be genuinely unavailable in a bare container) --"
-            HYPRVEIL_STATE_HOME=/tmp/hv-state ./scripts/09-dependency-report.sh || true
+  # Uses the actual Fedora two-step plugin and X11 renderer in a disposable
+  # container. This validates loading/prompts, not firmware, DRM, LUKS or boot.
+  plymouth-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ['43', '44']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load native Plymouth theme and password prompt under Xvfb
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:${{ matrix.fedora }} bash -c '
+            set -euo pipefail
+            dnf install -y plymouth plymouth-plugin-two-step plymouth-devel \
+              xorg-x11-server-Xvfb util-linux-script dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
+            xvfb-run -a -s "-screen 0 1280x720x24" \
+              script -q -e -c "bash tests/plymouth-runtime-smoke.sh --disposable-container" /dev/null
           '

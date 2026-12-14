@@ -119,11 +119,12 @@ Item {
             // Keyed on the resolved path, not on `entry`: an app whose desktop
             // entry is missing still has an icon, and hiding it because the
             // entry is null is what emptied the dock.
-            visible: tile.iconSource !== ""
+            visible: status === Image.Ready
             // DesktopEntry.icon is a theme icon NAME, not a path. Handing it to
             // IconImage directly makes it look for a file of that name and warn
             // once per repaint; iconSource has already been through the theme.
             source: tile.iconSource
+            mipmap: true
             // Every tile draws at full strength. Dimming off-workspace apps
             // made them read as disabled — a greyed icon says "you cannot
             // click this", when in fact clicking is how you get to that
@@ -133,8 +134,8 @@ Item {
 
         Glyph {
             anchors.centerIn: parent
-            visible: tile.iconSource === ""
-            text: tile.glyph
+            visible: icon.status !== Image.Ready
+            text: tile.glyph || (tile.entry?.name || tile.appId || "?").charAt(0).toUpperCase()
             size: Tokens.iconMd
             color: tile.active ? Accent.accentOnChrome : Tokens.muted
         }

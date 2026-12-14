@@ -13,7 +13,7 @@ hv_show_enabled_repos
 
 STAGE_FAIL=0
 hv_install_group required "Fedora desktop shell" - \
-    waybar rofi-wayland wlogout gnome-control-center fira-code-fonts papirus-icon-theme || STAGE_FAIL=1
+    waybar rofi wlogout gnome-control-center fira-code-fonts papirus-icon-theme || STAGE_FAIL=1
 
 hv_section "Notification + quick-settings backend"
 # Quickshell is the default: it draws the bar, dock, and quick-settings panel and
@@ -72,12 +72,18 @@ case "$saved_backend" in
         ;;
 esac
 
-hv_install_group required "Hyprland lock, idle, and wallpaper services" "solopasha/hyprland" \
+hv_install_group required "Hyprland lock, idle, and wallpaper services" "$HV_HYPRLAND_COPR" \
     hyprlock hypridle hyprpaper || STAGE_FAIL=1
+if [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
+    hv_install_group required "VMware wallpaper renderer" - swaybg || STAGE_FAIL=1
+fi
 
-hv_install_group optional "color picker shortcut" "solopasha/hyprland" hyprpicker
+hv_install_group optional "color picker shortcut" "$HV_HYPRLAND_COPR" hyprpicker
 
-hv_install_group optional "Bluetooth status and manager" - bluez blueman
+# Install the supported backends and on-demand editors. Do not switch network
+# managers or enable radios/services here: report their readiness in doctor.sh.
+hv_install_group required "Wi-Fi and Bluetooth integration" - \
+    NetworkManager nm-connection-editor bluez blueman || STAGE_FAIL=1
 
 hv_install_group required "Waybar helper and desktop-entry dock runtime" - jq util-linux glib2
 

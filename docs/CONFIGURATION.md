@@ -29,6 +29,100 @@ hand: they are generated from the single source of truth by `accent.sh render`
 
 ## Tokens and accents
 
+### Ateliê desktop
+
+The default shell uses graphite frosted surfaces, Geist UI text, Fira Code
+for code, and compact padding. Hyprland owns the blur (size 8, two passes);
+inner cards do not allocate their own shadow textures. Kitty keeps its text
+opaque over a background opacity of 0.74 and 12/16px window padding.
+
+Open Quick Settings → Preferences → Barra superior → Estilo to choose **Ilhas**
+(three separated surfaces) or **Inteira** (one bar). Both modes keep the clock
+at the horizontal center of the output, independent of side content. Narrow
+outputs reduce secondary controls instead of pushing the clock off-center.
+The transparent gaps between islands pass pointer input through to the desktop.
+
+The choice is stored as `bar.layout` (`islands` or `continuous`) in
+`$XDG_STATE_HOME/hyprveil/settings.json`. Existing settings gain this key without
+resetting the dock, workspaces, scenes, or other choices. It can also be set
+through the settings owner:
+
+```bash
+~/.config/hypr/scripts/settings-store.sh set '{"bar":{"layout":"continuous"}}'
+~/.config/hypr/scripts/settings-store.sh set '{"bar":{"layout":"islands"}}'
+```
+
+The preferred popup monitor applies to the launcher, control center, calendar,
+preferences, and other modal surfaces. If that display is disconnected, popups
+fall back to the focused output, then the first available output. Geometry uses
+logical screen dimensions so mixed scaling does not apply the scale twice.
+
+### Tonal dither for Kitty
+
+The `dither-tonal.conf` profile reduces the tones of the live blurred background
+and dithers between them. It preserves the backdrop's hue and renders Kitty's
+text above the effect. This profile targets the upstream Hyprland 0.56.2 build.
+
+Run these commands from a Hyprland session after deploying the configuration.
+
+```bash
+~/.config/hypr/scripts/terminal-dither.sh prepare
+~/.config/hypr/scripts/terminal-dither.sh apply
+kitty --config ~/.config/kitty/kitty.conf --config ~/.config/kitty/dither-tonal.conf
+```
+
+To use the profile on each login, add `exec = ~/.config/hypr/scripts/terminal-dither.sh apply`
+to Hyprland's `local.conf` and `include dither-tonal.conf` to `kitty.conf`.
+
+### Connectivity and session experience
+
+The shell targets the [Quickshell 0.3.2 Networking API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Networking/)
+and [Bluetooth API](https://quickshell.org/docs/v0.3.2/types/Quickshell.Bluetooth/).
+Use a build providing both modules; package installation alone does not prove
+module compatibility. `tests/qml-load-smoke.sh --require-runtime` checks loading
+in a disposable Wayland test session and fails rather than skipping when its
+runtime is absent.
+
+Wi-Fi uses NetworkManager through Quickshell. The panel selects the adapter,
+scans while visible, reconnects saved networks, and accepts WPA/WPA2/SAE personal
+passwords directly through the native API. Secrets never travel in subprocess
+arguments or Hyprveil settings. Hidden, enterprise and other advanced profiles
+open `nm-connection-editor`. NetworkManager remains responsible for storing
+connection credentials. Installing Hyprveil does not switch the system's network
+manager or enable radios behind the user's back.
+
+Bluetooth uses BlueZ for state, adapter selection, bounded discovery and
+connecting/disconnecting paired devices. Forgetting asks for confirmation.
+Authenticated pairing opens the current Blueman manager and its own PIN agent;
+choose the adapter/device there. This external authentication window keeps
+Blueman's native appearance. Closing Quick Settings stops only discovery started
+by Hyprveil. Timers run during operations, with no periodic shell polling.
+
+Stage 2 installs `NetworkManager`, `nm-connection-editor`, `bluez` and `blueman`.
+Run `~/.config/hypr/scripts/doctor.sh` or refresh Integrações to distinguish
+missing tools, stopped services and absent adapters. A hardware rfkill switch
+still needs to be released physically.
+
+Tap **Super** or press **Super+Space** to toggle the native search. If Quickshell
+does not answer within two seconds, the helper opens Rofi. **Super+Shift+Space**
+opens Rofi explicitly. Login to the Hyprland session shows one brief Hyprveil
+signature; hot reloads do not repeat it and reduced motion suppresses it.
+This signature is drawn after the compositor starts, rather than during firmware
+or kernel boot. The separate optional [Plymouth boot theme](BOOT.md) covers the
+initramfs stage before login.
+
+In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
+The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.
+Images that disappear fall back to the desktop/bundled image. This controls the
+session lock, not the distribution's login greeter. PAM authentication remains
+owned by the existing lock stack; IPC acknowledges a lock only after the
+compositor reports the session secure.
+
+See [connectivity acceptance checks](CONNECTIVITY-TESTING.md) for the boundary
+between mocked behavior tests and real hardware validation.
+
+### Rendering sources
+
 `config/hypr/tokens.conf` is the shared scale for radii, spacing, type, alpha,
 shadow, and timing values. After changing tokens, render the generated files:
 
@@ -76,6 +170,7 @@ title, or app stylesheet, and document the reason next to the rule.
 | `dock-pins.json` | `dock-manager.sh` | invalid file is preserved; empty dock restored |
 | `wallpapers.json` | `wallpaper.sh` | invalid file is preserved; bundled fallback restored |
 | `motion-profile` | `motion-profile.sh` | invalid file is preserved; `standard` restored |
+| `settings.json` | `settings-store.sh` | additive defaults preserve saved choices; invalid JSON is backed up |
 | `kitty-sessions/*.conf` | `kitty/hyprveil-session.sh` | explicit user snapshots; not read by the shell |
 | `backups/` | installer and manual backup | retained until the user removes it |
 

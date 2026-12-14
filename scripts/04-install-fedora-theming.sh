@@ -17,6 +17,16 @@ hv_install_group optional "application theming and zsh environment" - \
 
 hv_section "Starship prompt"
 hv_install_group optional "Starship prompt" - starship
+if ! command -v starship >/dev/null && [ ! -x "$HOME/.local/bin/starship" ]; then
+    if hv_confirm "Install the verified upstream Starship release to ~/.local/bin?"; then
+        if ! "$REPO/scripts/install-starship-user.sh"; then
+            hv_warn 'The upstream Starship installation failed.'
+        fi
+    fi
+fi
+if [ -x "$HOME/.local/bin/starship" ]; then
+    hv_record_source starship 'upstream user-local' 'Starship prompt'
+fi
 
 hv_section "Bibata cursor theme" "No sudo; installs to ~/.local/share/icons"
 if hv_confirm "Download and install the Bibata cursor?"; then
@@ -98,6 +108,11 @@ fi
 
 hv_section "zsh" "Install ~/.zshrc and make zsh the login shell"
 if hv_confirm "Back up and install the Hyprveil zsh config?"; then
+    if [ ! -e "$HV_STATE_HOME/pokemon-shell" ] && [ -r "$HOME/.zshrc" ] \
+        && grep -Eq '^[[:space:]]*HYPRVEIL_POKEMON_SHELL=true[[:space:]]*$' "$HOME/.zshrc"; then
+        mkdir -p "$HV_STATE_HOME"
+        printf 'true\n' > "$HV_STATE_HOME/pokemon-shell"
+    fi
     if [ -f "$HOME/.zshrc" ] && ! cmp -s "$REPO/config/zsh/.zshrc" "$HOME/.zshrc"; then
         backup=$(hv_new_backup_dir)
         hv_backup_item "$HOME/.zshrc" "$backup/home" .zshrc
@@ -122,8 +137,8 @@ if hv_confirm "Clone and install pokemon-colorscripts to /usr/local (needs sudo)
     POKEMON_TMP=$(mktemp -d)
     if git clone -q https://gitlab.com/phoneybadger/pokemon-colorscripts.git "$POKEMON_TMP/pokemon-colorscripts" \
         && git -C "$POKEMON_TMP/pokemon-colorscripts" checkout -q "$POKEMON_SHA"; then
-        if (cd "$POKEMON_TMP/pokemon-colorscripts" && hv_root sh install.sh); then
-            hv_ok "pokemon-colorscripts installed. It stays silent until you set HYPRVEIL_POKEMON_SHELL=true near the bottom of ~/.zshrc"
+        if (cd "$POKEMON_TMP/pokemon-colorscripts" && hv_root sh -c 'umask 022; exec sh install.sh'); then
+            hv_ok "pokemon-colorscripts installed. Enable the splash with printf 'true\\n' > '$HV_STATE_HOME/pokemon-shell'"
         else
             hv_warn "pokemon-colorscripts install.sh failed; see output above"
         fi

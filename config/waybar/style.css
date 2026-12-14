@@ -1,7 +1,7 @@
 /* Palette mirror of hypr/colors.conf — keep the neutrals in sync manually
    (waybar can't read it).
-   bg #09090B · surface #121216 · elevated #18181C · text #c4c0b6 · muted #96969e
-   dim #6e6e76 · border #2a2a31 · warn #c29a5e · error #c4574a
+   bg #1d1e21 · surface #27282b · elevated #303134 · text #f0efec · muted #d2cec8
+   dim #a9a6a1 · border #49494d · warn #c29a5e · error #c4574a
 
    The accent is generated from the wallpaper — never hardcode it here.
    accent.css defines @accent / @accent-hover / @accent-soft. See docs/CONFIGURATION.md. */
@@ -16,10 +16,10 @@
 }
 
 window#waybar {
-  background: rgba(20, 22, 27, 0.5);
+  background: rgba(36, 37, 40, 0.80);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  color: #c4c0b6;
+  color: #f0efec;
 }
 
 /* left: workspace squares */
@@ -35,7 +35,7 @@ window#waybar {
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: #6e6e76;
+  color: #a9a6a1;
   font-size: 11px;
   font-weight: 600;
   transition: all 150ms ease;
@@ -54,12 +54,12 @@ window#waybar {
 
 #workspaces button:hover {
   background: rgba(255, 255, 255, 0.06);
-  color: #96969e;
+  color: #d2cec8;
 }
 
 /* center: window title */
 #window {
-  color: #96969e;
+  color: #d2cec8;
   font-weight: 500;
 }
 
@@ -69,7 +69,7 @@ window#waybar {
 #custom-bluetooth,
 #custom-battery,
 #custom-notifications {
-  color: #96969e;
+  color: #d2cec8;
   padding: 0 8px;
 }
 
@@ -81,7 +81,7 @@ window#waybar {
 #custom-media-label,
 #custom-media-toggle,
 #custom-media-next {
-  color: #96969e;
+  color: #d2cec8;
   background: rgba(255, 255, 255, 0.04);
   padding: 0 7px;
 }
@@ -92,7 +92,7 @@ window#waybar {
 }
 
 #custom-media-label {
-  color: #c4c0b6;
+  color: #f0efec;
   font-size: 12px;
   padding-left: 6px;
   padding-right: 10px;
@@ -111,7 +111,7 @@ window#waybar {
 }
 
 #custom-bluetooth.disabled {
-  color: #6e6e76;
+  color: #a9a6a1;
 }
 
 #custom-notifications.notification {
@@ -120,7 +120,7 @@ window#waybar {
 
 #custom-notifications.dnd-notification,
 #custom-notifications.dnd-none {
-  color: #6e6e76;
+  color: #a9a6a1;
 }
 
 #custom-notifications.inhibited-notification,
@@ -139,7 +139,7 @@ window#waybar {
 }
 
 #clock {
-  color: #c4c0b6;
+  color: #f0efec;
   font-weight: 600;
   padding: 0 8px;
   margin-right: 6px;
@@ -184,13 +184,13 @@ window#waybar.dock .modules-center {
   margin: 4px 3px;
   border-radius: 11px;
   border: 1px solid transparent;
-  background: #18181c;
+  background: #303134;
   transition: all 150ms ease;
 }
 
 #custom-launcher:hover {
-  color: #c4c0b6;
-  background: #232328;
+  color: #f0efec;
+  background: #393a3d;
 }
 
 /* dock slots — scripts/dock.sh's custom/dock-<N> pool (pinned apps, then
@@ -204,26 +204,26 @@ window#waybar.dock .modules-center {
   margin: 4px 3px;
   border-radius: 11px;
   border: 1px solid transparent;
-  background: #18181c;
-  color: #96969e;
+  background: #303134;
+  color: #d2cec8;
   font-size: 18px;
   transition: all 150ms ease;
 }
 
 .dock-btn:hover {
-  color: #c4c0b6;
-  background: #232328;
+  color: #f0efec;
+  background: #393a3d;
 }
 
 /* pinned but not currently running — dimmed, like a closed dock icon */
 .dock-btn.pinned:not(.running) {
-  color: #6e6e76;
+  color: #a9a6a1;
 }
 
 .dock-btn.active {
   background: rgba(225, 70, 88, 0.15);
   border-color: @accent;
-  color: #c4c0b6;
+  color: #f0efec;
 }
 
 /* apps with a real (colored) icon file — scripts/dock.sh sends a blank

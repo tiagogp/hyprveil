@@ -28,7 +28,7 @@ DEFAULT_HOVER="#c78b2e"
 # The safe end of the adaptive chrome range, used before any wallpaper has been
 # measured. Deliberately the opaque end: an unrendered checkout shows a bar that
 # is legible on every wallpaper, and only measurement makes it glassier.
-DEFAULT_CHROME_ALPHA="0.87"
+DEFAULT_CHROME_ALPHA="0.80"
 
 usage() {
     cat <<'EOF'
@@ -179,9 +179,9 @@ score_histogram() {
 # CHROME_DIM is $text-dim, the faintest GLYPH chrome draws. It is darker than
 # muted and is NOT allowed to set the alpha: solving the bar opaque enough to
 # carry dim as text would cost every wallpaper a solid slab.
-CHROME_FG="96969e"
-CHROME_DIM="6e6e76"
-CHROME_TINT="101013"
+CHROME_FG="d2cec8"
+CHROME_DIM="a9a6a1"
+CHROME_TINT="242528"
 
 # Text below 18.66px regular is held to 4.5:1 (WCAG SC 1.4.3). The bar's title
 # and clock are 13px, so this is the floor the alpha solves against.
@@ -476,10 +476,20 @@ state_accent() {
 # Falls back for a state file written before chromeAlpha existed, and for one
 # where it is present but null.
 state_chrome_alpha() {
-    local value
+    local value floor ceiling
     ensure_state || { printf '%s\n' "$DEFAULT_CHROME_ALPHA"; return 0; }
     value=$(jq -r '.chromeAlpha // empty' "$STATE_FILE")
-    printf '%s\n' "${value:-$DEFAULT_CHROME_ALPHA}"
+    # An older wallpaper solve may predate the current material. Keep the
+    # saved accent, but constrain its generated chrome to the active tokens.
+    load_design_tokens || true
+    floor=${HV_TOKENS[chrome-alpha-min]:-0.48}
+    ceiling=${HV_TOKENS[chrome-alpha]:-$DEFAULT_CHROME_ALPHA}
+    awk -v value="${value:-$DEFAULT_CHROME_ALPHA}" -v floor="$floor" \
+        -v ceiling="$ceiling" 'BEGIN {
+            if (value < floor) value = floor
+            if (value > ceiling) value = ceiling
+            printf "%.2f\n", value
+        }'
 }
 
 # Empty when no wallpaper has been measured yet. chrome_glyph_colors treats that
@@ -507,7 +517,8 @@ render_hypr() {
 \$accent        = rgba(${accent#\#}ff)
 \$accent-hover  = rgba(${hover#\#}ff)
 \$accent-soft   = rgba(${accent#\#}26)
-\$border-active = rgba(${accent#\#}b3)"
+\$border-active = rgba(${accent#\#}b3)
+\$border-terminal-active = rgba(${accent#\#}55)"
     write_if_changed "$CONFIG_HOME/hypr/accent.conf" "$content"
 }
 

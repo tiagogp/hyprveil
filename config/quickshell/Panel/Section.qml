@@ -16,10 +16,14 @@ Surface {
     // The panel titles itself when it is showing a single section, and the
     // section header then repeats that title verbatim.
     property bool showHeader: true
+    property bool framed: true
     default property alias content: body.data
     // Sections sit on the panel, so they are one elevation tier above it.
     elevation: 1
     radius: Tokens.radiusMd
+    // The parent panel owns the glass. A faint tint groups controls without
+    // stacking another nearly opaque surface over the frosted background.
+    alphaOverride: 0.18
 
     // A section is a labelled group to assistive tech: the title names it, so a
     // screen reader reads "Power, group" before the controls inside rather than
@@ -32,11 +36,12 @@ Surface {
     // header already does, and its chrome then reads as a stray box drawn
     // around content that carries its own border. Drop fill, hairline and
     // shadow together — Surface only tiers them as a set.
-    color: showHeader ? Qt.rgba(tint.r, tint.g, tint.b, _alpha) : "transparent"
-    border.width: showHeader ? 1 : 0
-    layer.enabled: showHeader
+    color: showHeader && framed ? Qt.rgba(tint.r, tint.g, tint.b, _alpha) : "transparent"
+    border.width: showHeader && framed ? 1 : 0
+    // Internal groups share the panel's compositor blur. Surface keeps
+    // elevation 1 unlayered so every section does not allocate a shadow texture.
 
-    readonly property int _pad: showHeader ? Tokens.spacing3 : 0
+    readonly property int _pad: showHeader && framed ? Tokens.spacing3 : 0
 
     implicitHeight: layout.implicitHeight + _pad * 2
 
@@ -52,6 +57,7 @@ Surface {
             spacing: Tokens.spacing2
 
             Glyph {
+                Layout.alignment: Qt.AlignVCenter
                 text: root.glyph
                 size: Tokens.iconSm
                 color: Tokens.muted
@@ -60,7 +66,9 @@ Surface {
             Text {
                 renderType: Text.NativeRendering
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
                 text: root.title
+                elide: Text.ElideRight
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.textMd
                 font.weight: Tokens.weightSemibold
@@ -71,7 +79,7 @@ Surface {
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            spacing: Tokens.spacing1
+            spacing: root.framed ? Tokens.spacing1 : Tokens.spacing2
         }
     }
 }

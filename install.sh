@@ -129,6 +129,16 @@ if { selected_contains "Hyprland core packages" "${COMPONENTS[@]}" \
     exit 1
 fi
 
+# Boot is a separate system-level opt-in, even when automatic yes is enabled
+# for the user-config/package installer. Never silently regenerate initramfs.
+if [ "$MODE" = "Full install" ]; then
+    if [ "${HYPRVEIL_ASSUME_YES:-0}" = 1 ]; then
+        hv_note "Boot animation stays separate in automatic mode; use ./hyprveil boot to preview it."
+    elif confirm_action "Include the Hyprveil boot animation? This changes Plymouth and rebuilds the current initramfs with a recovery backup." no strict; then
+        COMPONENTS+=("Hyprveil boot animation")
+    fi
+fi
+
 hv_section "Summary"
 printf '  %-22s %s\n' "Mode" "$MODE"
 printf '  %-22s %s\n' "Repository" "$REPO"
@@ -221,6 +231,23 @@ if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
     fi
 fi
 
+if selected_contains "Hyprveil boot animation" "${COMPONENTS[@]}"; then
+    CURRENT=$((CURRENT + 1))
+    show_progress "$CURRENT" "$TOTAL" "Hyprveil boot animation"
+    hv_step "$CURRENT" "Hyprveil boot animation"
+    # Package installation is explicit in the reviewed component plan; the
+    # privileged boot helper itself never installs packages or changes GRUB.
+    if hv_install_group required "Plymouth boot theme" - plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts; then
+        if [ "$EUID" -eq 0 ]; then
+            "$REPO/scripts/11-boot-theme.sh" --install || PACKAGE_STAGE_FAIL=1
+        else
+            sudo -- "$REPO/scripts/11-boot-theme.sh" --install || PACKAGE_STAGE_FAIL=1
+        fi
+    else
+        PACKAGE_STAGE_FAIL=1
+    fi
+fi
+
 if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
     hv_step "$((TOTAL + 1))" "Verify and reload"
     if [ "$INSTALL_OK" -ne 1 ]; then
@@ -229,13 +256,20 @@ if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
         hv_bad "Installed hyprland.conf does not match the managed template."
         INSTALL_OK=0
     else
+        if [ "$MODE" = "Full install" ] && [ "$PACKAGE_STAGE_FAIL" -eq 0 ]; then
+            if hv_set_default_hyprland_session; then
+                hv_ok "Hyprland is selected for the next graphical login."
+            else
+                hv_warn "Could not set the default session. Select Hyprland on the login screen."
+            fi
+        fi
         hv_reload_live_session
     fi
 fi
 
 hv_section "Result"
 if [ "$PACKAGE_STAGE_FAIL" -ne 0 ]; then
-    hv_bad "Installer finished with package-stage failures."
+    hv_bad "Installer finished with package or boot-stage failures."
     hv_note "Review the failed package messages above, fix repository or dependency issues, then rerun ./install.sh."
     exit 1
 fi

@@ -41,6 +41,7 @@ Scope {
     }
 
     PanelWindow {
+        screen: Displays.popupScreen
         visible: root.open
         anchors { bottom: true; left: true; right: true }
         margins { bottom: Tokens.spacing8 * 2 }

@@ -37,8 +37,9 @@ Singleton {
     // undefined.
     property var data: ({
         version: 1,
-        bar: { workspacesMode: "dynamic" },
+        bar: { workspacesMode: "dynamic", layout: "islands" },
         dock: { autohide: false },
+        lock: { wallpaperPath: "" },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,
@@ -55,6 +56,7 @@ Singleton {
     // settings.json has not been migrated to yet.
     readonly property var bar: root.data.bar ?? {}
     readonly property var dock: root.data.dock ?? {}
+    readonly property var lock: root.data.lock ?? {}
     readonly property var accent: root.data.accent ?? {}
     readonly property var modules: root.data.modules ?? {}
     readonly property var preferences: root.data.preferences ?? {}
@@ -82,8 +84,19 @@ Singleton {
     // below) — the same "write, then let the watcher pick it up" flow
     // Motion.qml and Accent.qml already use, so a caller never needs to
     // guess whether its own write already applied.
+    property var pendingPatches: []
+
     function set(patch: var): void {
-        writer.patchJson = JSON.stringify(patch);
+        // A second choice made while the previous write is running must not
+        // disappear: Process.running = true does not queue another process.
+        root.pendingPatches = root.pendingPatches.concat([JSON.stringify(patch)]);
+        root.writeNext();
+    }
+
+    function writeNext(): void {
+        if (writer.running || root.pendingPatches.length === 0) return;
+        writer.patchJson = root.pendingPatches[0];
+        root.pendingPatches = root.pendingPatches.slice(1);
         writer.running = true;
     }
 
@@ -123,7 +136,12 @@ Singleton {
         id: writer
         property string patchJson: "{}"
         command: [root.scriptPath, "set", patchJson]
-        onRunningChanged: if (!running) file.reload()
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0)
+                console.warn("Could not save Hyprveil preferences (exit " + exitCode + ")");
+            file.reload();
+            Qt.callLater(root.writeNext);
+        }
     }
 
     Process {

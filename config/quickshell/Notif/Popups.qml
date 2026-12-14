@@ -20,6 +20,7 @@ Scope {
     // reads this same list for history.
     property alias notifications: server.trackedNotifications
     property bool dontDisturb: false
+    property bool panelOpen: false
     onDontDisturbChanged: root.statusCapsule?.show(
         root.dontDisturb ? "\u{f0392}" : "\u{f0391}",
         "Do Not Disturb " + (root.dontDisturb ? "on" : "off"));
@@ -166,7 +167,7 @@ Scope {
         implicitWidth: 340
         implicitHeight: Math.max(1, stack.implicitHeight)
         color: "transparent"
-        visible: root.popupModel.length > 0
+        visible: !root.panelOpen && root.popupModel.length > 0
         // Overlay, not Top: a toast has to be visible over a fullscreen window,
         // which is the one case where it matters most.
         WlrLayershell.namespace: "hyprveil-notifications"

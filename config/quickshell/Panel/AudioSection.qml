@@ -1,418 +1,254 @@
-// PipeWire audio controls.
-//
-// The bar already reads PipeWire for its volume glyph; this panel keeps the
-// same source of truth and only shells out when the user asks for the full sound
-// settings page.
+// PipeWire devices, application streams, and their individual volume and mute controls.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Pipewire
 import ".."
-import "../Services"
 
 Section {
     id: root
-
     glyph: "\u{f057e}"
-    title: "Audio"
+    title: "Som"
+    property bool active: false
 
     function hasType(node, flag) {
         return node !== null && (node.type & flag) === flag;
     }
 
     function nodeTitle(node) {
-        if (!node) return "";
-        return node.description || node.nickname || node.name;
+        return node.description || node.nickname || node.name || "Dispositivo de áudio";
     }
 
-    function sortByTitle(items) {
-        return items.sort((a, b) => root.nodeTitle(a).localeCompare(root.nodeTitle(b)));
+    function nodesOfType(predicate) {
+        return Pipewire.nodes.values.filter(n => n.audio && predicate(n))
+            .sort((a, b) => root.nodeTitle(a).localeCompare(root.nodeTitle(b)));
     }
 
-    readonly property var outputDevices: sortByTitle(Pipewire.nodes.values
-        .filter(n => n.audio && !n.isStream && root.hasType(n, PwNodeType.AudioSink)))
-    readonly property var inputDevices: sortByTitle(Pipewire.nodes.values
-        .filter(n => n.audio && !n.isStream && root.hasType(n, PwNodeType.AudioSource)))
-    readonly property var streams: sortByTitle(Pipewire.nodes.values
-        .filter(n => n.audio && n.isStream
-            && (root.hasType(n, PwNodeType.AudioOutStream)
-                || root.hasType(n, PwNodeType.AudioInStream))))
+    readonly property var outputDevices: nodesOfType(
+        n => !n.isStream && root.hasType(n, PwNodeType.AudioSink))
+    readonly property var inputDevices: nodesOfType(
+        n => !n.isStream && root.hasType(n, PwNodeType.AudioSource))
+    readonly property var streams: nodesOfType(
+        n => n.isStream && (root.hasType(n, PwNodeType.AudioOutStream)
+            || root.hasType(n, PwNodeType.AudioInStream)))
+
+    PwObjectTracker {
+        objects: root.active ? root.outputDevices.concat(root.inputDevices, root.streams) : []
+    }
+
+    component AudioGroup: ColumnLayout {
+        id: group
+        required property string heading
+        required property var nodes
+        required property string kind
+        property string emptyText: ""
+
+        Layout.fillWidth: true
+        spacing: Tokens.spacing2
+
+        Text {
+            Layout.fillWidth: true
+            text: group.heading
+            color: Tokens.text
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textSm
+            font.weight: Tokens.weightSemibold
+        }
+
+        Text {
+            visible: group.nodes.length === 0
+            Layout.fillWidth: true
+            text: group.emptyText
+            color: Tokens.muted
+            wrapMode: Text.WordWrap
+            font.family: Tokens.fontUi
+            font.pixelSize: Tokens.textXs
+        }
+
+        Repeater {
+            model: group.nodes
+
+            Rectangle {
+                id: device
+                required property var modelData
+                readonly property bool selectable: group.kind !== "stream"
+                readonly property bool input: group.kind === "input"
+                    || root.hasType(modelData, PwNodeType.AudioInStream)
+                readonly property bool current: selectable && modelData === (input
+                    ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink)
+                readonly property bool muted: modelData.audio?.muted ?? false
+                readonly property string name: root.nodeTitle(modelData)
+                readonly property string muteAction: (muted ? "Reativar " : "Silenciar ") + name
+
+                Layout.fillWidth: true
+                implicitHeight: controls.implicitHeight + Tokens.spacing2h * 2
+                radius: Tokens.radiusLg
+                antialiasing: true
+                color: device.current ? Qt.tint(Tokens.surface, Qt.alpha(Accent.accent, 0.17)) : Tokens.surface
+
+                function selectDefault() {
+                    if (!selectable) return;
+                    if (input) Pipewire.preferredDefaultAudioSource = modelData;
+                    else Pipewire.preferredDefaultAudioSink = modelData;
+                }
+
+                function toggleMute() {
+                    if (modelData.audio) modelData.audio.muted = !muted;
+                }
+
+                ColumnLayout {
+                    id: controls
+                    anchors.fill: parent
+                    anchors.margins: Tokens.spacing2h
+                    spacing: Tokens.spacing1
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing2
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            radius: Tokens.radiusSm
+                            activeFocusOnTab: device.selectable
+                            color: selectMouse.containsMouse ? Tokens.stateHoverSurface : "transparent"
+                            border.width: activeFocus ? 2 : 0
+                            border.color: Tokens.text
+
+                            Accessible.role: device.selectable ? Accessible.Button : Accessible.NoRole
+                            Accessible.name: (device.input ? "Usar como entrada padrão: " : "Usar como saída padrão: ") + device.name
+                            Accessible.description: device.current ? "Em uso" : ""
+                            Accessible.onPressAction: device.selectDefault()
+                            Keys.onReturnPressed: device.selectDefault()
+                            Keys.onSpacePressed: device.selectDefault()
+                            Keys.onPressed: event => {
+                                if (event.key !== Qt.Key_M) return;
+                                device.toggleMute();
+                                event.accepted = true;
+                            }
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: Tokens.spacing1
+                                anchors.rightMargin: Tokens.spacing1
+                                spacing: Tokens.spacing2
+                                Glyph {
+                                    text: device.input ? "\u{f036c}"
+                                        : device.selectable ? "\u{f057e}" : "\u{f000c}"
+                                    size: Tokens.iconSm
+                                    color: device.current ? Accent.accentOnChrome : Tokens.muted
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: device.name
+                                        textFormat: Text.PlainText
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.textSm
+                                        font.weight: Tokens.weightSemibold
+                                        color: Tokens.text
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        visible: device.current
+                                        text: "Em uso"
+                                        color: Tokens.muted
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.text2xs
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: selectMouse
+                                anchors.fill: parent
+                                acceptedButtons: device.selectable
+                                    ? Qt.LeftButton | Qt.MiddleButton : Qt.MiddleButton
+                                hoverEnabled: device.selectable
+                                cursorShape: device.selectable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: event => {
+                                    if (event.button === Qt.MiddleButton) device.toggleMute();
+                                    else device.selectDefault();
+                                }
+                            }
+                        }
+
+                        Button {
+                            glyph: device.input
+                                ? (device.muted ? "\u{f036d}" : "\u{f036c}")
+                                : (device.muted ? "\u{f075f}" : "\u{f057e}")
+                            accessibleName: device.muteAction
+                            enabled: !!device.modelData.audio
+                            onClicked: device.toggleMute()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing3
+                        AudioSlider {
+                            id: slider
+                            Layout.fillWidth: true
+                            node: device.modelData
+                            accessibleName: "Volume de " + device.name
+                        }
+
+                        Text {
+                            Layout.minimumWidth: 36
+                            horizontalAlignment: Text.AlignRight
+                            text: Number.isFinite(device.modelData.audio?.volume) ? Math.round(slider.value) + "%" : "—"
+                            color: Tokens.text
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textSm
+                            font.weight: Tokens.weightSemibold
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Text {
-        renderType: Text.NativeRendering
         Layout.fillWidth: true
         visible: !Pipewire.ready
-        text: "Audio service unavailable"
+        text: "Serviço de áudio indisponível"
+        color: Tokens.muted
         font.family: Tokens.fontUi
-        font.pixelSize: Tokens.textXs
-        color: Tokens.dim
+        font.pixelSize: Tokens.textSm
     }
 
     ColumnLayout {
         Layout.fillWidth: true
         visible: Pipewire.ready
-        spacing: Tokens.spacing2
+        spacing: Tokens.spacing4
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing1
-
-            Text {
-                renderType: Text.NativeRendering
-                text: "Output"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.text2xs
-                font.weight: Tokens.weightSemibold
-                color: Tokens.dim
-            }
-
-            Repeater {
-                model: root.outputDevices
-
-                Rectangle {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: outputLayout.implicitHeight + Tokens.spacing2
-                    radius: Tokens.radiusSm
-                    activeFocusOnTab: true
-                    color: outputMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                    border.width: activeFocus ? 1 : 0
-                    border.color: Accent.accent
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Select audio output " + root.nodeTitle(modelData)
-
-                    Keys.onReturnPressed: Pipewire.preferredDefaultAudioSink = modelData
-                    Keys.onSpacePressed: Pipewire.preferredDefaultAudioSink = modelData
-                    Keys.onPressed: function (event) {
-                        if (event.key === Qt.Key_M && modelData.audio) {
-                            modelData.audio.muted = !modelData.audio.muted;
-                            event.accepted = true;
-                        }
-                    }
-
-                    ColumnLayout {
-                        id: outputLayout
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: Tokens.spacing2
-                            rightMargin: Tokens.spacing2
-                        }
-                        spacing: Tokens.spacing1
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing2
-
-                            Glyph {
-                                text: "\u{f057e}"
-                                size: Tokens.iconSm
-                                color: modelData === Pipewire.defaultAudioSink
-                                    ? Accent.accent : Tokens.muted
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                Layout.fillWidth: true
-                                text: root.nodeTitle(modelData)
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textXs
-                                color: modelData === Pipewire.defaultAudioSink
-                                    ? Tokens.text : Tokens.muted
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.text2xs
-                                color: Tokens.dim
-                            }
-
-                            Glyph {
-                                text: modelData.audio?.muted ? "\u{f075f}" : "\u{f057e}"
-                                size: Tokens.iconSm
-                                color: modelData.audio?.muted ? Tokens.warning : Tokens.dim
-                            }
-                        }
-
-                        AudioSlider {
-                            Layout.fillWidth: true
-                            node: modelData
-                        }
-                    }
-
-                    MouseArea {
-                        id: outputMouse
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                        }
-                        height: Tokens.spacing8
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: event => {
-                            if (event.button === Qt.MiddleButton) {
-                                modelData.audio.muted = !modelData.audio.muted;
-                            } else {
-                                Pipewire.preferredDefaultAudioSink = modelData;
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text {
-                renderType: Text.NativeRendering
-                Layout.fillWidth: true
-                visible: root.outputDevices.length === 0
-                text: "No output devices"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.textXs
-                color: Tokens.dim
-            }
+        AudioGroup {
+            heading: "Saída"
+            kind: "output"
+            nodes: root.outputDevices
+            emptyText: "Nenhuma saída de áudio"
         }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Tokens.spacing1
-
-            Text {
-                renderType: Text.NativeRendering
-                text: "Input"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.text2xs
-                font.weight: Tokens.weightSemibold
-                color: Tokens.dim
-            }
-
-            Repeater {
-                model: root.inputDevices
-
-                Rectangle {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: inputLayout.implicitHeight + Tokens.spacing2
-                    radius: Tokens.radiusSm
-                    activeFocusOnTab: true
-                    color: inputMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                    border.width: activeFocus ? 1 : 0
-                    border.color: Accent.accent
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Select audio input " + root.nodeTitle(modelData)
-
-                    Keys.onReturnPressed: Pipewire.preferredDefaultAudioSource = modelData
-                    Keys.onSpacePressed: Pipewire.preferredDefaultAudioSource = modelData
-                    Keys.onPressed: function (event) {
-                        if (event.key === Qt.Key_M && modelData.audio) {
-                            modelData.audio.muted = !modelData.audio.muted;
-                            event.accepted = true;
-                        }
-                    }
-
-                    ColumnLayout {
-                        id: inputLayout
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: Tokens.spacing2
-                            rightMargin: Tokens.spacing2
-                        }
-                        spacing: Tokens.spacing1
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing2
-
-                            Glyph {
-                                text: "\u{f036c}"
-                                size: Tokens.iconSm
-                                color: modelData === Pipewire.defaultAudioSource
-                                    ? Accent.accent : Tokens.muted
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                Layout.fillWidth: true
-                                text: root.nodeTitle(modelData)
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textXs
-                                color: modelData === Pipewire.defaultAudioSource
-                                    ? Tokens.text : Tokens.muted
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.text2xs
-                                color: Tokens.dim
-                            }
-
-                            Glyph {
-                                text: modelData.audio?.muted ? "\u{f036d}" : "\u{f036c}"
-                                size: Tokens.iconSm
-                                color: modelData.audio?.muted ? Tokens.warning : Tokens.dim
-                            }
-                        }
-
-                        AudioSlider {
-                            Layout.fillWidth: true
-                            node: modelData
-                        }
-                    }
-
-                    MouseArea {
-                        id: inputMouse
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                        }
-                        height: Tokens.spacing8
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: event => {
-                            if (event.button === Qt.MiddleButton) {
-                                modelData.audio.muted = !modelData.audio.muted;
-                            } else {
-                                Pipewire.preferredDefaultAudioSource = modelData;
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text {
-                renderType: Text.NativeRendering
-                Layout.fillWidth: true
-                visible: root.inputDevices.length === 0
-                text: "No input devices"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.textXs
-                color: Tokens.dim
-            }
+        AudioGroup {
+            heading: "Entrada"
+            kind: "input"
+            nodes: root.inputDevices
+            emptyText: "Nenhuma entrada de áudio"
         }
-
-        ColumnLayout {
-            Layout.fillWidth: true
+        AudioGroup {
             visible: root.streams.length > 0
-            spacing: Tokens.spacing1
-
-            Text {
-                renderType: Text.NativeRendering
-                text: "Streams"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.text2xs
-                font.weight: Tokens.weightSemibold
-                color: Tokens.dim
-            }
-
-            Repeater {
-                model: root.streams
-
-                Rectangle {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    implicitHeight: streamLayout.implicitHeight + Tokens.spacing2
-                    radius: Tokens.radiusSm
-                    activeFocusOnTab: true
-                    color: streamMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                    border.width: activeFocus ? 1 : 0
-                    border.color: Accent.accent
-                    Accessible.role: Accessible.Button
-                    Accessible.name: "Mute audio stream " + root.nodeTitle(modelData)
-
-                    Keys.onReturnPressed: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted
-                    Keys.onSpacePressed: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted
-
-                    ColumnLayout {
-                        id: streamLayout
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            verticalCenter: parent.verticalCenter
-                            leftMargin: Tokens.spacing2
-                            rightMargin: Tokens.spacing2
-                        }
-                        spacing: Tokens.spacing1
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing2
-
-                            Glyph {
-                                text: root.hasType(modelData, PwNodeType.AudioInStream)
-                                    ? "\u{f036c}" : "\u{f04db}"
-                                size: Tokens.iconSm
-                                color: Tokens.muted
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                Layout.fillWidth: true
-                                text: root.nodeTitle(modelData)
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textXs
-                                color: Tokens.muted
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                text: Math.round((modelData.audio?.volume ?? 0) * 100) + "%"
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.text2xs
-                                color: Tokens.dim
-                            }
-
-                            Glyph {
-                                text: modelData.audio?.muted ? "\u{f075f}" : "\u{f057e}"
-                                size: Tokens.iconSm
-                                color: modelData.audio?.muted ? Tokens.warning : Tokens.dim
-                            }
-                        }
-
-                        AudioSlider {
-                            Layout.fillWidth: true
-                            node: modelData
-                        }
-                    }
-
-                    MouseArea {
-                        id: streamMouse
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                        }
-                        height: Tokens.spacing8
-                        hoverEnabled: true
-                        acceptedButtons: Qt.MiddleButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: if (modelData.audio)
-                            modelData.audio.muted = !modelData.audio.muted
-                    }
-                }
-            }
+            heading: "Aplicativos"
+            kind: "stream"
+            nodes: root.streams
         }
-
         Button {
             Layout.alignment: Qt.AlignRight
-            text: "Sound settings"
+            quiet: true
+            text: "Configurações de som"
             onClicked: Quickshell.execDetached(
-                ["env", "XDG_CURRENT_DESKTOP=GNOME",
-                 "gnome-control-center", "sound"])
+                ["env", "XDG_CURRENT_DESKTOP=GNOME", "gnome-control-center", "sound"])
         }
     }
 }

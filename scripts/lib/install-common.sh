@@ -152,6 +152,28 @@ hv_dnf() {
     "${HYPRVEIL_DNF:-dnf}" "$@"
 }
 
+# The managed desktop uses the Hyprland 0.56 Hyprlang configuration format.
+# Read by the core and shell package stages after sourcing this file.
+# shellcheck disable=SC2034
+HV_HYPRLAND_COPR=mineiro/hyprland
+HV_HYPRLAND_SERIES=0.56
+
+hv_check_hyprland_version() {
+    local version
+    if ! version=$(rpm -q --qf '%{VERSION}\n' hyprland 2>/dev/null); then
+        # The dependency report handles a missing compositor separately.
+        command -v Hyprland >/dev/null 2>&1 || return 0
+        version=$(Hyprland --version 2>/dev/null | awk '$1 == "Hyprland" { sub(/^v/, "", $2); print $2 }')
+    fi
+
+    version=${version%%$'\n'*}
+    if [[ $version == "$HV_HYPRLAND_SERIES".* ]]; then
+        return 0
+    fi
+    hv_bad "Hyprveil's Hyprlang desktop requires Hyprland $HV_HYPRLAND_SERIES.x; found ${version:-unknown}."
+    return 1
+}
+
 hv_is_official_repo() {
     case "$1" in
         fedora|fedora-debuginfo|fedora-source|updates|updates-debuginfo|updates-source|updates-testing|updates-testing-debuginfo|updates-testing-source)
@@ -186,7 +208,8 @@ hv_show_enabled_repos() {
 
 hv_package_repos() {
     local package=$1
-    hv_dnf -q repoquery --available --qf '%{repoid}\n' "$package" 2>/dev/null \
+    shift
+    hv_dnf -q "$@" repoquery --available --qf '%{repoid}\n' "$package" 2>/dev/null \
         | sed '/^$/d' | sort -u
 }
 
@@ -262,9 +285,14 @@ hv_copr_repo_for_package() {
     normalized=${project//\//:}
     while IFS= read -r repo; do
         case "$repo" in
-            *":$normalized") printf '%s\n' "$repo"; return 0 ;;
+            *":$normalized")
+                if [ -n "$(hv_package_repos "$package" "--repo=$repo")" ]; then
+                    printf '%s\n' "$repo"
+                    return 0
+                fi
+                ;;
         esac
-    done < <(hv_package_repos "$package")
+    done < <(hv_enabled_repo_ids)
     return 1
 }
 
@@ -422,6 +450,7 @@ hv_backup_item() {
 hv_deploy_configs() {
     local backup staged target name starship_tmp backend other single
     local -a names=(hypr waybar kitty rofi wlogout gtk-3.0 gtk-4.0 quickshell fontconfig)
+    hv_check_hyprland_version || return 1
     # quickshell is deployed unconditionally, like waybar, and is deliberately
     # NOT in all_backends even though it is selectable in
     # 07-select-notification-backend.sh. Everything in all_backends that is not
@@ -529,6 +558,27 @@ hv_deploy_configs() {
         rmdir "$backup" 2>/dev/null || true
     fi
     printf 'Hyprveil-managed configuration installed without merging stale files.\n'
+}
+
+hv_set_default_hyprland_session() {
+    local uid object property expected current
+    uid=$(id -u)
+    [ "$uid" -ne 0 ] || return 1
+    [ -r /usr/share/wayland-sessions/hyprland.desktop ] && command -v start-hyprland >/dev/null || return 1
+    command -v busctl >/dev/null || return 1
+    object="/org/freedesktop/Accounts/User$uid"
+    local -a service=(busctl --timeout=8 --system)
+    local -a account=(org.freedesktop.Accounts "$object" org.freedesktop.Accounts.User)
+    for property in SessionType Session; do
+        expected=wayland
+        [ "$property" != Session ] || expected=hyprland
+        current=$("${service[@]}" get-property "${account[@]}" "$property") || return 1
+        if [ "$current" != "s \"$expected\"" ]; then
+            "${service[@]}" call "${account[@]}" "Set$property" s "$expected" || return 1
+        fi
+        current=$("${service[@]}" get-property "${account[@]}" "$property") || return 1
+        [ "$current" = "s \"$expected\"" ] || return 1
+    done
 }
 
 hv_reload_live_session() {

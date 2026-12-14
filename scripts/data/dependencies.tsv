@@ -5,7 +5,7 @@ required|mate-polkit|polkit-mate-authentication-agent-1|authentication agent
 required|xdg-desktop-portal-hyprland|xdg-desktop-portal-hyprland|desktop portal
 required|xdg-desktop-portal-gtk|xdg-desktop-portal-gtk|GTK file-picker portal backend (xdg-desktop-portal-hyprland does not implement FileChooser itself)
 optional|waybar|waybar|legacy bar; the shell draws its own
-required|rofi-wayland|rofi|application launcher
+required|rofi|rofi|application launcher
 required|libnotify|notify-send|desktop notifications from scripts and the Bluetooth watcher
 backend|quickshell|quickshell|Quickshell shell (bar, dock, notifications)
 backend|SwayNotificationCenter|swaync|SwayNC notification-center fallback
@@ -18,10 +18,11 @@ required|jq|jq|JSON state helpers
 required|util-linux|flock|atomic dock and wallpaper state
 required|glib2|gio|desktop-entry dock launching
 required|gtk3|gtk-launch|dock fallback when DesktopEntries cannot resolve a pin
-optional|bluez|bluetoothctl|Bluetooth status
-optional|blueman|blueman-manager|Bluetooth management
+required|bluez|bluetoothctl|Bluetooth backend and diagnostics
+required|blueman|blueman-manager|Bluetooth authenticated pairing
 optional|gnome-control-center|gnome-control-center|advanced sound routing linked from Quick Settings
-optional|NetworkManager|nmcli|Wi-Fi panel scan and connect
+required|NetworkManager|nmcli|Wi-Fi backend and diagnostics
+required|nm-connection-editor|nm-connection-editor|hidden and enterprise Wi-Fi configuration
 optional|brightnessctl|brightnessctl|laptop brightness keys
 optional|power-profiles-daemon|powerprofilesctl|laptop power profile controls
 optional|cliphist|cliphist|clipboard history picker and panel

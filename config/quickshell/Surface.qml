@@ -39,10 +39,12 @@ Rectangle {
     radius: Tokens.radiusMd
     antialiasing: true
 
-    // Tier 0 is the flat fill and deliberately casts nothing: it is the panel
-    // itself, and a shadow under the thing everything else sits on reads as a
-    // second layer that is not there.
-    layer.enabled: root.elevation > 0
+    // Inner cards (tiers 0/1) do not allocate an offscreen texture just for a
+    // shadow. Keep one subtle shadow on floating windows/overlays, while the
+    // compositor owns the background blur for the entire shell surface.
+    // The Qt Quick software backend cannot draw MultiEffect. Keep the panel
+    // visible there by drawing the rectangle and its contents directly.
+    layer.enabled: root.elevation >= 2 && root.GraphicsInfo.api !== GraphicsInfo.Software
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: Qt.rgba(0, 0, 0, [

@@ -14,6 +14,7 @@
 // the cheapest way to keep that promise honest.
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -22,6 +23,11 @@ import "../Services"
 
 Scope {
     id: root
+
+    component PreferenceGroup: Section {
+        framed: false
+        Layout.fillWidth: true
+    }
 
     property bool open: false
     // The Wallpapers scope, passed down from shell.qml — the same reference
@@ -38,6 +44,7 @@ Scope {
         if (open) {
             Capabilities.refresh();
             root.refreshScenes();
+            Qt.callLater(() => { if (root.open) card.forceActiveFocus(); });
         }
     }
 
@@ -78,6 +85,7 @@ Scope {
 
     PanelWindow {
         id: win
+        screen: Displays.popupScreen
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
@@ -93,6 +101,7 @@ Scope {
         }
 
         Surface {
+            id: card
             anchors.centerIn: parent
             elevation: 3
             radius: Tokens.radiusLg
@@ -108,7 +117,7 @@ Scope {
                 }
             }
 
-            implicitWidth: Math.min(480, parent.width - Tokens.spacing8 * 2)
+            implicitWidth: Math.max(0, Math.min(520, parent.width - Tokens.spacing4 * 2))
             implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
                                      parent.height - Tokens.spacing8 * 2)
 
@@ -129,82 +138,103 @@ Scope {
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
-                        text: "Preferences"
+                        text: "Preferências"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
                         color: Tokens.text
                     }
 
-                    Rectangle {
-                        implicitWidth: Tokens.spacing6
-                        implicitHeight: Tokens.spacing6
-                        radius: Tokens.radiusPill
-                        activeFocusOnTab: true
-                        color: closeMouse.containsMouse ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Close preferences"
-                        Keys.onReturnPressed: root.open = false
-                        Keys.onSpacePressed: root.open = false
-
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: "\u{f0156}"
-                            size: Tokens.iconSm
-                            color: closeMouse.containsMouse ? Accent.accent : Tokens.muted
-                        }
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.open = false
-                        }
+                    Button {
+                        quiet: true
+                        glyph: "\u{f0156}"
+                        accessibleName: "Fechar preferências"
+                        onClicked: root.open = false
                     }
                 }
 
                 Flickable {
+                    id: scroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredHeight: contentHeight
                     contentWidth: width
                     contentHeight: body.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
+                    Connections {
+                        target: card.Window.window
+                        function onActiveFocusItemChanged() {
+                            if (!root.open) return;
+                            const item = target?.activeFocusItem;
+                            for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+                                if (ancestor !== body) continue;
+                                const y = item.mapToItem(body, 0, 0).y;
+                                const bottom = y + item.height;
+                                const offset = y < scroll.contentY ? y
+                                    : bottom > scroll.contentY + scroll.height ? bottom - scroll.height : scroll.contentY;
+                                scroll.contentY = Math.max(0, Math.min(offset, scroll.contentHeight - scroll.height));
+                                break;
+                            }
+                        }
+                    }
+
                     ColumnLayout {
                         id: body
                         width: parent.width
-                        spacing: Tokens.spacing3
+                        spacing: Tokens.spacing5
 
                         // --- Bar --------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f005c}"
-                            title: "Bar"
+                            title: "Barra superior"
 
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
                                     renderType: Text.NativeRendering
                                     Layout.fillWidth: true
-                                    text: "Workspaces"
+                                    text: "Estilo"
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.textXs
                                     color: Tokens.muted
                                 }
                                 Segmented {
-                                    options: ["Dynamic", "Fixed 1-5"]
+                                    options: ["Ilhas", "Inteira"]
+                                    values: ["islands", "continuous"]
+                                    current: Settings.bar.layout ?? "islands"
+                                    accessibleName: "Estilo da barra"
+                                    onPicked: value => Settings.set({ bar: { layout: value } })
+                                }
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: width < 260 ? 1 : 2
+                                columnSpacing: Tokens.spacing2
+                                rowSpacing: Tokens.spacing1
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    Layout.fillWidth: true
+                                    text: "Áreas de trabalho"
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.textXs
+                                    color: Tokens.muted
+                                }
+                                Segmented {
+                                    Layout.fillWidth: parent.columns === 1
+                                    options: ["Dinâmicas", "Fixas 1–5"]
                                     values: ["dynamic", "fixed"]
                                     current: Settings.bar.workspacesMode ?? "dynamic"
-                                    accessibleName: "Workspace display mode"
+                                    accessibleName: "Exibição das áreas de trabalho"
                                     onPicked: value => Settings.set({ bar: { workspacesMode: value } })
                                 }
                             }
                         }
 
                         // --- Dock -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0a79}"
                             title: "Dock"
 
@@ -213,14 +243,15 @@ Scope {
                                 Text {
                                     renderType: Text.NativeRendering
                                     Layout.fillWidth: true
-                                    text: "Autohide"
+                                    text: "Ocultar automaticamente"
+                                    elide: Text.ElideRight
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.textXs
                                     color: Tokens.muted
                                 }
                                 Toggle {
                                     checked: Settings.dock.autohide ?? false
-                                    accessibleName: "Dock autohide"
+                                    accessibleName: "Ocultar dock automaticamente"
                                     onToggled: value => Settings.set({ dock: { autohide: value } })
                                 }
                             }
@@ -229,7 +260,7 @@ Scope {
                                 renderType: Text.NativeRendering
                                 Layout.fillWidth: true
                                 visible: monitorRepeater.count > 0
-                                text: "Per-monitor override"
+                                text: "Ajustes por monitor"
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.text2xs
                                 font.weight: Tokens.weightSemibold
@@ -246,14 +277,15 @@ Scope {
                                     Text {
                                         renderType: Text.NativeRendering
                                         Layout.fillWidth: true
-                                        text: modelData.name ?? "Unknown"
+                                        text: modelData.name ?? "Monitor"
+                                        elide: Text.ElideRight
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.textXs
                                         color: Tokens.muted
                                     }
                                     Toggle {
                                         checked: Settings.dockAutohideFor(modelData.name ?? "")
-                                        accessibleName: "Dock autohide on " + (modelData.name ?? "this monitor")
+                                        accessibleName: "Ocultar dock em " + (modelData.name ?? "este monitor")
                                         onToggled: value =>
                                             Settings.setMonitorOverride(modelData.name ?? "", { dockAutohide: value })
                                     }
@@ -262,17 +294,16 @@ Scope {
                         }
 
                         // --- Accent ------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0765}"
-                            title: "Accent"
+                            title: "Cor de destaque"
 
                             RowLayout {
                                 Layout.fillWidth: true
                                 Text {
                                     renderType: Text.NativeRendering
                                     Layout.fillWidth: true
-                                    text: "Provider"
+                                    text: "Origem"
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.textXs
                                     color: Tokens.muted
@@ -281,7 +312,7 @@ Scope {
                                     options: ["Hyprveil", "Matugen"]
                                     values: ["hyprveil", "matugen"]
                                     current: Settings.accent.provider ?? "hyprveil"
-                                    accessibleName: "Accent provider"
+                                    accessibleName: "Origem da cor de destaque"
                                     onPicked: value => Settings.set({ accent: { provider: value } })
                                 }
                             }
@@ -290,7 +321,7 @@ Scope {
                                 renderType: Text.NativeRendering
                                 Layout.fillWidth: true
                                 visible: (Settings.accent.provider ?? "hyprveil") === "matugen" && !root.matugenAvailable
-                                text: "Matugen is not installed — the Hyprveil algorithm stays active until it is. See Integrations."
+                                text: "Instale o Matugen em Integrações para usá-lo. Até lá, o Hyprveil gera a cor de destaque."
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.text2xs
                                 color: Tokens.warning
@@ -299,16 +330,15 @@ Scope {
 
                             LinkRow {
                                 Layout.fillWidth: true
-                                text: "Re-apply from current wallpaper"
+                                text: "Recalcular pelo wallpaper atual"
                                 onClicked: root.reapplyAccent()
                             }
                         }
 
                         // --- Calm Mode ---------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0e63}"
-                            title: "Calm Mode"
+                            title: "Modo calmo"
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -317,7 +347,7 @@ Scope {
                                     spacing: 0
                                     Text {
                                         renderType: Text.NativeRendering
-                                        text: "Enabled"
+                                        text: "Ativar"
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.textXs
                                         color: Tokens.muted
@@ -326,7 +356,7 @@ Scope {
                                         renderType: Text.NativeRendering
                                         visible: CalmMode.active
                                         text: CalmMode.reason === "battery"
-                                            ? "Active now — battery is low" : "Active now — turned on here"
+                                            ? "Ativo por bateria baixa" : "Ativo manualmente"
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.text2xs
                                         color: Accent.accent
@@ -334,22 +364,21 @@ Scope {
                                 }
                                 Toggle {
                                     checked: CalmMode.manualOn
-                                    accessibleName: "Calm Mode"
+                                    accessibleName: "Modo calmo"
                                     onToggled: CalmMode.toggleManual()
                                 }
                             }
                         }
 
                         // --- Launcher providers ------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0349}"
-                            title: "Launcher providers"
+                            title: "Busca no launcher"
 
                             Repeater {
                                 model: [
-                                    { key: "calculator", label: "Calculator" },
-                                    { key: "files", label: "Files" },
+                                    { key: "calculator", label: "Calculadora" },
+                                    { key: "files", label: "Arquivos" },
                                     { key: "emoji", label: "Emoji" }
                                 ]
 
@@ -366,7 +395,7 @@ Scope {
                                     }
                                     Toggle {
                                         checked: Settings.modules.launcherProviders?.[modelData.key] ?? false
-                                        accessibleName: modelData.label + " launcher provider"
+                                        accessibleName: modelData.label + " na busca do launcher"
                                         onToggled: value => {
                                             const next = Object.assign({}, Settings.modules.launcherProviders);
                                             next[modelData.key] = value;
@@ -378,32 +407,30 @@ Scope {
                         }
 
                         // --- Popups -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0403}"
-                            title: "Popup monitor"
+                            title: "Monitor dos painéis"
 
                             Segmented {
                                 Layout.fillWidth: true
-                                options: ["Focused"].concat(Quickshell.screens.map(s => s.name ?? "?"))
+                                options: ["Em foco"].concat(Quickshell.screens.map(s => s.name ?? "?"))
                                 values: ["focused"].concat(Quickshell.screens.map(s => s.name ?? "?"))
                                 current: Settings.preferences.popupMonitor ?? "focused"
-                                accessibleName: "Preferred monitor for launcher, quick settings, calendar, and integrations"
+                                accessibleName: "Monitor para launcher, configurações rápidas, calendário e integrações"
                                 onPicked: value => Settings.set({ preferences: { popupMonitor: value } })
                             }
                         }
 
                         // --- Scenes -------------------------------------------
-                        Section {
-                            Layout.fillWidth: true
+                        PreferenceGroup {
                             glyph: "\u{f0a1e}"
-                            title: "Scenes"
+                            title: "Cenas"
 
                             Text {
                                 renderType: Text.NativeRendering
                                 Layout.fillWidth: true
                                 visible: root.sceneNames.length === 0
-                                text: "No saved scenes yet."
+                                text: "Nenhuma cena salva."
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.textXs
                                 color: Tokens.dim
@@ -427,13 +454,13 @@ Scope {
                                     }
                                     LinkRow {
                                         implicitWidth: 64
-                                        text: "Apply"
+                                        text: "Aplicar"
                                         onClicked: root.runScenes(["apply", parent.modelData])
                                     }
                                     LinkRow {
                                         implicitWidth: 32
                                         text: "\u{f0156}"
-                                        accessibleName: "Delete scene " + modelData
+                                        accessibleName: "Excluir cena " + modelData
                                         onClicked: root.runScenes(["remove", parent.modelData])
                                     }
                                 }
@@ -441,7 +468,7 @@ Scope {
 
                             LinkRow {
                                 Layout.fillWidth: true
-                                text: "Revert last scene"
+                                text: "Desfazer última cena"
                                 onClicked: root.runScenes(["revert"])
                             }
 
@@ -469,7 +496,8 @@ Scope {
                                         font.pixelSize: Tokens.textSm
                                         clip: true
                                         Accessible.role: Accessible.EditableText
-                                        Accessible.name: "New scene name"
+                                        activeFocusOnTab: true
+                                        Accessible.name: "Nome da nova cena"
                                         onTextChanged: root.newSceneName = text
                                         Keys.onReturnPressed: {
                                             if (root.newSceneName.trim() === "") return;
@@ -481,7 +509,7 @@ Scope {
 
                                 LinkRow {
                                     implicitWidth: 96
-                                    text: "Save as…"
+                                    text: "Salvar como…"
                                     onClicked: {
                                         if (root.newSceneName.trim() === "") return;
                                         root.runScenes(["save", root.newSceneName.trim()]);

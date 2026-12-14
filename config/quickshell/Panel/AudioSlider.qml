@@ -7,6 +7,38 @@ Item {
 
     property var node: null
     property real maximum: 1.5
+    property string accessibleName: "Volume"
+    readonly property real minimumValue: 0
+    readonly property real maximumValue: maximum * 100
+    readonly property real stepSize: 5
+    readonly property real volume: Number.isFinite(node?.audio?.volume) ? node.audio.volume : 0
+    readonly property real value: volume * 100
+    activeFocusOnTab: true
+    enabled: node?.audio !== undefined && node?.audio !== null
+    Accessible.role: Accessible.Slider
+    Accessible.name: accessibleName
+    Accessible.description: Math.round(value) + "%"
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: slider.adjustVolume(0.05)
+    Accessible.onDecreaseAction: slider.adjustVolume(-0.05)
+
+    function adjustVolume(delta) {
+        if (slider.node?.audio)
+            slider.node.audio.volume = slider.clamp(
+                slider.node.audio.volume + delta);
+    }
+
+    Keys.onPressed: function (event) {
+        if (!slider.node?.audio) return;
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
+            slider.adjustVolume(-0.05);
+        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Up)
+            slider.adjustVolume(0.05);
+        else if (event.key === Qt.Key_Home) slider.node.audio.volume = 0;
+        else if (event.key === Qt.Key_End) slider.node.audio.volume = slider.maximum;
+        else return;
+        event.accepted = true;
+    }
 
     function clamp(value) {
         return Math.max(0, Math.min(slider.maximum, value));
@@ -18,6 +50,14 @@ Item {
     }
 
     implicitHeight: Tokens.spacing6
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Tokens.radiusSm
+        color: "transparent"
+        border.width: slider.activeFocus ? 2 : 0
+        border.color: Tokens.text
+    }
 
     Rectangle {
         id: groove
@@ -36,8 +76,7 @@ Item {
                 top: parent.top
                 bottom: parent.bottom
             }
-            width: parent.width * Math.min(slider.maximum,
-                slider.node?.audio?.volume ?? 0) / slider.maximum
+            width: parent.width * Math.min(slider.maximum, slider.volume) / slider.maximum
             radius: Tokens.radiusPill
             color: slider.node?.audio?.muted ? Tokens.dim : Accent.accent
 
@@ -55,8 +94,7 @@ Item {
             height: Tokens.spacing4
             radius: Tokens.radiusPill
             x: Math.max(0, Math.min(parent.width - width,
-                (parent.width * Math.min(slider.maximum,
-                    slider.node?.audio?.volume ?? 0) / slider.maximum) - width / 2))
+                (parent.width * Math.min(slider.maximum, slider.volume) / slider.maximum) - width / 2))
             anchors.verticalCenter: parent.verticalCenter
             color: slider.node?.audio?.muted ? Tokens.muted : Accent.accentFg
             border.width: 1
@@ -75,7 +113,10 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onPressed: event => slider.setFromX(event.x)
+        onPressed: event => {
+            slider.forceActiveFocus();
+            slider.setFromX(event.x);
+        }
         onPositionChanged: event => {
             if (pressed) slider.setFromX(event.x);
         }

@@ -7,7 +7,7 @@
 // own, and keeps its OWN view month/year so paging back to April does not touch
 // what the rest of the shell thinks the date is.
 //
-// A top-right dropdown rather than a centred modal: it is a glance, not a task,
+// A top-centre dropdown rather than a full-screen modal: it is a glance, not a task,
 // and it sits under the clock it was opened from — the same family as the
 // quick-settings panel, and anchored the same way.
 import QtQuick
@@ -64,12 +64,11 @@ Scope {
     function eventTimeLabel(raw) {
         // DTSTART;VALUE=DATE has no time component (8 digits, no "T") — an
         // all-day event reads as a bare date rather than a false midnight.
-        if (raw.length === 8) return Qt.formatDate(new Date(
-            Number(raw.slice(0, 4)), Number(raw.slice(4, 6)) - 1, Number(raw.slice(6, 8))), "MMM d");
+        if (raw.length === 8)
+            return Qt.formatDate(new Date(Number(raw.slice(0, 4)), Number(raw.slice(4, 6)) - 1, Number(raw.slice(6, 8))), "MMM d");
         const y = Number(raw.slice(0, 4)), mo = Number(raw.slice(4, 6)) - 1, d = Number(raw.slice(6, 8));
         const hh = Number(raw.slice(9, 11)), mm = Number(raw.slice(11, 13));
-        const dt = raw.endsWith("Z")
-            ? new Date(Date.UTC(y, mo, d, hh, mm)) : new Date(y, mo, d, hh, mm);
+        const dt = raw.endsWith("Z") ? new Date(Date.UTC(y, mo, d, hh, mm)) : new Date(y, mo, d, hh, mm);
         return Qt.formatDateTime(dt, "MMM d, HH:mm");
     }
 
@@ -82,8 +81,14 @@ Scope {
         let m = root.viewMonth + delta;
         let y = root.viewYear;
         // Normalise across year boundaries in both directions.
-        while (m < 0) { m += 12; y -= 1; }
-        while (m > 11) { m -= 12; y += 1; }
+        while (m < 0) {
+            m += 12;
+            y -= 1;
+        }
+        while (m > 11) {
+            m -= 12;
+            y += 1;
+        }
         root.viewMonth = m;
         root.viewYear = y;
     }
@@ -96,21 +101,22 @@ Scope {
     readonly property int _leading: new Date(viewYear, viewMonth, 1).getDay() // 0=Sun
     readonly property var cells: {
         const out = [];
-        for (let i = 0; i < root._leading; i++) out.push(0);
-        for (let d = 1; d <= root._daysInMonth; d++) out.push(d);
-        while (out.length % 7 !== 0) out.push(0);
+        for (let i = 0; i < root._leading; i++)
+            out.push(0);
+        for (let d = 1; d <= root._daysInMonth; d++)
+            out.push(d);
+        while (out.length % 7 !== 0)
+            out.push(0);
         return out;
     }
 
     // The view month contains today, so a day number is today only when the
     // month and year also match — otherwise the same date one month back would
     // light up too.
-    readonly property bool _viewIsThisMonth:
-        viewYear === Time.today.getFullYear() && viewMonth === Time.today.getMonth()
+    readonly property bool _viewIsThisMonth: viewYear === Time.today.getFullYear() && viewMonth === Time.today.getMonth()
     readonly property int _todayDate: Time.today.getDate()
 
-    readonly property string monthLabel:
-        Qt.formatDate(new Date(viewYear, viewMonth, 1), "MMMM yyyy")
+    readonly property string monthLabel: Qt.formatDate(new Date(viewYear, viewMonth, 1), "MMMM yyyy")
 
     // The UI is English throughout the shell (Quick Settings, Notifications,
     // Wallpaper), so the headers are too rather than following the locale into a
@@ -132,12 +138,20 @@ Scope {
 
     PanelWindow {
         id: win
+        screen: Displays.popupScreen
         visible: root.open
-        anchors { top: true; right: true }
-        margins { top: Tokens.spacing2h; right: Tokens.spacing2h }
+        anchors {
+            top: true
+        }
+        exclusionMode: ExclusionMode.Ignore
+        readonly property var activeBar: root.barWindows.find(bar => bar.screen?.name === win.screen?.name) ?? null
+        readonly property real topInset: activeBar ? activeBar.height + activeBar.margins.top + Tokens.spacing2 : 44 + Tokens.spacing2h + Tokens.spacing2
+        margins {
+            top: win.topInset
+        }
 
-        implicitWidth: 300
-        implicitHeight: column.implicitHeight + Tokens.spacing3 * 2
+        implicitWidth: Math.max(0, Math.min(300, (screen?.width ?? 300) - Tokens.spacing4 * 2))
+        implicitHeight: Math.min(column.implicitHeight + Tokens.spacing3 * 2, Math.max(0, (screen?.height ?? 720) - topInset - Tokens.spacing4))
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-calendar"
         WlrLayershell.layer: WlrLayer.Top
@@ -165,172 +179,179 @@ Scope {
             focus: true
             Keys.onEscapePressed: root.open = false
 
-            ColumnLayout {
-                id: column
+            Flickable {
+                id: calendarViewport
                 anchors.fill: parent
                 anchors.margins: Tokens.spacing3
-                spacing: Tokens.spacing2
+                contentWidth: width
+                contentHeight: column.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
 
-                // Header: month label plus the two pagers. The label is itself
-                // the "jump to today" control — the discoverable place to undo a
-                // page is the thing that says which month you paged to.
-                RowLayout {
-                    Layout.fillWidth: true
+                ColumnLayout {
+                    id: column
+                    width: calendarViewport.width
                     spacing: Tokens.spacing2
 
-                    Text {
-                        renderType: Text.NativeRendering
+                    // Header: month label plus the two pagers. The label is itself
+                    // the "jump to today" control — the discoverable place to undo a
+                    // page is the thing that says which month you paged to.
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: root.monthLabel
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textLg
-                        font.weight: Tokens.weightBold
-                        color: Tokens.text
+                        spacing: Tokens.spacing2
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.resetToToday()
-                        }
-                    }
-
-                    CalendarPager {
-                        glyph: "\u{f0141}" // chevron-left
-                        onClicked: root.step(-1)
-                    }
-                    CalendarPager {
-                        glyph: "\u{f0142}" // chevron-right
-                        onClicked: root.step(1)
-                    }
-                }
-
-                // Upcoming events — see calendar-events.sh above. Absent
-                // entirely (not an empty placeholder row) when no ICS source
-                // was found, so the fallback is pixel-identical to the
-                // calendar this panel had before events existed.
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: Tokens.spacing1
-                    spacing: Tokens.spacingHair
-                    visible: root.upcomingEvents.length > 0
-
-                    Text {
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                        text: "Upcoming"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.text2xs
-                        font.weight: Tokens.weightSemibold
-                        color: Tokens.dim
-                    }
-
-                    Repeater {
-                        model: root.upcomingEvents
-
-                        RowLayout {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            spacing: Tokens.spacing2
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                text: root.eventTimeLabel(parent.modelData.raw)
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.text2xs
-                                font.weight: Tokens.weightMedium
-                                color: Accent.accent
-                            }
-
-                            Text {
-                                renderType: Text.NativeRendering
-                                Layout.fillWidth: true
-                                text: parent.modelData.summary
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textXs
-                                color: Tokens.text
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: Tokens.spacing1
-                        implicitHeight: 1
-                        color: Qt.rgba(1, 1, 1, Tokens.elev0Border)
-                    }
-                }
-
-                // Weekday header row. Same seven-column metrics as the grid so
-                // the labels sit over their columns rather than being centred on
-                // their own row and drifting off the days below.
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 7
-                    columnSpacing: 0
-                    rowSpacing: 0
-
-                    Repeater {
-                        model: root.weekdayLabels
                         Text {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Tokens.spacing6
                             renderType: Text.NativeRendering
-                            text: modelData
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
+                            Layout.fillWidth: true
+                            text: root.monthLabel
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textLg
+                            font.weight: Tokens.weightBold
+                            color: Tokens.text
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.resetToToday()
+                            }
+                        }
+
+                        CalendarPager {
+                            glyph: "\u{f0141}" // chevron-left
+                            onClicked: root.step(-1)
+                        }
+                        CalendarPager {
+                            glyph: "\u{f0142}" // chevron-right
+                            onClicked: root.step(1)
+                        }
+                    }
+
+                    // Upcoming events — see calendar-events.sh above. Absent
+                    // entirely (not an empty placeholder row) when no ICS source
+                    // was found, so the fallback is pixel-identical to the
+                    // calendar this panel had before events existed.
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: Tokens.spacing1
+                        spacing: Tokens.spacingHair
+                        visible: root.upcomingEvents.length > 0
+
+                        Text {
+                            renderType: Text.NativeRendering
+                            Layout.fillWidth: true
+                            text: "Upcoming"
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.text2xs
                             font.weight: Tokens.weightSemibold
                             color: Tokens.dim
                         }
-                    }
-                }
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 7
-                    columnSpacing: 0
-                    rowSpacing: Tokens.spacing1
+                        Repeater {
+                            model: root.upcomingEvents
 
-                    Repeater {
-                        model: root.cells
+                            RowLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: Tokens.spacing2
 
-                        Item {
-                            required property var modelData
-                            readonly property bool isDay: modelData > 0
-                            readonly property bool isToday:
-                                isDay && root._viewIsThisMonth
-                                && modelData === root._todayDate
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: root.eventTimeLabel(parent.modelData.raw)
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.text2xs
+                                    font.weight: Tokens.weightMedium
+                                    color: Accent.accent
+                                }
 
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Tokens.spacing6
-
-                            // Today gets the same soft accent disc the panel uses
-                            // for a selected chip. Sized to the row so the pill is
-                            // a circle rather than a stretched oval.
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Math.min(parent.width, parent.height)
-                                height: width
-                                radius: width / 2
-                                visible: parent.isToday
-                                color: Accent.accentSoft
-                                border.width: 1
-                                border.color: Accent.accent
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    Layout.fillWidth: true
+                                    text: parent.modelData.summary
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.textXs
+                                    color: Tokens.text
+                                    elide: Text.ElideRight
+                                }
                             }
+                        }
 
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Tokens.spacing1
+                            implicitHeight: 1
+                            color: Qt.rgba(1, 1, 1, Tokens.elev0Border)
+                        }
+                    }
+
+                    // Weekday header row. Same seven-column metrics as the grid so
+                    // the labels sit over their columns rather than being centred on
+                    // their own row and drifting off the days below.
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 7
+                        columnSpacing: 0
+                        rowSpacing: 0
+
+                        Repeater {
+                            model: root.weekdayLabels
                             Text {
-                                anchors.centerIn: parent
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Tokens.spacing6
                                 renderType: Text.NativeRendering
-                                visible: parent.isDay
-                                text: parent.isDay ? String(parent.modelData) : ""
+                                text: modelData
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
                                 font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textSm
-                                font.weight: parent.isToday
-                                    ? Tokens.weightSemibold : Tokens.weightMedium
-                                color: parent.isToday ? Accent.accent : Tokens.text
+                                font.pixelSize: Tokens.text2xs
+                                font.weight: Tokens.weightSemibold
+                                color: Tokens.dim
+                            }
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 7
+                        columnSpacing: 0
+                        rowSpacing: Tokens.spacing1
+
+                        Repeater {
+                            model: root.cells
+
+                            Item {
+                                required property var modelData
+                                readonly property bool isDay: modelData > 0
+                                readonly property bool isToday: isDay && root._viewIsThisMonth && modelData === root._todayDate
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Tokens.spacing6
+
+                                // Today gets the same soft accent disc the panel uses
+                                // for a selected chip. Sized to the row so the pill is
+                                // a circle rather than a stretched oval.
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width, parent.height)
+                                    height: width
+                                    radius: width / 2
+                                    visible: parent.isToday
+                                    color: Accent.accentSoft
+                                    border.width: 1
+                                    border.color: Accent.accent
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    renderType: Text.NativeRendering
+                                    visible: parent.isDay
+                                    text: parent.isDay ? String(parent.modelData) : ""
+                                    font.family: Tokens.fontUi
+                                    font.pixelSize: Tokens.textSm
+                                    font.weight: parent.isToday ? Tokens.weightSemibold : Tokens.weightMedium
+                                    color: parent.isToday ? Accent.accent : Tokens.text
+                                }
                             }
                         }
                     }
@@ -348,7 +369,13 @@ Scope {
             root.open = !root.open;
             return root.open ? "open" : "closed";
         }
-        function open(): string { root.open = true; return "open"; }
-        function close(): string { root.open = false; return "closed"; }
+        function open(): string {
+            root.open = true;
+            return "open";
+        }
+        function close(): string {
+            root.open = false;
+            return "closed";
+        }
     }
 }

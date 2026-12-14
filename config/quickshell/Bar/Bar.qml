@@ -1,4 +1,4 @@
-// Single floating top bar.
+// Ateliê top bar: one continuous surface or three detached islands.
 //
 // The full-width PanelWindow still reserves one predictable strip and handles
 // every monitor, but only the glass bar accepts pointer input. Region keeps the
@@ -28,6 +28,15 @@ PanelWindow {
     readonly property bool compact: displayMode === "compact"
     readonly property bool showMediaLabel: displayMode !== "compact"
 
+    readonly property bool islands: (Settings.bar.layout ?? "islands") === "islands"
+    // Each wing gets half the space outside the clock. Neither wing's content
+    // can push the clock away from the physical centre of this output.
+    readonly property real islandPadding: islands ? Tokens.spacing3 : 0
+    readonly property real wingWidth: Math.max(0,
+        (contentFrame.width - clockIsland.width) / 2 - Tokens.spacing3)
+    readonly property real sideBudget: Math.max(0, wingWidth - islandPadding * 2)
+    readonly property bool minimal: sideBudget < 300
+
     // Rev 02's detached-chrome geometry: inset 12 on the sides, 10 off the top
     // — an asymmetric margin rather than the uniform 10 every edge used before,
     // so the bar reads as floating clear of the corner rather than centred in
@@ -40,7 +49,39 @@ PanelWindow {
     WlrLayershell.namespace: "hyprveil-bar"
     WlrLayershell.layer: WlrLayer.Top
 
-    mask: Region { item: barSurface }
+    // An empty gap between islands must pass clicks to the window beneath it.
+    // Region does not follow Item.visible, so inactive shapes have zero width.
+    component BarHitRegion: Region {
+        id: hitRegion
+        Component.onCompleted: {
+            // Older Quickshell builds only have rectangular input regions.
+            if (typeof hitRegion.radius !== "undefined")
+                hitRegion.radius = Qt.binding(() => Tokens.radiusMd);
+        }
+    }
+
+    mask: BarHitRegion {
+        width: bar.islands ? 0 : bar.width
+        height: bar.height
+        BarHitRegion {
+            x: contentFrame.x + leftIsland.x
+            y: leftIsland.y
+            width: bar.islands ? leftIsland.width : 0
+            height: leftIsland.height
+        }
+        BarHitRegion {
+            x: contentFrame.x + clockIsland.x
+            y: clockIsland.y
+            width: bar.islands ? clockIsland.width : 0
+            height: clockIsland.height
+        }
+        BarHitRegion {
+            x: contentFrame.x + rightIsland.x
+            y: rightIsland.y
+            width: bar.islands ? rightIsland.width : 0
+            height: rightIsland.height
+        }
+    }
 
     // Quick settings and the calendar grab pointer input to close on an
     // outside click; the bar registers itself so that grab doesn't swallow
@@ -54,40 +95,100 @@ PanelWindow {
         calendar?.unregisterBar(bar);
     }
 
-    Surface {
+    Item {
         id: barSurface
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        implicitHeight: 44
-        height: implicitHeight
-        elevation: 1
-        alphaOverride: Accent.chromeAlpha
-        tint: Tokens.chromeTint
-        radius: Tokens.radiusMd
+        anchors.fill: parent
+
+        Surface {
+            anchors.fill: parent
+            visible: !bar.islands
+            elevation: 0
+            alphaOverride: Accent.chromeAlpha
+            tint: Tokens.chromeTint
+            radius: Tokens.radiusMd
+        }
 
         Item {
+            id: contentFrame
             anchors.fill: parent
-            anchors.leftMargin: Tokens.spacing3
-            anchors.rightMargin: Tokens.spacing3
+            anchors.leftMargin: bar.islands ? 0 : Tokens.spacing3
+            anchors.rightMargin: bar.islands ? 0 : Tokens.spacing3
+
+            Surface {
+                id: leftIsland
+                visible: bar.islands
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: leftContent.width + bar.islandPadding * 2
+                height: bar.height
+                elevation: 0
+                alphaOverride: Accent.chromeAlpha
+                tint: Tokens.chromeTint
+            }
+            Surface {
+                id: clockIsland
+                visible: bar.islands
+                anchors.centerIn: parent
+                width: centerButton.width + bar.islandPadding * 2
+                height: bar.height
+                elevation: 0
+                alphaOverride: Accent.chromeAlpha
+                tint: Tokens.chromeTint
+            }
+            Surface {
+                id: rightIsland
+                visible: bar.islands
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: rightContent.width + bar.islandPadding * 2
+                height: bar.height
+                elevation: 0
+                alphaOverride: Accent.chromeAlpha
+                tint: Tokens.chromeTint
+            }
 
             RowLayout {
                 id: leftContent
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth,
-                    Math.max(0, centerButton.x - Tokens.spacing3))
+                anchors.leftMargin: bar.islandPadding
+                width: Math.min(implicitWidth, bar.sideBudget)
                 height: implicitHeight
                 clip: true
                 spacing: Tokens.spacing2
 
-                Workspaces { id: workspaces }
+                BrandMark {
+                    id: brandMark
+                    visible: bar.sideBudget >= 100
+                    Layout.alignment: Qt.AlignVCenter
+                }
 
-                BarDivider { visible: !bar.compact }
+                Text {
+                    id: brand
+                    visible: bar.sideBudget >= 230
+                    text: "hyprveil"
+                    font.family: Tokens.fontUi
+                    font.pixelSize: Tokens.textSm
+                    font.weight: Tokens.weightMedium
+                    color: Tokens.text
+                    renderType: Text.NativeRendering
+                    Layout.rightMargin: Tokens.spacing1
+                }
+
+                Workspaces {
+                    id: workspaces
+                    maximumVisibleCount: Math.max(1, Math.floor(
+                        (bar.sideBudget
+                            - (brandMark.visible ? brandMark.implicitWidth + leftContent.spacing : 0)
+                            - (brand.visible ? brand.implicitWidth + Tokens.spacing1 + leftContent.spacing : 0)
+                            - (bar.full && bar.sideBudget >= 400 ? 140 : 0)) / 42))
+                }
+
+                BarDivider { visible: bar.full && bar.sideBudget >= 400 }
 
                 Text {
                     Layout.maximumWidth: bar.full ? 240 : 140
-                    visible: !bar.compact
+                    visible: bar.full && bar.sideBudget >= 400
                     text: Compositor.activeTitle
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textXs
@@ -146,7 +247,7 @@ PanelWindow {
                     Text {
                         id: dateTime
                         text: Qt.formatDateTime(Time.today,
-                            bar.compact ? "ddd · hh:mm" : "ddd, MMM d · hh:mm")
+                            bar.compact ? "hh:mm" : "ddd, d MMM · hh:mm")
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textSm
                         font.weight: Tokens.weightSemibold
@@ -180,12 +281,23 @@ PanelWindow {
                 id: rightContent
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: implicitWidth
+                anchors.rightMargin: bar.islandPadding
+                width: Math.min(implicitWidth, bar.sideBudget)
                 height: implicitHeight
+                clip: true
                 spacing: 0
+
+                BarAction {
+                    visible: bar.minimal
+                    glyph: "\u{f0493}"
+                    tooltip: "Quick settings"
+                    active: bar.quickSettings?.open ?? false
+                    onClicked: bar.quickSettings?.toggleSection("all")
+                }
 
                 Media {
                     id: media
+                    visible: active && bar.sideBudget >= 620
                     // Calm Mode collapses media to its icon-only form, same
                     // as the compact breakpoint already does — one code path
                     // for "less room" and "less noise wanted" rather than two.
@@ -202,6 +314,7 @@ PanelWindow {
 
                 Tray {
                     id: tray
+                    visible: count > 0 && !bar.minimal
                     hostWindow: bar
                     // At 1600px one icon costs the same width as the drawer action;
                     // larger trays collapse until there is enough room to keep the
@@ -209,7 +322,7 @@ PanelWindow {
                     // Calm Mode also collapses it regardless of width — "tray
                     // sob demanda" — since a visible tray is exactly the kind
                     // of ambient noise the mode exists to remove.
-                    collapsed: !bar.full || count > (bar.monitorWidth >= 1920 ? 3 : 1)
+                    collapsed: bar.sideBudget < 700 || !bar.full || count > (bar.monitorWidth >= 1920 ? 3 : 1)
                         || CalmMode.trayOnDemand
                 }
 
@@ -220,28 +333,30 @@ PanelWindow {
                 }
 
                 SysMonitor {
-                    visible: bar.full
-                    compact: bar.monitorWidth < 1920
+                    visible: bar.full && bar.sideBudget >= 860
+                    compact: bar.sideBudget < 1100
                 }
 
                 BarDivider {
-                    visible: bar.full
+                    visible: bar.full && bar.sideBudget >= 860
                     Layout.leftMargin: Tokens.spacing1
                     Layout.rightMargin: Tokens.spacing1
                 }
 
                 StatusCluster {
+                    visible: !bar.minimal
                     quickSettings: bar.quickSettings
-                    displayMode: bar.displayMode
+                    displayMode: bar.sideBudget < 440 ? "compact" : bar.displayMode
                 }
 
                 BarDivider {
+                    visible: !bar.minimal
                     Layout.leftMargin: Tokens.spacing1
                     Layout.rightMargin: Tokens.spacing1
                 }
 
                 BarAction {
-                    visible: !bar.compact
+                    visible: !bar.compact && bar.sideBudget >= 420
                     glyph: "\u{f0976}"
                     tooltip: "Wallpaper"
                     active: bar.wallpapers?.open ?? false
@@ -251,6 +366,7 @@ PanelWindow {
 
                 BarAction {
                     id: notificationAction
+                    visible: !bar.minimal
 
                     readonly property int count:
                         bar.notifications?.notifications?.values?.length ?? 0
@@ -262,7 +378,7 @@ PanelWindow {
                         : count > 0 ? `${count} notifications` : "Notifications"
                     glyphColor: dnd ? Accent.dimOnChrome
                         : count > 0 ? Accent.accentOnChrome : Tokens.muted
-                    active: bar.quickSettings?.open
+                    active: (bar.quickSettings?.open ?? false)
                         && bar.quickSettings?.view === "notifications"
                     onClicked: bar.quickSettings?.toggleSection("notifications")
                     onRightClicked: if (bar.notifications)
@@ -300,6 +416,7 @@ PanelWindow {
                 }
 
                 BarAction {
+                    visible: !bar.minimal
                     glyph: "\u{f0425}"
                     tooltip: "Power"
                     accentOnHover: true

@@ -76,9 +76,8 @@ Singleton {
     // Elevation — surface alpha, hairline opacity, and shadow move TOGETHER.
     // Tiering alpha alone is why nothing read as layered before.
     //
-    // Tier 0 sits at 0.88 rather than a glassier 0.82 because 0.82 puts muted
-    // text at 4.05:1 over a bright wallpaper, under the 4.5:1 floor.
-    // ---------------------------------------------------------------------
+    // Body surfaces use graphite with brighter secondary text; see tokens.conf
+    // for the worst-case alpha/contrast budget. Blur belongs to the compositor.
     readonly property real elev0Alpha:  @elev-0-alpha@
     readonly property real elev0Border: @elev-0-border@
 
@@ -136,24 +135,21 @@ Singleton {
     readonly property var easeModal:    [@ease-modal-points@, 1, 1]
     readonly property var easeStandard: [@ease-standard-points@, 1, 1]
     readonly property var easeReduced:  [@ease-reduced-points@, 1, 1]
-    // Overshoot entrance for modal dialogs; see $ease-bloom-points. The first
-    // handle's y > 1 carries a transform past its target and back.
+    // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [@ease-bloom-points@, 1, 1]
 
     // ---------------------------------------------------------------------
     // Neutrals — fixed by design; only the accent moves. Mirrors
     // hypr/colors.conf, which QML cannot read.
     // ---------------------------------------------------------------------
-    readonly property color base:     "#09090b"
-    readonly property color surface:  "#121216"
-    readonly property color elevated: "#18181c"
-    readonly property color text:     "#c4c0b6"
-    readonly property color muted:    "#96969e"
-    // The mockup's own muted (#6E6E76), one tier below `muted`: not held to
-    // the 4.5:1 body-text floor because nothing here draws a paragraph in it —
-    // see neutrals.conf.
-    readonly property color dim:      "#6e6e76"
-    readonly property color hairline: "#2a2a31"
+    readonly property color base:     "#1d1e21"
+    readonly property color surface:  "#27282b"
+    readonly property color elevated: "#303134"
+    readonly property color text:     "#f0efec"
+    readonly property color muted:    "#d2cec8"
+    // Decorative/lower-emphasis tier, never a substitute for body text.
+    readonly property color dim:      "#a9a6a1"
+    readonly property color hairline: "#49494d"
     readonly property color warning:  "#c29a5e"
     readonly property color error:    "#c4574a"
     readonly property color success:  "#7fb89f"
@@ -161,7 +157,7 @@ Singleton {
     // Chrome-specific tints/states, mirroring neutrals.conf's $chrome-tint /
     // $chrome-tint-media / $state-hover-surface. Previously hardcoded per
     // literal in Bar.qml/Dock.qml/Media.qml/DockTile.qml.
-    readonly property color chromeTint:       "#101013"
-    readonly property color chromeTintMedia:  "#121215"
-    readonly property color stateHoverSurface: "#232328"
+    readonly property color chromeTint:       "#242528"
+    readonly property color chromeTintMedia:  "#292a2d"
+    readonly property color stateHoverSurface: "#393a3d"
 }

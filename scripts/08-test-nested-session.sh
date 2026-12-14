@@ -45,7 +45,9 @@ done
     exit 1
 }
 
-STAGE=$(mktemp -d "${TMPDIR:-/tmp}/hyprveil-nested.XXXXXX")
+# Hyprland appends its instance ID and a socket name to XDG_RUNTIME_DIR.
+# Keep the stage short enough for the Linux Unix-domain socket path limit.
+STAGE=$(mktemp -d /tmp/hv.XXXXXX)
 cleanup() {
     if [ "$KEEP" -eq 1 ]; then
         printf 'Nested stage retained at %s\n' "$STAGE"
@@ -70,13 +72,20 @@ cp -a "$REPO/config/hypr/wallpaper-default.jpg" \
     "$STAGE_CONFIG/hypr/wallpaper-default.jpg"
 chmod +x "$STAGE_CONFIG/hypr/scripts/"*.sh "$STAGE_CONFIG/waybar/scripts/"*.sh
 
+# Keep the same icon glyphs as an installed session while isolating its state.
+FONT_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+for family in geist nerd-symbols; do
+    if [ -d "$FONT_HOME/$family" ]; then
+        mkdir -p "$STAGE_DATA/fonts"
+        cp -a "$FONT_HOME/$family" "$STAGE_DATA/fonts/"
+    fi
+done
+
 printf '%s\n' "$BACKEND" > "$STAGE_STATE/hyprveil/notification-backend"
-printf '[]\n' > "$STAGE_STATE/hyprveil/dock-pins.json"
 jq -nc --arg path "$STAGE_CONFIG/hypr/wallpaper-default.jpg" \
     '{version:1, fallback:{path:$path, fit:"cover"}, monitors:{}}' \
     > "$STAGE_STATE/hyprveil/wallpapers.json"
-chmod 600 "$STAGE_STATE/hyprveil/notification-backend" \
-    "$STAGE_STATE/hyprveil/dock-pins.json" "$STAGE_STATE/hyprveil/wallpapers.json"
+chmod 600 "$STAGE_STATE/hyprveil/notification-backend" "$STAGE_STATE/hyprveil/wallpapers.json"
 
 # Exercise generation of both profiles before restoring the nested default.
 for profile in standard reduced standard; do

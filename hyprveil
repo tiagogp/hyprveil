@@ -19,6 +19,9 @@ Commands:
                     backend, preview the result, then deploy. Safe to re-run.
                     Options: --preview, --ensure, --yes, and a flag for every
                     choice (see ./scripts/10-first-run-setup.sh --help).
+  boot              Preview the optional Ateliê Plymouth boot theme.
+                    Options: --preview (default), --status, --install, --restore.
+                    Install/restore require sudo; see docs/BOOT.md.
   doctor            Read-only health report for Fedora support, dependencies,
                     config, shell wiring, and Hyprveil state.
   update            Preview repository changes, back up and atomically deploy
@@ -505,10 +508,14 @@ uninstall() {
     else
         printf 'Preserved Hyprveil state and backups under %s.\n' "$(redact "$HV_STATE_HOME")"
     fi
+    if [ -d /usr/share/plymouth/themes/hyprveil-atelie ]; then
+        printf 'The system boot theme is separate. Restore it with: sudo ./hyprveil boot --restore (see docs/BOOT.md).\n'
+    fi
     printf 'Uninstall complete. The Hyprveil repository checkout was not removed.\n'
 }
 
 case "${1:-}" in
+    boot) shift; exec "$REPO/scripts/11-boot-theme.sh" "$@" ;;
     setup) shift; exec "$REPO/scripts/10-first-run-setup.sh" "$@" ;;
     doctor) shift; [ "$#" -eq 0 ] || { usage >&2; exit 2; }; doctor ;;
     update) shift; update "$@" ;;

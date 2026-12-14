@@ -37,17 +37,20 @@ Scope {
     property var notifications: null
     readonly property string stateHome:
         Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"
-    readonly property string wallpaperStatePath: stateHome + "/hyprveil/wallpapers.json"
+    readonly property string wallpaperStatePath:
+        (Quickshell.env("HYPRVEIL_STATE_HOME") || stateHome + "/hyprveil") + "/wallpapers.json"
     readonly property string fallbackWallpaper: Quickshell.env("HOME") + "/.config/hypr/wallpaper-default.jpg"
-    property string wallpaperPath: fallbackWallpaper
+    property string desktopWallpaperPath: fallbackWallpaper
+    readonly property string customWallpaperPath: Settings.data.lock?.wallpaperPath ?? ""
+    readonly property string wallpaperPath: customWallpaperPath || desktopWallpaperPath
 
     FileView {
         id: wallpaperState
         path: root.wallpaperStatePath
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.wallpaperPath = root._wallpaperFromState(text())
-        onLoadFailed: root.wallpaperPath = root.fallbackWallpaper
+        onLoaded: root.desktopWallpaperPath = root._wallpaperFromState(text())
+        onLoadFailed: root.desktopWallpaperPath = root.fallbackWallpaper
     }
 
     function _wallpaperFromState(raw: string): string {
@@ -234,16 +237,28 @@ Scope {
                 Image {
                     id: wallpaper
                     anchors.fill: parent
-                    source: "file://" + root.wallpaperPath
+                    // A deleted custom image falls back without mutating saved settings.
+                    property string failedPath: ""
+                    property bool desktopFailed: false
+                    readonly property string chosenPath: root.wallpaperPath === failedPath
+                        ? (desktopFailed ? root.fallbackWallpaper : root.desktopWallpaperPath)
+                        : root.wallpaperPath
+                    source: "file://" + chosenPath.split("/").map(encodeURIComponent).join("/")
+                    onStatusChanged: if (status === Image.Error) {
+                        if (chosenPath === root.desktopWallpaperPath) desktopFailed = true;
+                        failedPath = root.wallpaperPath;
+                    }
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: true
-                    visible: false
+                    visible: GraphicsInfo.api === GraphicsInfo.Software
+                    opacity: visible ? 0.46 : 1
                 }
 
                 MultiEffect {
                     anchors.fill: wallpaper
                     source: wallpaper
+                    visible: GraphicsInfo.api !== GraphicsInfo.Software
                     blurEnabled: true
                     blurMax: 64
                     blur: 1.0
@@ -902,11 +917,11 @@ Scope {
 
         function lock(): string {
             root.locked = true;
-            return "locked";
+            return session.secure ? "locked" : "locking";
         }
 
         function isLocked(): string {
-            return root.locked ? "locked" : "unlocked";
+            return session.secure ? "locked" : root.locked ? "locking" : "unlocked";
         }
     }
 }

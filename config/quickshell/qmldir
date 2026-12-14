@@ -13,3 +13,4 @@ singleton Time 1.0 Time.qml
 
 Surface 1.0 Surface.qml
 Glyph 1.0 Glyph.qml
+BrandMark 1.0 BrandMark.qml

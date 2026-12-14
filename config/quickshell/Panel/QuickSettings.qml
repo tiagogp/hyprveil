@@ -1,43 +1,73 @@
-// The quick-settings panel.
-//
-// The design file never drew this screen — it has desktop, launcher,
-// notifications, lock, and power menu, and nothing else — so the layout follows
-// the AGS panel it replaces rather than inventing a target. What changes is that
-// every size now comes from the token scale, which is where the AGS version had
-// drifted: 16px panel radius against an 18px ramp, 9px and 12px control radii
-// that were on no scale at all, and a 0.82 surface alpha the contrast budget
-// explicitly rules out.
+// One overview and dedicated views for the controls exposed by the bar.
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
+import QtQuick.Window
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import ".."
+import "../Services"
+import "../Services" as Services
 
 Scope {
     id: root
 
     property bool open: false
-    // Which sections the panel shows. The bar routes status controls straight
-    // to their matching section while the IPC target continues to open the full
-    // stack. One window owns every view so close/focus/layer-shell behavior
-    // cannot drift between separate panels.
+    property real reveal: open ? 1 : 0
     property string view: "all"
-    readonly property bool notificationsOnly: view === "notifications"
+    onViewChanged: {
+        viewport.contentY = 0;
+        if (open) switchView.restart();
+    }
+    onOpenChanged: if (open) viewport.contentY = 0
     readonly property bool contextual: view !== "all"
+    readonly property var wifiDevice: Services.Network.device
+    readonly property var wifiNetwork: Services.Network.networks.find(network => network.connected)
+    readonly property bool wiredOnly: wifiDevice === null && Services.Network.wiredInterface !== ""
+    readonly property var bluetoothAdapter: BluetoothService.adapter
+    readonly property int bluetoothConnected: BluetoothService.devices.filter(device => device.connected).length
+    readonly property var volume: Pipewire.defaultAudioSink?.audio ?? null
+    readonly property bool volumeReady: Number.isFinite(volume?.volume)
+    readonly property int notificationCount: notificationSection.items.length
+    readonly property bool dontDisturb: notifications?.dontDisturb ?? false
     readonly property string viewTitle: {
         switch (view) {
-        case "wifi": return "Wi-Fi";
+        case "wifi": return wiredOnly ? "Rede" : "Wi-Fi";
         case "bluetooth": return "Bluetooth";
-        case "audio": return "Audio";
-        case "notifications": return "Notifications";
-        default: return "Quick Settings";
+        case "audio": return "Som";
+        case "notifications": return "Notificações";
+        case "tools": return "Mais controles";
+        default: return "Configurações rápidas";
+        }
+    }
+
+    Behavior on reveal {
+        NumberAnimation {
+            duration: Motion.duration(root.open ? Tokens.dur3 : Tokens.dur2h)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.open ? Tokens.easePanelEnter : Tokens.easePanelExit
+        }
+    }
+
+    ParallelAnimation {
+        id: switchView
+        NumberAnimation { target: column; property: "opacity"; from: 0.84; to: 1; duration: Motion.duration(Tokens.dur2h) }
+        NumberAnimation {
+            target: viewOffset
+            property: "x"
+            from: root.contextual ? Tokens.spacing3 : -Tokens.spacing3
+            to: 0
+            duration: Motion.duration(Tokens.dur2h)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easeEffect
         }
     }
 
     function toggleSection(section: string): void {
-        const valid = ["all", "notifications", "wifi", "bluetooth", "audio"];
+        const valid = ["all", "notifications", "wifi", "bluetooth", "audio", "tools"];
         const next = valid.includes(section) ? section : "all";
         if (root.open && root.view === next) {
             root.open = false;
@@ -60,6 +90,7 @@ Scope {
     property var integrations: null
     // Preferences, likewise.
     property var preferences: null
+    property var appLauncher: null
 
     // Bar windows, one per monitor, registered by Bar.qml itself. They are
     // exempt from the outside-click dismissal below — without that, the
@@ -67,6 +98,10 @@ Scope {
     // close the panel instead of also doing what the button does, since the
     // panel's focus grab would swallow it.
     property var barWindows: []
+
+    PwObjectTracker {
+        objects: root.open ? [Pipewire.defaultAudioSink] : []
+    }
 
     function registerBar(bar): void {
         if (root.barWindows.indexOf(bar) === -1)
@@ -78,187 +113,423 @@ Scope {
 
     PanelWindow {
         id: win
-        visible: root.open
+        visible: root.open || root.reveal > 0
+        screen: Displays.popupScreen
         anchors { top: true; right: true }
-        margins { top: Tokens.spacing2h; right: Tokens.spacing2h }
+        // Own the offsets explicitly: a transient panel must neither reserve
+        // workarea nor inherit a different offset from each layer-shell backend.
+        exclusionMode: ExclusionMode.Ignore
+        readonly property var activeBar: root.barWindows.find(
+            bar => bar.screen?.name === win.screen?.name) ?? null
+        readonly property real topInset: activeBar
+            ? activeBar.height + activeBar.margins.top + Tokens.spacing2
+            : 44 + Tokens.spacing2h + Tokens.spacing2
+        readonly property real bottomInset:
+            Settings.dockAutohideFor(screen?.name ?? "")
+                ? Tokens.spacing3 : 44 + Tokens.spacing5 + Tokens.spacing3
+        readonly property real availableHeight: Math.max(0,
+            (screen?.height ?? 900) - topInset - bottomInset - Tokens.spacing2)
+        margins { top: win.topInset; right: Tokens.spacing3 }
 
-        implicitWidth: Math.max(0, Math.min(360, (screen?.width ?? 360) - Tokens.spacing2h * 2))
-        implicitHeight: Math.min(column.implicitHeight + Tokens.spacing3 * 2, 900)
+        implicitWidth: Math.max(0, Math.min(448,
+            (screen?.width ?? 448) - Tokens.spacing3 * 2))
+        implicitHeight: Math.min(900, availableHeight,
+            header.implicitHeight + column.implicitHeight
+                + Tokens.spacing4 * 2 + panelLayout.spacing + header.Layout.bottomMargin)
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-quicksettings"
         WlrLayershell.layer: WlrLayer.Top
         // OnDemand rather than Exclusive: the panel needs Escape, but must not
         // steal the keyboard from the focused window while it is merely open.
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+        Behavior on implicitHeight {
+            enabled: root.open && root.reveal === 1
+            NumberAnimation {
+                duration: Motion.duration(Tokens.dur3)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Tokens.easePanelResize
+            }
+        }
 
         // Grabs pointer/keyboard input at the compositor so a click anywhere
         // outside the panel — and outside the bar it was opened from — closes
         // it, the way any other popover does. Layer-shell has no such
         // primitive of its own; this is the Hyprland-specific stand-in for it.
         HyprlandFocusGrab {
-            id: focusGrab
             windows: [win].concat(root.barWindows)
+            active: root.open
             onCleared: root.open = false
         }
-        onVisibleChanged: focusGrab.active = visible
 
         Surface {
+            id: panel
             anchors.fill: parent
-            // Rev 02 draws quick settings with the same shadow as every other
-            // floating widget (frame 2g) rather than sitting flat.
             elevation: 2
-            radius: Tokens.radiusLg
+            radius: Tokens.spacing6
+            tint: Tokens.base
+            alphaOverride: 0.96
+            opacity: root.reveal
+            clip: true
+            enabled: root.open
+            transform: [
+                Scale {
+                    origin.x: panel.width - Tokens.spacing6
+                    origin.y: 0
+                    xScale: 0.97 + 0.03 * root.reveal
+                    yScale: xScale
+                },
+                Translate { y: Math.round(-Tokens.spacing2 * (1 - root.reveal)) }
+            ]
 
             focus: true
             Keys.onEscapePressed: root.open = false
 
             ColumnLayout {
-                id: column
+                id: panelLayout
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing3
+                anchors.margins: Tokens.spacing4
                 spacing: Tokens.spacing2
 
                 RowLayout {
+                    id: header
                     Layout.fillWidth: true
-                    Layout.bottomMargin: Tokens.spacing1
+                    Layout.minimumHeight: Tokens.spacing6
+                    Layout.bottomMargin: Tokens.spacing2
+
+                    Button {
+                        visible: root.contextual
+                        glyph: "\u{f0141}"
+                        quiet: true
+                        accessibleName: "Voltar às configurações rápidas"
+                        onClicked: root.view = "all"
+                    }
 
                     Text {
                         renderType: Text.NativeRendering
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         text: root.viewTitle
+                        elide: Text.ElideRight
                         font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textLg
+                        font.pixelSize: Tokens.textXl
                         font.weight: Tokens.weightBold
                         color: Tokens.text
                     }
 
-                    Rectangle {
-                        implicitWidth: Tokens.spacing6
-                        implicitHeight: Tokens.spacing6
-                        radius: Tokens.radiusPill
-                        activeFocusOnTab: true
-                        color: closeMouse.containsMouse
-                            ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: activeFocus ? 1 : 0
-                        border.color: Accent.accent
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Close Quick Settings"
+                    Button {
+                        quiet: true
+                        glyph: "\u{f0156}"
+                        accessibleName: "Fechar configurações rápidas"
+                        onClicked: root.open = false
+                    }
+                }
 
-                        Keys.onReturnPressed: root.open = false
-                        Keys.onSpacePressed: root.open = false
+                Flickable {
+                    id: viewport
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    contentWidth: width
+                    contentHeight: column.implicitHeight
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
 
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: "\u{f0156}"
-                            size: Tokens.iconSm
-                            color: closeMouse.containsMouse ? Accent.accent : Tokens.muted
+                    Controls.ScrollBar.vertical: Controls.ScrollBar {
+                        id: scrollBar
+                        policy: viewport.contentHeight > viewport.height ? Controls.ScrollBar.AlwaysOn
+                            : Controls.ScrollBar.AlwaysOff
+                        width: 6
+                        padding: 1
+                        background: Item {}
+                        contentItem: Rectangle {
+                            radius: 2
+                            color: Qt.alpha(Tokens.text, scrollBar.active ? 0.55 : 0.30)
+                        }
+                    }
+
+                    Connections {
+                        target: viewport.Window.window
+                        function onActiveFocusItemChanged() {
+                            if (!root.open) return;
+                            const item = target?.activeFocusItem;
+                            for (let ancestor = item; ancestor; ancestor = ancestor.parent) {
+                                if (ancestor !== column) continue;
+                                const top = item.mapToItem(column, 0, 0).y;
+                                const bottom = top + item.height;
+                                const next = Math.min(top, Math.max(viewport.contentY, bottom - viewport.height));
+                                viewport.contentY = Math.max(0, Math.min(next, viewport.contentHeight - viewport.height));
+                                break;
+                            }
+                        }
+                    }
+
+                    // Keyboard scroll keys bubble here from section controls;
+                    // sliders consume their own Home/End before this handler.
+                    Keys.onPressed: function (event) {
+                        let next = contentY;
+                        if (event.key === Qt.Key_PageDown) next += height * 0.8;
+                        else if (event.key === Qt.Key_PageUp) next -= height * 0.8;
+                        else return;
+                        contentY = Math.max(0, Math.min(
+                            Math.max(0, contentHeight - height), next));
+                        event.accepted = true;
+                    }
+
+                    ColumnLayout {
+                        id: column
+                        width: viewport.width
+                        spacing: Tokens.spacing2
+                        transform: Translate { id: viewOffset }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            columns: win.implicitWidth >= 390 ? 2 : 1
+                            rowSpacing: Tokens.spacing2
+                            columnSpacing: Tokens.spacing2
+
+                            QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
+                                label: root.wiredOnly ? "Ethernet" : "Wi-Fi"
+                                status: root.wiredOnly ? "Conectada"
+                                    : !root.wifiDevice ? "Sem adaptador"
+                                    : !Services.Network.hardwareEnabled ? "Bloqueado"
+                                    : !Services.Network.enabled ? "Desativado"
+                                    : root.wifiNetwork?.name ?? "Disponível"
+                                glyph: root.wiredOnly ? "\u{f0200}" : selected ? "\u{f05a9}" : "\u{f05aa}"
+                                selected: root.wiredOnly || (!!root.wifiDevice
+                                    && Services.Network.enabled && Services.Network.hardwareEnabled)
+                                canToggle: !!root.wifiDevice && Services.Network.hardwareEnabled
+                                    && !Services.Network.busy
+                                onToggled: Services.Network.setEnabled(!Services.Network.enabled)
+                                onDetailsRequested: root.view = "wifi"
+                            }
+
+                            QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
+                                label: "Bluetooth"
+                                status: !root.bluetoothAdapter ? "Sem adaptador"
+                                    : !selected ? "Desativado"
+                                    : root.bluetoothConnected === 0 ? "Disponível"
+                                    : root.bluetoothConnected === 1 ? "1 dispositivo"
+                                    : root.bluetoothConnected + " dispositivos"
+                                glyph: "\u{f00af}"
+                                selected: root.bluetoothAdapter?.enabled ?? false
+                                canToggle: !!root.bluetoothAdapter && !BluetoothService.busy
+                                onToggled: BluetoothService.setEnabled(!selected)
+                                onDetailsRequested: root.view = "bluetooth"
+                            }
                         }
 
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.open = false
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" && text !== ""
+                            text: Services.Network.error || BluetoothService.error
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            color: Tokens.warning
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            implicitHeight: audioControls.implicitHeight + Tokens.spacing2
+                            radius: Tokens.radiusLg
+                            color: Tokens.surface
+
+                            ColumnLayout {
+                                id: audioControls
+                                anchors.fill: parent
+                                anchors.bottomMargin: root.volumeReady ? Tokens.spacing2 : 0
+                                spacing: 0
+
+                                QuickControl {
+                                    embedded: true
+                                    label: "Som"
+                                    status: root.volume?.muted ? "Silenciado"
+                                        : Pipewire.defaultAudioSink?.description
+                                            || Pipewire.defaultAudioSink?.nickname || "Sem saída disponível"
+                                    glyph: root.volume?.muted ? "\u{f075f}" : "\u{f057e}"
+                                    selected: root.volumeReady && !root.volume.muted
+                                    toggleName: "Silenciar saída de áudio"
+                                    canToggle: root.volumeReady
+                                    onToggled: root.volume.muted = !root.volume.muted
+                                    onDetailsRequested: root.view = "audio"
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: Tokens.spacing3
+                                    Layout.rightMargin: Tokens.spacing3
+                                    visible: root.volumeReady
+                                    spacing: Tokens.spacing3
+
+                                    AudioSlider {
+                                        Layout.fillWidth: true
+                                        accessibleName: "Volume de saída"
+                                        maximum: 1.0
+                                        node: Pipewire.defaultAudioSink
+                                    }
+                                    Text {
+                                        Layout.minimumWidth: 32
+                                        horizontalAlignment: Text.AlignRight
+                                        text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
+                                        color: Tokens.text
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.textSm
+                                        font.weight: Tokens.weightSemibold
+                                    }
+                                }
+                            }
+                        }
+
+                        QuickControl {
+                            compact: true
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            label: "Notificações"
+                            status: root.dontDisturb ? "Modo Não perturbe ativo"
+                                : root.notificationCount === 1 ? "1 notificação"
+                                : root.notificationCount > 1 ? root.notificationCount + " notificações"
+                                : notificationSection.earlierGroups.length > 0 ? "Ver histórico"
+                                : ""
+                            glyph: root.dontDisturb ? "\u{f009b}" : "\u{f009a}"
+                            selected: root.dontDisturb
+                            toggleName: "Não perturbe"
+                            canToggle: root.notifications !== null
+                            onToggled: root.notifications.dontDisturb = !root.dontDisturb
+                            onDetailsRequested: root.view = "notifications"
+                        }
+
+                        WifiSection {
+                            active: root.open && root.view === "wifi"
+                            Layout.fillWidth: true
+                            visible: root.view === "wifi"
+                            showHeader: false
+                        }
+                        BluetoothSection {
+                            active: root.open && root.view === "bluetooth"
+                            Layout.fillWidth: true
+                            visible: root.view === "bluetooth"
+                            showHeader: false
+                        }
+                        AudioSection {
+                            active: root.open && root.view === "audio"
+                            Layout.fillWidth: true
+                            visible: root.view === "audio"
+                            showHeader: false
+                        }
+                        BrightnessSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                        }
+                        NightLightSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                        }
+                        PowerProfileSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                        }
+                        ClipboardSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                        }
+                        NotificationSection {
+                            id: notificationSection
+                            Layout.fillWidth: true
+                            notifications: root.notifications
+                            visible: root.view === "notifications"
+                            showHeader: false
+                        }
+                        AccentSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Tokens.spacing1
+                            visible: root.view === "all"
+                            implicitHeight: 1
+                            color: Qt.alpha(Tokens.text, 0.10)
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            columns: win.implicitWidth >= 440 ? 4 : 2
+                            uniformCellWidths: true
+                            rowSpacing: Tokens.spacing1
+                            columnSpacing: Tokens.spacing1
+
+                            Button {
+                                Layout.fillWidth: true
+                                quiet: true
+                                glyph: "\u{f02e9}"
+                                text: "Wallpaper"
+                                accessibleName: "Papéis de parede"
+                                onClicked: {
+                                    root.open = false;
+                                    root.wallpapers.open = true;
+                                }
+                            }
+                            Button {
+                                Layout.fillWidth: true
+                                quiet: true
+                                glyph: "\u{f024b}"
+                                text: "Arquivos"
+                                onClicked: {
+                                    root.open = false;
+                                    root.appLauncher?.openFiles();
+                                }
+                            }
+                            Button {
+                                Layout.fillWidth: true
+                                quiet: true
+                                glyph: "\u{f0493}"
+                                text: "Preferências"
+                                onClicked: {
+                                    root.open = false;
+                                    root.preferences.open = true;
+                                }
+                            }
+                            Button {
+                                Layout.fillWidth: true
+                                quiet: true
+                                glyph: "\u{f01d8}"
+                                text: "Mais"
+                                accessibleName: "Mais controles"
+                                onClicked: root.view = "tools"
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                            text: "Atalhos de teclado…"
+                            onClicked: {
+                                root.open = false;
+                                root.cheatsheet.open = true;
+                            }
+                        }
+
+                        LinkRow {
+                            Layout.fillWidth: true
+                            visible: root.view === "tools"
+                            text: "Integrações…"
+                            onClicked: {
+                                root.open = false;
+                                root.integrations.open = true;
+                            }
                         }
                     }
                 }
 
-                WifiSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "wifi"
-                    // The panel header already reads "Wi-Fi" in this mode;
-                    // showing both stacked the same word twice.
-                    showHeader: root.view !== "wifi"
-                }
-                BluetoothSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "bluetooth"
-                    // Same reasoning: contextual view titles itself already.
-                    showHeader: root.view !== "bluetooth"
-                }
-                AudioSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all" || root.view === "audio"
-                    // Same reasoning: contextual view titles itself already.
-                    showHeader: root.view !== "audio"
-                }
-                BrightnessSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                NightLightSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                PowerProfileSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                ClipboardSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-                NotificationSection {
-                    Layout.fillWidth: true
-                    notifications: root.notifications
-                    visible: root.view === "all" || root.view === "notifications"
-                    // The panel header already reads "Notifications" in this
-                    // mode; showing both stacked the same word twice.
-                    showHeader: !root.notificationsOnly
-                }
-                AccentSection {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                }
-
-                // Opens the shell's own picker.
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Wallpapers…"
-                    onClicked: {
-                        root.open = false;
-                        wallpapers.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Keyboard shortcuts…"
-                    onClicked: {
-                        root.open = false;
-                        cheatsheet.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Integrations…"
-                    onClicked: {
-                        root.open = false;
-                        integrations.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.view === "all"
-                    text: "Preferences…"
-                    onClicked: {
-                        root.open = false;
-                        preferences.open = true;
-                    }
-                }
-
-                LinkRow {
-                    Layout.fillWidth: true
-                    visible: root.contextual
-                    text: "All settings…"
-                    onClicked: root.view = "all"
-                }
             }
         }
     }
@@ -279,6 +550,11 @@ Scope {
         }
 
         function open(): string { root.view = "all"; root.open = true; return "open"; }
+        function show(section: string): string {
+            if (!root.open || root.view !== section)
+                root.toggleSection(section);
+            return root.view;
+        }
         function close(): string { root.open = false; return "closed"; }
     }
 }

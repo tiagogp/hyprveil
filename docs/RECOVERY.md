@@ -10,6 +10,14 @@ do not modify the real user configuration:
 hyprctl configerrors
 ```
 
+## Restore the boot theme
+
+User-config rollback does not restore boot images. For the optional Plymouth
+installation, use `sudo ./hyprveil boot --restore` with its verified system
+snapshot. If the kernel/default changed or the system does not boot, follow
+[BOOT.md](BOOT.md#restore-and-recovery), using an unchanged older/rescue kernel
+or Fedora live media as needed.
+
 ## Roll back an upgrade
 
 Every managed replacement creates a timestamped directory below

@@ -24,24 +24,25 @@ Singleton {
         (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
         + "/hyprveil/dock-pins.json"
 
-    property var pins: []
+    readonly property var pins: root._parse(file.text())
 
     FileView {
         id: file
         path: root.path
+        // This small file is read before the first dock frame.
+        blockLoading: true
         // The Rofi pin manager and any future in-shell reorder both write this
         // file; watching it means the dock follows either without a signal.
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.pins = root._parse(text())
-        // A missing file is the first-run state, not an error.
-        onLoadFailed: root.pins = []
+        printErrors: false
     }
 
     // Rejects a malformed file rather than propagating it: a half-written array
     // would otherwise render as a dock with missing tiles and no explanation.
     // dock-lib.sh applies the same shape check before writing.
     function _parse(raw: string): var {
+        if (raw === "") return [];
         try {
             const parsed = JSON.parse(raw);
             if (!Array.isArray(parsed)) return [];

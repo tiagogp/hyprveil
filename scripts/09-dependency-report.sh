@@ -60,6 +60,10 @@ while IFS='|' read -r importance package command feature; do
     fi
 done < "$REPO/scripts/data/dependencies.tsv"
 
+if [ "$MODE" = --preflight ]; then
+    hv_check_hyprland_version || FAIL=1
+fi
+
 if [ -n "$notification_backend" ]; then
     printf '\nNotification backend: %s\n' "$notification_backend"
 else

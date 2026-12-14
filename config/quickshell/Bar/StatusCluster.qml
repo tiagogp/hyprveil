@@ -6,6 +6,7 @@ import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import ".."
+import "../Services" as Services
 
 RowLayout {
     id: root
@@ -20,23 +21,27 @@ RowLayout {
         root.quickSettings?.toggleSection(section);
     }
 
+    PwObjectTracker {
+        objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
+    }
+
     BarAction {
-        readonly property var adapter: Bluetooth.defaultAdapter
+        readonly property var adapter: Services.BluetoothService.adapter
         readonly property var connected:
-            Bluetooth.devices.values.filter(d => d.connected)
+            Services.BluetoothService.devices.filter(d => d.connected)
 
         visible: adapter !== null && (!root.compact || connected.length > 0)
         glyph: !adapter?.enabled ? "\u{f00b2}"
             : connected.length > 0 ? "\u{f00b1}" : "\u{f00af}"
         glyphColor: connected.length > 0 ? Accent.accentOnChrome : Tokens.muted
-        active: root.quickSettings?.open
+        active: (root.quickSettings?.open ?? false)
             && root.quickSettings?.view === "bluetooth"
         tooltip: {
             if (!adapter?.enabled) return "Bluetooth off";
             if (connected.length === 0) return "Bluetooth on";
-            return connected.map(d => d.battery > 0
-                ? `${d.name} (${Math.round(d.battery * 100)}%)`
-                : d.name).join("\n");
+            return connected.map(d => d.batteryAvailable
+                ? `${Services.BluetoothService.label(d)} (${Math.round(d.battery * 100)}%)`
+                : Services.BluetoothService.label(d)).join("\n");
         }
         accessibleName: tooltip
         onClicked: root.toggleSection("bluetooth")
@@ -44,19 +49,20 @@ RowLayout {
 
     BarAction {
         readonly property var wifiDevice:
-            Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+            Services.Network.device
+        readonly property bool wiredOnly: wifiDevice === null && Services.Network.wiredInterface !== ""
 
-        glyph: wifiDevice !== null && !Networking.wifiEnabled
+        glyph: wiredOnly ? "\u{f0200}" : wifiDevice !== null && !Services.Network.enabled
             ? "\u{f092f}" : "\u{f05a9}"
-        tooltip: wifiDevice === null ? "Network" :
-            Networking.wifiEnabled ? "Wi-Fi" : "Wi-Fi off"
-        active: root.quickSettings?.open && root.quickSettings?.view === "wifi"
+        tooltip: wiredOnly ? "Ethernet conectada" : wifiDevice === null ? "Rede" :
+            Services.Network.enabled ? "Wi-Fi" : "Wi-Fi desativado"
+        active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "wifi"
         onClicked: root.toggleSection("wifi")
     }
 
     BarAction {
         readonly property var sink: Pipewire.defaultAudioSink
-        readonly property real volume: sink?.audio?.volume ?? 0
+        readonly property real volume: Number.isFinite(sink?.audio?.volume) ? sink.audio.volume : 0
 
         glyph: (sink?.audio?.muted ?? false) ? "\u{f075f}"
             : volume > 0.5 ? "\u{f057e}"
@@ -64,7 +70,7 @@ RowLayout {
         tooltip: sink
             ? `${sink.description}: ${Math.round(volume * 100)}%`
             : "No audio sink"
-        active: root.quickSettings?.open && root.quickSettings?.view === "audio"
+        active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "audio"
         onClicked: root.toggleSection("audio")
         onMiddleClicked: if (sink?.audio) sink.audio.muted = !sink.audio.muted
     }

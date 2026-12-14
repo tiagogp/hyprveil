@@ -11,15 +11,19 @@ hv_load_fedora
 hv_check_supported_release || true
 hv_show_enabled_repos
 
-# Official Fedora repositories always win. solopasha/hyprland is offered only
+# Official Fedora repositories always win. The Hyprland COPR is offered only
 # for individual required packages that the enabled official repos do not have.
 STAGE_FAIL=0
-hv_install_group required "Hyprland compositor" "solopasha/hyprland" hyprland || STAGE_FAIL=1
+hv_install_group required "Hyprland 0.56 compositor" "$HV_HYPRLAND_COPR" \
+    "hyprland-$HV_HYPRLAND_SERIES.*" || STAGE_FAIL=1
 
-hv_install_group optional "Hyprland development headers" "solopasha/hyprland" hyprland-devel
+hv_install_group optional "Hyprland development headers" "$HV_HYPRLAND_COPR" \
+    "hyprland-devel-$HV_HYPRLAND_SERIES.*"
 
 hv_install_group required "core desktop utilities" - \
-    kitty mate-polkit xdg-desktop-portal-hyprland xdg-desktop-portal-gtk qt5-qtwayland qt6-qtwayland || STAGE_FAIL=1
+    kitty mate-polkit xdg-desktop-portal-gtk qt5-qtwayland qt6-qtwayland || STAGE_FAIL=1
+hv_install_group required "Hyprland desktop portal and dialogs" "$HV_HYPRLAND_COPR" \
+    xdg-desktop-portal-hyprland hyprland-guiutils || STAGE_FAIL=1
 
 echo
 hv_ok "Stage 1 complete. Package choices were recorded in $HV_SOURCE_LOG"

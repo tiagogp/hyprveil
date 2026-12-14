@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pick, apply, and restore persistent per-monitor Hyprpaper wallpapers.
+# Pick, apply, and restore persistent per-monitor wallpapers.
 set -uo pipefail
 
 STATE_HOME="${HYPRVEIL_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/hyprveil}"
@@ -9,6 +9,12 @@ WALLPAPER_DIR="${HYPRVEIL_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEFAULT_WALLPAPER="${HYPRVEIL_DEFAULT_WALLPAPER:-$SCRIPT_DIR/../wallpaper-default.jpg}"
 ACCENT_HELPER="${HYPRVEIL_ACCENT_HELPER:-$SCRIPT_DIR/accent.sh}"
+BACKEND="${HYPRVEIL_WALLPAPER_BACKEND:-hyprpaper}"
+if [ -z "${HYPRVEIL_WALLPAPER_BACKEND:-}" ] \
+    && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ] \
+    && command -v swaybg >/dev/null 2>&1; then
+    BACKEND=swaybg
+fi
 
 usage() {
     cat <<'EOF'
@@ -16,13 +22,16 @@ Usage:
   wallpaper.sh pick
   wallpaper.sh apply PATH [MONITOR] [cover|contain]
   wallpaper.sh apply PATH [cover|contain]
+  wallpaper.sh import PATH
   wallpaper.sh list
+  wallpaper.sh start
   wallpaper.sh restore
 
 An omitted monitor updates the fallback and applies it to every connected monitor.
 `pick` opens the Quickshell grid when the shell is running and falls back to Rofi.
 `list` prints the catalog the Quickshell picker renders, as JSON.
 Selections are saved in $XDG_STATE_HOME/hyprveil/wallpapers.json.
+Set HYPRVEIL_WALLPAPER_BACKEND=swaybg when the GPU cannot run Hyprpaper.
 EOF
 }
 
@@ -179,6 +188,53 @@ runtime_path() {
     fi
 }
 
+swaybg_mode() {
+    case "$1" in
+        contain) printf 'fit\n' ;;
+        *) printf 'fill\n' ;;
+    esac
+}
+
+# swaybg replaces its image by restarting. Serialize replacements and only stop
+# the background process recorded for this Hyprland instance.
+apply_swaybg() (
+    local binary instance_dir pid_file previous monitor path fit runtime pid
+    local -a options=()
+    binary=$(command -v swaybg) || return 1
+    instance_dir="${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}"
+    [ -d "$instance_dir" ] || return 1
+    pid_file="$instance_dir/hyprveil-swaybg.pid"
+    exec 8>"$instance_dir/hyprveil-swaybg.lock" || return 1
+    flock 8 || return 1
+
+    path=$(jq -er '.fallback.path' "$STATE_FILE") || return 1
+    fit=$(jq -er '.fallback.fit' "$STATE_FILE") || return 1
+    runtime=$(runtime_path "$path") || return 1
+    options=(-i "$runtime" -m "$(swaybg_mode "$fit")")
+    while IFS= read -r monitor; do
+        path=$(jq -r --arg monitor "$monitor" '.monitors[$monitor].path // empty' "$STATE_FILE")
+        [ -n "$path" ] || continue
+        runtime=$(runtime_path "$path") || continue
+        fit=$(jq -r --arg monitor "$monitor" '.monitors[$monitor].fit' "$STATE_FILE")
+        options+=(-o "$monitor" -i "$runtime" -m "$(swaybg_mode "$fit")")
+    done < <(connected_monitors || true)
+
+    previous=$(cat "$pid_file" 2>/dev/null) || previous=
+    "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    pid=$!
+    sleep 0.15
+    kill -0 "$pid" 2>/dev/null || return 1
+    if ! printf '%s\n' "$pid" > "$pid_file"; then
+        kill "$pid" 2>/dev/null
+        return 1
+    fi
+    if [[ "$previous" =~ ^[1-9][0-9]+$ ]] \
+        && [ "$(readlink "/proc/$previous/exe" 2>/dev/null)" = "$(readlink -f "$binary")" ] \
+        && grep -zFxq "HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE" "/proc/$previous/environ" 2>/dev/null; then
+        kill "$previous" 2>/dev/null || true
+    fi
+)
+
 apply_all_connected() {
     local path=$1 fit=$2 monitor found=0 failed=0
     while IFS= read -r monitor; do
@@ -258,7 +314,9 @@ apply_command() {
     # the click recolored the desktop and left the wallpaper untouched. The
     # Quickshell picker no longer waits, but the ordering is what makes that
     # safe for every other caller, so keep the visible effect ahead of it.
-    if runtime=$(runtime_path "$path"); then
+    if [ "$BACKEND" = swaybg ]; then
+        apply_swaybg || warn "selection was saved but swaybg could not apply it"
+    elif runtime=$(runtime_path "$path"); then
         if [ -n "$monitor" ]; then
             if monitor_connected "$monitor"; then
                 apply_ipc "$monitor" "$runtime" "$fit" \
@@ -279,6 +337,12 @@ restore_command() {
     local attempts=${HYPRVEIL_RESTORE_ATTEMPTS:-40} delay=${HYPRVEIL_RESTORE_DELAY:-0.1}
     local help fallback_path fallback_fit runtime monitor path fit i
     ensure_state || { warn "could not initialize wallpaper state"; return 0; }
+
+    if [ "$BACKEND" = swaybg ]; then
+        apply_swaybg || warn "swaybg could not restore the wallpaper; login will continue"
+        derive_accent "$(jq -r '.fallback.path' "$STATE_FILE")"
+        return 0
+    fi
 
     help=
     for ((i=0; i<attempts; i++)); do
@@ -316,6 +380,13 @@ restore_command() {
     derive_accent "$fallback_path"
 }
 
+start_command() {
+    if [ "$BACKEND" != swaybg ]; then
+        hyprpaper </dev/null &
+    fi
+    restore_command
+}
+
 rofi_menu() {
     local prompt=$1
     rofi -dmenu -i -p "$prompt"
@@ -341,7 +412,7 @@ json_array() {
 # saved selection it highlights as active.
 list_command() {
     local -a images=() outputs=()
-    local path monitor images_json outputs_json
+    local path monitor images_json outputs_json fallback_path bundled='' accent_auto=false
     while IFS= read -r -d '' path; do
         images+=("$path")
     done < <(find_images)
@@ -350,24 +421,67 @@ list_command() {
     done < <(connected_monitors || true)
 
     ensure_state || die "could not initialize wallpaper state"
+    if [ -r "$DEFAULT_WALLPAPER" ]; then
+        bundled=$(absolute_path "$DEFAULT_WALLPAPER")
+    fi
+    fallback_path=$(jq -r '.fallback.path' "$STATE_FILE")
+    if [ -f "$fallback_path" ]; then
+        fallback_path=$(absolute_path "$fallback_path")
+    else
+        fallback_path=$bundled
+    fi
+    if [ -x "$ACCENT_HELPER" ] && "$ACCENT_HELPER" is-auto >/dev/null 2>&1; then
+        accent_auto=true
+    fi
     images_json=$(json_array "${images[@]}")
     outputs_json=$(json_array "${outputs[@]}")
     jq -n \
         --arg dir "$WALLPAPER_DIR" \
+        --arg bundled "$bundled" \
+        --arg fallbackPath "$fallback_path" \
+        --argjson accentAuto "$accent_auto" \
         --argjson images "$images_json" \
         --argjson outputs "$outputs_json" \
         --slurpfile state "$STATE_FILE" \
-        '{dir: $dir, images: $images, outputs: $outputs,
-          fallback: $state[0].fallback, monitors: $state[0].monitors}'
+        '{dir: $dir, bundled: $bundled, accentAuto: $accentAuto, images: $images, outputs: $outputs,
+          fallback: ($state[0].fallback + {path: $fallbackPath}), monitors: $state[0].monitors}'
 }
+
+import_command() (
+    local source=${1:-} name stem extension destination suffix=2 temporary
+    [ "$#" -eq 1 ] && [ -f "$source" ] && [ -r "$source" ] || die "choose a readable image file"
+    name=$(basename -- "$source")
+    extension=${name##*.}
+    case "${extension,,}" in
+        jpg|jpeg|png|webp|jxl|bmp) ;;
+        *) die "unsupported image format: $extension" ;;
+    esac
+    mkdir -p -- "$WALLPAPER_DIR" "$STATE_HOME" || die "could not create the wallpaper library"
+    exec 8>"$LOCK_FILE" || return 1
+    flock 8 || return 1
+    stem=${name%.*}
+    destination="$WALLPAPER_DIR/$name"
+    while [ -e "$destination" ] || [ -L "$destination" ]; do
+        if [ -f "$destination" ] && cmp -s -- "$source" "$destination"; then
+            jq -n --arg path "$(absolute_path "$destination")" '$path'
+            return
+        fi
+        destination="$WALLPAPER_DIR/$stem ($suffix).$extension"
+        suffix=$((suffix + 1))
+    done
+    temporary=$(mktemp "$WALLPAPER_DIR/.import.XXXXXX") || return 1
+    trap 'rm -f -- "$temporary"' EXIT
+    cp -- "$source" "$temporary" || die "could not copy the wallpaper"
+    ln -T -- "$temporary" "$destination" || die "could not save the wallpaper"
+    jq -n --arg path "$(absolute_path "$destination")" '$path'
+)
 
 # The Quickshell shell owns the graphical picker whenever it is running; Rofi is
 # the fallback for the SwayNC/Mako backends and for a session without the panel.
 # Return non-zero and pick_command falls through to the Rofi flow, so a missing or
 # wedged shell degrades to a working picker rather than to nothing.
 qs_picker() {
-    command -v qs >/dev/null 2>&1 || return 1
-    timeout 5 qs ipc call wallpapers open >/dev/null 2>&1
+    timeout 5 "$SCRIPT_DIR/notification-daemon.sh" ipc wallpapers open >/dev/null 2>&1
 }
 
 pick_command() {
@@ -376,10 +490,9 @@ pick_command() {
     # The shell shows a thumbnail grid that stays open across selections; Rofi
     # keeps the picker usable when it is not running.
     qs_picker && return 0
-    if [ ! -d "$WALLPAPER_DIR" ]; then
-        rofi -e "No wallpaper directory: $WALLPAPER_DIR" 2>/dev/null || true
-        warn "create $WALLPAPER_DIR and add an image"
-        return 0
+    if [ -r "$DEFAULT_WALLPAPER" ]; then
+        paths+=("$(absolute_path "$DEFAULT_WALLPAPER")")
+        labels+=("1 Padrão do Hyprveil")
     fi
     while IFS= read -r -d '' path; do
         paths+=("$path")
@@ -406,7 +519,7 @@ pick_command() {
     target=$(printf '%s\n' "${monitors[@]}" | rofi_menu target) || return 0
     if [ "$target" = "All monitors" ]; then
         target=
-    elif ! printf '%s\n' "${monitors[@]:1}" | grep -Fxq "$target"; then
+    elif ! printf '%s\n' "${monitors[@]:1}" | grep -Fx "$target" >/dev/null; then
         return 0
     fi
     fit=$(printf 'cover\ncontain\n' | rofi_menu fit) || return 0
@@ -419,7 +532,9 @@ shift 2>/dev/null || true
 case "$command" in
     pick) pick_command "$@" ;;
     apply) apply_command "$@" ;;
+    import) import_command "$@" ;;
     list) list_command "$@" ;;
+    start) start_command ;;
     restore) restore_command "$@" ;;
     -h|--help) usage ;;
     *) usage >&2; exit 2 ;;

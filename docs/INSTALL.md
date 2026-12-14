@@ -12,8 +12,10 @@ records package selections in `$XDG_STATE_HOME/hyprveil/package-sources.tsv`.
 
 For every package group, official Fedora repositories are selected first. If a
 required Hyprland-family package is absent, the installer explains the affected
-feature and offers `solopasha/hyprland`; it never enables that COPR without an
-explicit yes. SwayNC is similarly offered from `erikreider/SwayNotificationCenter`
+feature and offers `mineiro/hyprland` with the usual COPR confirmation. This
+branch uses the Hyprland 0.56.x configuration format. The installer selects a
+matching compositor package and checks the installed version before deploying
+the desktop configuration. SwayNC is similarly offered from `erikreider/SwayNotificationCenter`
 only after official repositories are probed. Refusing that COPR leaves repositories
 unchanged and installs Fedora's Mako package as the notification fallback.
 Optional packages without a source are reported with only their affected shortcut
@@ -24,6 +26,15 @@ not inferred from a Fedora version number.
 Before config deployment, `scripts/09-dependency-report.sh --preflight` lists
 required, optional, installed, available, and unavailable dependencies. A missing
 required dependency blocks the copy; missing optional dependencies do not.
+
+## Optional system boot theme
+
+Full install offers a separate boot-animation opt-in. The desktop's automatic
+`--yes` behavior does not select it. Its package group and privileged transaction
+are independent of user-config deployment. See [BOOT.md](BOOT.md) before applying;
+`./hyprveil boot` only previews, and `sudo ./hyprveil boot --install` applies it
+on supported conventional Fedora GRUB+BLS systems. This is the sole system boot
+exception to the managed-user-config scope.
 
 ## Validation checklist
 
@@ -48,7 +59,7 @@ Application theming:
 - [x] Qt app (e.g. pavucontrol if Qt, or run `qt6ct` itself): dark Fusion palette
       with red highlight — open qt6ct and check the preview
 - [x] New Kitty window drops you in zsh with the Starship prompt: red directory,
-      red `❯`, git branch shown inside a repo
+      accent-colored `$`, git branch shown inside a repo
 - [x] Typing shows gray ghost autosuggestions; invalid commands render red
       (syntax highlighting)
 

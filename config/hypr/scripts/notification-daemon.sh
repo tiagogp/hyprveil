@@ -6,6 +6,9 @@ set -uo pipefail
 
 STATE_HOME="${HYPRVEIL_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/hyprveil}"
 STATE_FILE="$STATE_HOME/notification-backend"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+QS_CONFIG="${HYPRVEIL_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}/quickshell/shell.qml"
+QS_BIN=$(command -v quickshell || command -v qs || true)
 
 backend() {
     local selected=
@@ -21,43 +24,35 @@ backend() {
     esac
 }
 
-# Quickshell ships TWO names for the same binary — `quickshell` and the short
-# `qs` — and an instance started as one is invisible to a check for the other.
-# Matching only `quickshell` meant `restart` left a `qs` instance alive, and
-# start_daemon then launched a second shell on top of it: two bars, two docks,
-# two notification servers racing for the bus name.
-QS_NAMES=(quickshell qs)
-
-qs_running() {
-    local name
-    command -v quickshell >/dev/null 2>&1 || command -v qs >/dev/null 2>&1 || return 1
-    for name in "${QS_NAMES[@]}"; do
-        pgrep -x "$name" >/dev/null 2>&1 && return 0
-    done
-    return 1
+qs_cli() {
+    [ -n "$QS_BIN" ] || return 1
+    env -u QS_CONFIG_NAME -u QS_MANIFEST "$QS_BIN" -p "$QS_CONFIG" "$@"
 }
 
-# There is no toolchain gate here: Quickshell reads QML directly, so it has
-# nothing to compile before it can start.
-#
-# No -c: the shell is deployed flat at ~/.config/quickshell/shell.qml, which is
-# Quickshell's default config path, so both the launch and the IPC target the
-# default instance.
+qs_running() {
+    qs_cli list --json 2>/dev/null | jq -e 'length > 0' >/dev/null 2>&1
+}
+
 qs_ipc() {
-    command -v qs >/dev/null 2>&1 || return 1
-    qs ipc call "$@" >/dev/null 2>&1
+    qs_cli ipc call "$@" >/dev/null 2>&1
 }
 
 stop_daemons() {
     # A nested validation shell has an isolated D-Bus but shares the host process
     # namespace. Never let it kill notification daemons in the parent session.
     [ "${HYPRVEIL_NESTED_SESSION:-0}" != 1 ] || return 0
-    local name
-    # Both names, or restart orphans the instance it failed to match. See
-    # QS_NAMES.
-    for name in "${QS_NAMES[@]}"; do
-        pkill -x "$name" 2>/dev/null || true
-    done
+    local ids id
+    # The list is scoped to Hyprveil's file and to this Wayland display.
+    ids=$(qs_cli list --json 2>/dev/null | jq -r '.[].id' 2>/dev/null) || ids=
+    if [ -n "$ids" ]; then
+        while IFS= read -r id; do
+            env -u QS_CONFIG_NAME -u QS_CONFIG_PATH -u QS_MANIFEST "$QS_BIN" kill --id "$id" >/dev/null 2>&1 || true
+        done <<<"$ids"
+        for _ in {1..20}; do
+            qs_running || break
+            sleep 0.05
+        done
+    fi
     pkill -x swaync 2>/dev/null || true
     pkill -x mako 2>/dev/null || true
 }
@@ -71,7 +66,11 @@ start_daemon() {
             pkill -x mako 2>/dev/null || true
             qs_running && return 0
         fi
-        if command -v quickshell >/dev/null 2>&1; then
+        if [ -n "$QS_BIN" ]; then
+            "$SCRIPT_DIR/dock-manager.sh" list >/dev/null || true
+            if [ -z "${QT_QUICK_BACKEND:-}" ] && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
+                export QT_QUICK_BACKEND=software
+            fi
             # Every accent derivation rewrites Accent.qml, and every wallpaper
             # change derives an accent - so Quickshell's built-in reload toast
             # fired on each wallpaper click, announcing an internal mechanism as
@@ -79,9 +78,9 @@ start_daemon() {
             # reload record, including failures.
             export QS_NO_RELOAD_POPUP=1
             if [ "${HYPRVEIL_NESTED_SESSION:-0}" = 1 ]; then
-                exec quickshell
+                exec env -u QS_CONFIG_NAME -u QS_MANIFEST "$QS_BIN" -p "$QS_CONFIG"
             fi
-            exec quickshell --daemonize
+            exec env -u QS_CONFIG_NAME -u QS_MANIFEST "$QS_BIN" -p "$QS_CONFIG" --daemonize
         fi
         # Leaving the session with no notifications at all is the worst outcome,
         # so demote to the first fallback that is actually installed rather than
@@ -141,8 +140,9 @@ case "${1:-start}" in
         esac
         ;;
     backend) backend ;;
+    ipc) shift; qs_cli ipc call "$@" ;;
     *)
-        printf 'Usage: %s start|stop|restart|toggle|dnd|backend\n' "$0" >&2
+        printf 'Usage: %s start|stop|restart|toggle|dnd|backend|ipc\n' "$0" >&2
         exit 2
         ;;
 esac

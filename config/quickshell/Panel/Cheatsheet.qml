@@ -70,6 +70,7 @@ Scope {
     // two it commits nothing — the only exits are Escape, the scrim, and the
     // close button.
     PanelWindow {
+        screen: Displays.popupScreen
         id: win
         visible: root.open
         anchors { top: true; bottom: true; left: true; right: true }

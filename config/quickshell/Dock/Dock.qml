@@ -54,59 +54,66 @@ PanelWindow {
 
     mask: Region { item: dockSurface }
 
-    // Pinned apps first in their saved order, then anything else running on ANY
-    // workspace. A pinned app that is also running appears once, as the pinned
-    // entry — matching the old jq program's unique_by on the class.
-    readonly property var items: {
-        const out = [];
-        const seen = new Set();
-
-        for (const pin of Pins.pins) {
-            const id = pin.app_id.toLowerCase();
-            const desktopId = pin.desktop_id || Compositor.desktopIdForApp(id);
-            seen.add(id);
-            // Every window of the class, not just one — see Compositor.
-            // toplevelsForClass and WindowPicker.qml for what a second window
-            // does to the tile.
-            const wins = Compositor.toplevelsForClass(pin.app_id);
-            out.push({
-                appId: pin.app_id,
-                desktopId: desktopId,
-                toplevel: wins[0] ?? null,
-                toplevels: wins,
-                pinned: true
-            });
-        }
-
+    // Pinned delegates use their own stable model, so opening a window only
+    // updates that tile's running state and never reloads the pinned icons.
+    readonly property var runningApps: {
+        const apps = [];
+        const seen = new Set(Pins.pins.map(pin => pin.app_id.toLowerCase()));
         for (const t of Hyprland.toplevels.values) {
             const cls = (t.lastIpcObject?.class ?? "").toLowerCase();
             if (!cls || seen.has(cls)) continue;
-            // Not filtered to the focused workspace: a window open on another
-            // one is still worth a tile, because clicking it is how you get
-            // there.
             seen.add(cls);
-            const wins = Compositor.toplevelsForClass(cls);
-            out.push({
-                appId: cls,
-                desktopId: Compositor.desktopIdForApp(cls),
-                toplevel: wins[0] ?? null,
-                toplevels: wins,
-                pinned: false
-            });
+            apps.push(cls);
         }
-        return out;
+        return apps;
+    }
+
+    component AppTile: DockTile {
+        id: appTile
+        property int pinIndex: -1
+        readonly property var windows: Compositor.toplevelsForClass(appId)
+        readonly property var firstWindow: windows[0] ?? null
+
+        entry: DesktopEntries.byId(desktopId) ?? DesktopEntries.byId(appId)
+        tooltip: entry?.name ?? appId
+        running: firstWindow !== null
+        windowCount: windows.length
+        active: firstWindow !== null && Hyprland.activeToplevel?.address === firstWindow.address
+        draggable: pinIndex >= 0
+
+        onActivated: {
+            if (windows.length > 1) picker.visible = !picker.visible;
+            else if (firstWindow) Compositor.dispatchTo("focuswindow", firstWindow);
+            else if (entry) entry.execute();
+            else if (desktopId) Quickshell.execDetached(["gtk-launch", desktopId]);
+        }
+        onClosed: Compositor.dispatchTo("closewindow", firstWindow)
+        onUnpinned: if (pinIndex >= 0) Quickshell.execDetached([
+            Quickshell.env("HOME") + "/.config/hypr/scripts/dock-manager.sh", "remove", appId
+        ])
+        onDragStarted: dock.beginDrag(pinIndex)
+        onDragMoved: dx => dock.updateDrag(dx)
+        onDragEnded: dock.commitDrag(appTile)
+        onDragCanceled: dock.cancelDrag()
+
+        WindowPicker {
+            id: picker
+            target: appTile
+            toplevels: appTile.windows
+            onPicked: toplevel => Compositor.dispatchTo("focuswindow", toplevel)
+        }
     }
 
     // ---------------------------------------------------------------------
     // Long-press reordering.
     //
-    // Only the pinned prefix of `items` participates, and it is a contiguous
+    // Only the pinned model participates, and it is a contiguous
     // run starting at 0, so the whole thing is index arithmetic: a tile that has
     // travelled one slot's width has moved one position. That avoids mapping
     // pointer coordinates between the tile, the row, and the window on every
     // mouse move, and it stays correct whatever the row is centred on.
     //
-    // The model is deliberately NOT reordered live. `items` is a plain JS array,
+    // The pin model is only reordered on release. It is a plain JS array,
     // so a Repeater rebuilds every delegate when it changes — which would
     // destroy the tile mid-drag, taking the mouse grab with it. The indicator
     // shows the destination instead, and the model updates once on release.
@@ -172,7 +179,7 @@ PanelWindow {
                 NumberAnimation {
                     duration: Motion.duration(Tokens.dur2h)
                     easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeStandard
+                    easing.bezierCurve: Tokens.easeEffect
                 }
             }
         }
@@ -216,71 +223,24 @@ PanelWindow {
 
                 Repeater {
                     id: pinTiles
-                    model: dock.items
+                    model: Pins.pins
 
-                    DockTile {
+                    AppTile {
                         required property var modelData
                         required property int index
-                        readonly property string resolvedDesktopId:
-                            modelData.desktopId || Compositor.desktopIdForApp(modelData.appId)
+                        pinIndex: index
+                        appId: modelData.app_id
+                        desktopId: modelData.desktop_id || Compositor.desktopIdForApp(appId)
+                    }
+                }
 
-                        entry: DesktopEntries.byId(resolvedDesktopId)
-                               ?? DesktopEntries.byId(modelData.appId)
-                        appId: modelData.appId
-                        desktopId: resolvedDesktopId
-                        tooltip: entry?.name ?? modelData.appId
-                        running: modelData.toplevel !== null
-                        windowCount: modelData.toplevels?.length ?? 0
-                        // The toplevel check is not redundant: at cold start
-                        // activeToplevel is null, and comparing two optional-chained
-                        // nulls yields undefined === undefined, which lit up every
-                        // pinned-but-not-running tile as focused.
-                        active: modelData.toplevel !== null
-                                && Hyprland.activeToplevel?.address === modelData.toplevel.address
+                Repeater {
+                    model: dock.runningApps
 
-                        // A pinned app that is not running launches; a single
-                        // running window focuses; two or more open the picker
-                        // instead of silently picking the first one Hyprland
-                        // happened to report. focuswindow follows the window to
-                        // whatever workspace it is on, which is what makes an
-                        // off-workspace tile a way to switch pages rather than a
-                        // dead entry. Middle closes, right unpins — same verbs the
-                        // Waybar dock bound, minus the three-way shell dispatch.
-                        onActivated: {
-                            if ((modelData.toplevels?.length ?? 0) > 1) {
-                                picker.toplevels = modelData.toplevels;
-                                picker.visible = !picker.visible;
-                            } else if (modelData.toplevel) {
-                                Compositor.dispatchTo("focuswindow", modelData.toplevel);
-                            } else if (entry) {
-                                entry.execute();
-                            } else if (modelData.desktopId) {
-                                // Same reason the tile falls back for its icon: with
-                                // no entry there is nothing to execute(), and a
-                                // pinned app that does nothing on click is a dead
-                                // tile. gtk-launch takes the desktop id directly.
-                                Quickshell.execDetached(["gtk-launch", modelData.desktopId]);
-                            }
-                        }
-
-                        WindowPicker {
-                            id: picker
-                            target: parent
-                            onPicked: toplevel => Compositor.dispatchTo("focuswindow", toplevel)
-                        }
-                        onClosed: Compositor.dispatchTo("closewindow", modelData.toplevel)
-                        onUnpinned: if (modelData.pinned)
-                            Quickshell.execDetached([
-                                Quickshell.env("HOME") + "/.config/hypr/scripts/dock-manager.sh",
-                                "remove", modelData.appId])
-
-                        // A running window that is not pinned has no stored
-                        // position, so there is nothing a drop could write.
-                        draggable: modelData.pinned
-                        onDragStarted: dock.beginDrag(index)
-                        onDragMoved: dx => dock.updateDrag(dx)
-                        onDragEnded: dock.commitDrag(modelData)
-                        onDragCanceled: dock.cancelDrag()
+                    AppTile {
+                        required property string modelData
+                        appId: modelData
+                        desktopId: Compositor.desktopIdForApp(appId)
                     }
                 }
 
