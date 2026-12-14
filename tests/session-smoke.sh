@@ -19,12 +19,21 @@ printf reduced > "$HYPRVEIL_STATE_HOME/motion-profile"
 rm "$HYPRVEIL_STATE_HOME/motion-profile"
 [ -z "$("$INTRO")" ] || fail "reduced introduction repeated after a reload"
 [ -z "$(XDG_RUNTIME_DIR='' "$INTRO")" ] || fail "introduction wrote state without a runtime directory"
-# Parallel hot reloads must claim the same marker atomically.
-export HYPRLAND_INSTANCE_SIGNATURE=concurrent-test-session
-"$INTRO" > "$TMP/first" & first=$!
-"$INTRO" > "$TMP/second" & second=$!
-wait "$first"; wait "$second"
-[ "$(cat "$TMP/first" "$TMP/second")" = welcome ] || fail "concurrent reloads repeated the introduction"
+# Stress fresh claims instead of depending on one lucky two-process race.
+# An introduction is allowed exactly once even on runners with a broken
+# concurrent mkdir exit status; flock must serialize the marker creation.
+for round in {1..10}; do
+    export HYPRLAND_INSTANCE_SIGNATURE="concurrent-test-session-$round"
+    pids=()
+    for worker in {1..8}; do
+        "$INTRO" > "$TMP/concurrent-$round-$worker" &
+        pids+=("$!")
+    done
+    for pid in "${pids[@]}"; do wait "$pid"; done
+    output=$(cat "$TMP/concurrent-$round-"*)
+    [ "$output" = welcome ] || fail "concurrent round $round expected one introduction, got: $output"
+    [ -z "$("$INTRO")" ] || fail "hot reload repeated after concurrent round $round"
+done
 printf 'OK: session introduction is once per compositor, reduced-motion aware and atomic\n'
 
 export HYPRVEIL_QS_BIN="$TMP/qs" HYPRVEIL_ROFI_BIN="$TMP/rofi"
