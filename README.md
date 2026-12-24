@@ -2,31 +2,55 @@
 
 [![quality](https://github.com/tiagogp/hyprveil/actions/workflows/quality.yml/badge.svg)](https://github.com/tiagogp/hyprveil/actions/workflows/quality.yml)
 
-Hyprveil is a reusable Fedora Hyprland desktop template with a dark glass visual
-system, a Quickshell-based shell, wallpaper-aware accents, persistent hardware
-profiles, and a cautious installer that backs up managed configuration before
-replacing it.
+A Fedora + Hyprland desktop that behaves like one system: the bar, dock, menus,
+settings, notifications, lock, login and even the boot screen share the same dark
+glass and take their accent color from your wallpaper.
 
-The default desktop is Quickshell QML: it draws the floating top bar, bottom dock,
-Quick Settings, notification popups/history, wallpaper picker, keybind cheatsheet,
-and lock screen. Waybar remains in the repository as a legacy/fallback bar, while
-SwayNC and Mako are notification-only fallbacks for systems that do not run the
-Quickshell notification backend.
+![Desktop with the bar, the dock and a terminal](docs/images/desktop.webp)
+
+The interface is in Brazilian Portuguese; the documentation is in English.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Desktop: bar and dock](docs/images/desktop.png) Desktop — bar, dock, wallpaper-derived crimson accent | ![Launcher](docs/images/launcher.png) Launcher — rofi, centered, accent selection |
-| ![Wallpaper picker](docs/images/wallpaper-picker.png) Wallpaper picker — per-monitor fit, live accent preview | ![Keybind cheatsheet](docs/images/cheatsheet.png) Keybind cheatsheet — searchable, grouped by category |
+| ![Launcher](docs/images/launcher.webp) **Launcher**: apps, open windows and actions | ![Panel](docs/images/panel.webp) **Panel**: connections, sound, system load and music |
+| ![Notifications](docs/images/notifications.webp) **Notifications**: history, read marks, delete one or all | ![Settings](docs/images/settings.webp) **Settings**: ten pages, with search |
+| ![Wallpapers](docs/images/wallpaper-picker.webp) **Wallpapers**: preview before applying | ![Shortcuts](docs/images/cheatsheet.webp) **Shortcuts**: searchable by key or action |
+| ![Lock screen](docs/images/lock.webp) **Lock**: the login screen looks the same | ![Power](docs/images/power.webp) **Power**: lock, suspend, log out, restart, shut down |
 
-Accents are wallpaper-derived, not fixed — the same shell re-themed from a blue
-wallpaper:
+Change the wallpaper and the accent follows:
 
-![Desktop re-themed from a blue wallpaper](docs/images/desktop-accent.png)
+![The same desktop with a blue wallpaper](docs/images/desktop-accent.webp)
 
-*(Lock screen, notification, and power menu screenshots are still pending — see
-[CONTRIBUTING.md](CONTRIBUTING.md#screenshots) if you'd like to contribute a set.)*
+The optional boot animation:
+
+![The Hyprveil mark in dots, moving like cloth](docs/images/boot.gif)
+
+## What you get
+
+- **A shell in Quickshell**: top bar with workspaces, music and app icons (tray),
+  dock, launcher, window overview, calendar, and volume and brightness feedback.
+- **Real settings** (`SUPER+I`): Wi-Fi with password and hidden networks,
+  Bluetooth pairing, sound, monitors with automatic undo, keyboard and mouse,
+  appearance, bar and dock, notifications and power.
+- **Adjustable glass**: blur in four levels and an optional dither with strength
+  and dot size, set apart for the bar and dock.
+- **Sharp text**: one choice of rendering for GTK, Qt, X11 and Flatpak apps.
+- **Themes for the rest**: Kitty, Starship, Rofi, GTK 3/4 and Qt 5/6, with Geist and
+  JetBrains Mono.
+- **Care with your files**: backups before replacing anything, your own lines in
+  `local.conf` kept, and `reduced` motion for those who prefer it.
+
+The main shortcuts; the shortcuts window lists them all:
+
+| Keys | Action |
+|---|---|
+| `SUPER+Enter` | Terminal |
+| `SUPER+Space` | Launcher |
+| `SUPER+Tab` | Window overview |
+| `SUPER+I` | Settings |
+| `SUPER+N` | Panel |
 
 ## Requirements
 
@@ -48,14 +72,13 @@ wallpaper:
 ## Install
 
 ```bash
-chmod +x scripts/*.sh
+git clone https://github.com/tiagogp/hyprveil.git
+cd hyprveil
 ./install.sh
 ```
 
-The installer probes enabled Fedora repositories first, offers COPR fallbacks only
-when needed, records package-source choices, preserves state under
-`$XDG_STATE_HOME/hyprveil`, and creates timestamped backups before replacing
-Hyprveil-managed config trees. It is safe to rerun.
+The installer looks in the enabled Fedora repositories first, offers COPR only when
+needed, and backs up the configuration it replaces. It is safe to run again.
 
 Important warnings:
 
@@ -67,34 +90,23 @@ Important warnings:
   boot opt-in also changes Plymouth and one initramfs image. Read [docs/INSTALL.md](docs/INSTALL.md) and [docs/RECOVERY.md](docs/RECOVERY.md)
   before installing on a daily-driver machine.
 
-## Optional boot animation
+## Optional: boot animation and login screen
 
-The Full install flow offers a separate Ateliê Plymouth boot theme with the
-Hyprveil logo. Preview with `./hyprveil boot`; apply explicitly using
-`sudo ./hyprveil boot --install` after installing its prerequisites. It targets
-conventional Fedora 43/44 GRUB+BLS systems, makes a verified recovery snapshot and
-rebuilds one kernel image. See [boot installation and recovery](docs/BOOT.md)
-for supported layouts, restore commands and the real-VM validation requirement.
+Neither is installed unless you ask, because both change parts of the system
+outside your home folder. Each keeps a copy of what it replaces.
 
-## Features
+```bash
+sudo ./hyprveil boot --preview    # what would change
+sudo ./hyprveil boot --install    # animation while Linux starts and shuts down
+sudo ./hyprveil boot --restore    # back to the previous one
 
-- Hyprland configuration split into focused files for monitors, appearance,
-  animations, window rules, keybindings, autostart, idle, lock, and hardware
-  profiles.
-- Quickshell shell with a glass top bar, workspace controls, focused-window title,
-  MPRIS media controls, status cluster, dock, Quick Settings, notifications,
-  wallpaper picker, cheatsheet, and lock screen.
-- Backend-aware notification launcher with Quickshell as the default and SwayNC or
-  Mako as selected fallbacks.
-- Wallpaper state and per-monitor fit restored through Hyprpaper IPC.
-- Standard/reduced motion profiles and a global animation toggle.
-- Wallpaper-derived accent rendering for Hyprland, Quickshell, Kitty, Rofi,
-  wlogout, GTK, Qt, SwayNC, and Mako templates, plus a handful of curated
-  accent presets for picking a look without a wallpaper (`accent.sh preset`).
-- GTK 3/4, Qt 5/6, Kitty, Rofi, wlogout, Papirus, Bibata, Geist, Fira Code, and
-  Starship theming.
-- Lightweight non-session quality gate for syntax, config parsing, docs links,
-  lock fallback behavior, palette drift, QML loading, and benchmark metadata.
+./hyprveil login                  # what would change
+sudo ./hyprveil login --install   # login screen in the same style
+sudo ./hyprveil login --restore
+```
+
+The boot theme supports Fedora 43 and 44 with GRUB and rebuilds one kernel image.
+See [docs/BOOT.md](docs/BOOT.md) and [docs/LOGIN.md](docs/LOGIN.md).
 
 ## Documentation
 
@@ -103,9 +115,12 @@ The docs are intentionally small:
 - [docs/TEMPLATE.md](docs/TEMPLATE.md): what to edit after cloning, generated
   files, state, and safe customization flow.
 - [docs/INSTALL.md](docs/INSTALL.md): installer behavior, reruns, and backups.
+- [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): the rules for corners, sizes,
+  layers, color and motion.
 - [docs/CONFIGURATION.md](docs/CONFIGURATION.md): managed files, state, tokens,
   accents, keybindings, and optional dependencies.
 - [docs/BOOT.md](docs/BOOT.md): optional Plymouth theme, guarded installation and boot recovery.
+- [docs/LOGIN.md](docs/LOGIN.md): optional login screen, fallbacks and restore.
 - [docs/HARDWARE.md](docs/HARDWARE.md): desktop/laptop and GPU profiles.
 - [docs/QUICK-SETTINGS.md](docs/QUICK-SETTINGS.md): panel controls and cheatsheet.
 - [docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md](docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md):

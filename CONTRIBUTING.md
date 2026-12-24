@@ -56,17 +56,13 @@ Edit `config/hypr/keybindings.conf` directly. The on-screen cheatsheet
 
 ## Screenshots
 
-The README's Screenshots section references `docs/images/desktop.png`,
-`desktop-accent.png`, `launcher.png`, `wallpaper-picker.png`, and
-`cheatsheet.png`. Still missing a lock screen, a notification, and a power
-menu shot — those are welcome additions. If you're contributing a set:
+The README uses the images in `docs/images/`. When the interface changes, replace
+the affected ones, keeping their names:
 
-- Capture at the same resolution for all shots (a full-screen shot, not a
-  cropped window) with the default wallpaper and default (`crimson`) accent,
-  unless you're specifically illustrating theming (as `desktop-accent.png`
-  does).
-- Hide the cursor and any personal window content (browser tabs, file names).
-- PNG, no compression artifacts from re-encoding through a lossy step.
+- Full screen at 1920x1080, with the default wallpaper and accent, except
+  `desktop-accent.webp`, which shows another wallpaper.
+- Hide the cursor, your name and any personal window content.
+- WebP at quality 90 keeps each file near 100 KB.
 
 ## Pull request checklist
 
