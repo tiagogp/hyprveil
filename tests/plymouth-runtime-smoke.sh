@@ -62,7 +62,8 @@ wait "$request" || true
 request=
 # A text fallback must never count as a successful graphical plugin test.
 grep -E 'opened renderer plugin .*renderers/x11\.so' "$TMP/debug.log" >/dev/null || fail 'X11 renderer was not opened.'
-grep -F "Using '/usr/share/plymouth/themes/hyprveil-atelie' as working directory" "$TMP/debug.log" >/dev/null || fail 'Native Ateliê plugin was not created.'
+grep -F "Loading boot splash theme '/usr/share/plymouth/themes//hyprveil-atelie/hyprveil-atelie.plymouth'" "$TMP/debug.log" >/dev/null || fail 'The Ateliê theme was not loaded.'
+grep -F 'executing script file' "$TMP/debug.log" >/dev/null || fail 'The theme script did not run.'
 grep -F 'starting boot animation' "$TMP/debug.log" >/dev/null || fail 'Theme failed to start its native view.'
 # A mistake in the theme's script is only a message to Plymouth, which then shows nothing.
 ! grep -hE 'Parser error|Unrecognized|Error opening' "$TMP/debug.log" "$TMP/daemon.log" || fail 'The theme script has errors.'
