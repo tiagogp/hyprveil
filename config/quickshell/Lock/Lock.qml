@@ -371,7 +371,7 @@ Scope {
                         Layout.topMargin: Tokens.spacing3
                         text: User.name
                         textFormat: Text.PlainText
-                        font.family: Tokens.fontUi
+                        font.family: Tokens.fontTitle
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightSemibold
                         color: Tokens.text

@@ -22,6 +22,8 @@ defaults() {
         bar: { workspacesMode: "dynamic", layout: "islands" },
         dock: { autohide: false, preload: true },
         lock: { wallpaperPath: "" },
+        # Whether the veils move; other wallpapers never do.
+        wallpaper: { live: true },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,

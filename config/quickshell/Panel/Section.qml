@@ -69,7 +69,7 @@ Surface {
                 Layout.alignment: Qt.AlignVCenter
                 text: root.title
                 elide: Text.ElideRight
-                font.family: Tokens.fontUi
+                font.family: Tokens.fontTitle
                 font.pixelSize: Tokens.textMd
                 font.weight: Tokens.weightSemibold
                 color: Tokens.text

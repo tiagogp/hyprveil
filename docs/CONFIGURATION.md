@@ -31,8 +31,8 @@ hand: they are generated from the single source of truth by `accent.sh render`
 
 ### Ateliê desktop
 
-The default shell uses graphite frosted surfaces, Geist UI text, JetBrains Mono
-for code, and compact padding. Hyprland owns the blur (size 8, two passes);
+The default shell uses graphite frosted surfaces, JetBrains Mono text, Funnel
+Display titles, and compact padding. Hyprland owns the blur (size 8, two passes);
 inner cards do not allocate their own shadow textures. Kitty keeps its text
 opaque over a background opacity of 0.74 and 12/16px window padding.
 
@@ -138,6 +138,15 @@ signature; hot reloads do not repeat it and reduced motion suppresses it.
 This signature is drawn after the compositor starts, rather than during firmware
 or kernel boot. The separate optional [Plymouth boot theme](BOOT.md) covers the
 initramfs stage before login.
+
+### Living veils
+
+The picker offers four veils (Terracota, Maré, Musgo, Orquídea): folds of light in
+ordered dots that move slowly and follow the pointer. Each is also a still picture in
+`~/.config/hypr/wallpapers`, which is what shows without a GPU, on the login screen and
+with movement off. **Movimento** in the picker (`wallpaper.live`) keeps a veil still. It
+also stops on battery, in calm mode, with reduced motion and under a fullscreen window.
+The lock and the resting screen show the same veil, darkened.
 
 In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
 The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.

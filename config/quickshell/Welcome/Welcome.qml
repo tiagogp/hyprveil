@@ -53,7 +53,7 @@ Scope {
                 Text {
                     renderType: Text.CurveRendering
                     text: "hyprveil"
-                    font.family: Tokens.fontUi
+                    font.family: Tokens.fontTitle
                     font.pixelSize: Tokens.textLg
                     font.weight: Tokens.weightSemibold
                     color: Tokens.text

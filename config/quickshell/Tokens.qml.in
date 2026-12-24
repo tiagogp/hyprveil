@@ -44,6 +44,8 @@ Singleton {
     // ---------------------------------------------------------------------
     // Type
     // ---------------------------------------------------------------------
+    // Titles and the big clock.
+    readonly property string fontTitle:   "@font-title@"
     readonly property string fontUi:      "@font-ui@"
     readonly property string fontUiIcons: "@font-ui-icons@"
     readonly property string fontMono:    "@font-mono@"

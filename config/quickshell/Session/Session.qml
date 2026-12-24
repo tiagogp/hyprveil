@@ -183,7 +183,7 @@ Scope {
                             textFormat: Text.PlainText
                             text: root.actions[root.confirming]?.ask ?? User.name
                             elide: Text.ElideRight
-                            font.family: Tokens.fontUi
+                            font.family: Tokens.fontTitle
                             font.pixelSize: Tokens.textXl
                             font.weight: Tokens.weightSemibold
                             color: Tokens.text

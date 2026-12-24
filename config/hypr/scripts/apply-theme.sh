@@ -18,8 +18,8 @@ if command -v gsettings >/dev/null; then
     gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
     gsettings set org.gnome.desktop.interface cursor-theme "$CURSOR_THEME"
     gsettings set org.gnome.desktop.interface cursor-size "$CURSOR_SIZE"
-    gsettings set org.gnome.desktop.interface font-name 'Geist 11'
-    gsettings set org.gnome.desktop.interface document-font-name 'Geist 11'
+    gsettings set org.gnome.desktop.interface font-name 'JetBrains Mono 10'
+    gsettings set org.gnome.desktop.interface document-font-name 'JetBrains Mono 10'
     gsettings set org.gnome.desktop.interface monospace-font-name 'JetBrains Mono 11'
 fi
 

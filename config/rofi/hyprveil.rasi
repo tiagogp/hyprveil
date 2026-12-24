@@ -50,7 +50,7 @@ textbox-prompt-icon {
 }
 
 entry {
-    font: "Geist 15";
+    font: "JetBrains Mono 15";
     placeholder: "Search";
     placeholder-color: @dim;
     text-color: @text;

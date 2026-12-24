@@ -204,9 +204,9 @@ Scope {
                         Layout.alignment: Qt.AlignVCenter
                         text: root.viewTitle
                         elide: Text.ElideRight
-                        font.family: Tokens.fontUi
+                        font.family: Tokens.fontTitle
                         font.pixelSize: Tokens.textXl
-                        font.weight: Tokens.weightBold
+                        font.weight: Tokens.weightSemibold
                         color: Tokens.text
                     }
 
@@ -234,7 +234,7 @@ Scope {
                             textFormat: Text.PlainText
                             text: User.name
                             elide: Text.ElideRight
-                            font.family: Tokens.fontUi
+                            font.family: Tokens.fontTitle
                             font.pixelSize: Tokens.textLg
                             font.weight: Tokens.weightSemibold
                             color: Tokens.text

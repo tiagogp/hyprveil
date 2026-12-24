@@ -19,6 +19,9 @@ clones pull these changes in.
 
 ### Changed
 
+- Four living veils in the wallpaper picker, also behind the lock and resting screens.
+- Titles use Funnel Display and the interface text JetBrains Mono.
+- In VMware the shell draws with Mesa on the processor, so every effect shows.
 - New installs start with strong blur, 80% opacity and the dither at 45%.
 - The focused window has a full-strength 2px border and more solid glass (90%
   against 80% in the terminal), and other windows step back slightly.

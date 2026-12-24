@@ -44,7 +44,9 @@ Singleton {
     // ---------------------------------------------------------------------
     // Type
     // ---------------------------------------------------------------------
-    readonly property string fontUi:      "Geist"
+    // Titles and the big clock.
+    readonly property string fontTitle:   "Funnel Display"
+    readonly property string fontUi:      "JetBrains Mono"
     readonly property string fontUiIcons: "Symbols Nerd Font"
     readonly property string fontMono:    "JetBrains Mono"
 

@@ -55,7 +55,7 @@ Shell:
 Application theming:
 - [x] Cursor is Bibata (black, rounded) everywhere, including over app windows
 - [x] GTK app (e.g. nautilus): dark surfaces, **red** selection/accent instead of
-      blue, red folder icons, Geist as UI font
+      blue, red folder icons, JetBrains Mono as UI font
 - [x] Qt app (e.g. pavucontrol if Qt, or run `qt6ct` itself): dark Fusion palette
       with red highlight — open qt6ct and check the preview
 - [x] New Kitty window drops you in zsh with the two-line Starship prompt:

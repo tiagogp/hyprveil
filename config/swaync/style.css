@@ -18,7 +18,7 @@
 @define-color warning #c29a5e;
 
 * {
-  font-family: "Geist", "Symbols Nerd Font", sans-serif;
+  font-family: "JetBrains Mono", "Symbols Nerd Font", sans-serif;
   color: @text;
 }
 

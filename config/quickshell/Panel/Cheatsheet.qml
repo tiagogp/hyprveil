@@ -146,9 +146,9 @@ Scope {
                         Text {
                             renderType: Text.CurveRendering
                             text: root.section || "Atalhos do teclado"
-                            font.family: Tokens.fontUi
+                            font.family: Tokens.fontTitle
                             font.pixelSize: Tokens.textXl
-                            font.weight: Tokens.weightBold
+                            font.weight: Tokens.weightSemibold
                             color: Tokens.text
                         }
                         Item { Layout.fillWidth: true }

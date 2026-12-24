@@ -153,6 +153,7 @@ for test in tests/lock-smoke.sh \
             tests/login-theme-smoke.sh \
             tests/personal-apps-smoke.sh \
             tests/settings-smoke.sh \
+            tests/veil-smoke.sh \
             tests/hypr-settings-smoke.sh \
             tests/font-rendering-smoke.sh \
             tests/glass-smoke.sh \

@@ -90,10 +90,11 @@ hv_install_group required "Waybar helper and desktop-entry dock runtime" - jq ut
 hv_install_group optional "screenshots, clipboard, media, brightness, and OCR" - \
     grim slurp cliphist wl-clipboard playerctl brightnessctl btop rofimoji tesseract ImageMagick
 
-hv_section "Fonts: Geist and Nerd Font symbols (user-local)"
+hv_section "Fonts: Funnel Display, Geist and Nerd Font symbols (user-local)"
 if hv_confirm "Download and install the user-local fonts?"; then
     FONTDIR="$HOME/.local/share/fonts"
-    mkdir -p "$FONTDIR"
+    mkdir -p "$FONTDIR/hyprveil"
+    cp "$REPO/assets/fonts/"FunnelDisplay* "$FONTDIR/hyprveil/"
     TMP=$(mktemp -d)
     trap 'rm -rf "$TMP"' EXIT
 
@@ -110,7 +111,7 @@ if hv_confirm "Download and install the user-local fonts?"; then
             hv_warn "Geist archive layout changed; see https://vercel.com/font"
         fi
     else
-        hv_warn "Geist download failed; the desktop will use its fallback UI font"
+        hv_warn "Geist download failed; web pages will use the distribution sans-serif"
     fi
     if curl -fL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.zip" -o "$TMP/nerd.zip"; then
         mkdir -p "$TMP/nerd-symbols"

@@ -21,6 +21,7 @@ ModalCard 1.0 ModalCard.qml
 Clip 1.0 Clip.qml
 Avatar 1.0 Avatar.qml
 Backdrop 1.0 Backdrop.qml
+Veil 1.0 Veil.qml
 BootIntro 1.0 BootIntro.qml
 BigClock 1.0 BigClock.qml
 PasswordField 1.0 PasswordField.qml

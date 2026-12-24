@@ -307,7 +307,7 @@ ShellRoot {
                         Layout.topMargin: Tokens.spacing3
                         text: root.user?.name ?? ""
                         textFormat: Text.PlainText
-                        font.family: Tokens.fontUi
+                        font.family: Tokens.fontTitle
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightSemibold
                         color: Tokens.text

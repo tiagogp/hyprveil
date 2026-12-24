@@ -74,7 +74,7 @@ as_person() { if [ "$EUID" -eq 0 ]; then runuser -u "$PERSON" -- env HOME="$PERS
 copy_fonts() { # the interface fonts may live in a home folder the greeter cannot read
     local family file
     mkdir -p "$1"
-    for family in Geist 'Symbols Nerd Font'; do
+    for family in 'Funnel Display' 'JetBrains Mono' 'Symbols Nerd Font'; do
         while IFS= read -r file; do
             case "$file" in /usr/share/fonts/*) ;; *) as_person cat "$file" > "$1/$(basename "$file")" ;; esac
         done < <(as_person fc-list "$family" file | sed 's/: *$//')

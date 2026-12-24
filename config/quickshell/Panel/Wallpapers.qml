@@ -43,6 +43,7 @@ Scope {
         ? (Settings.lock.wallpaperPath || fallback.path || "")
         : (monitorWallpapers[target]?.path ?? fallback.path ?? "")
     readonly property string previewPath: selected || activePath
+    readonly property var previewVeil: Veils.at(previewPath)
     readonly property string activeFit: monitorWallpapers[target]?.fit ?? fallback.fit ?? "cover"
     readonly property bool lockFollows: (Settings.data.lock?.wallpaperPath ?? "") === ""
     // Something to apply: another image, or the same one framed differently.
@@ -56,6 +57,8 @@ Scope {
     }
 
     function imageName(path: string): string {
+        const veil = Veils.at(path);
+        if (veil) return veil.name;
         return path === root.bundled ? "Padrão do Hyprveil" : path.split("/").pop().replace(/\.[^.]+$/, "");
     }
 
@@ -82,7 +85,7 @@ Scope {
                     root.bundled = c.bundled ?? "";
                     root.accentAuto = c.accentAuto === true;
                     const newImages = Array.from(new Set([
-                        root.activePath, root.bundled, root.fallback.path ?? "",
+                        root.activePath, ...(c.veils ?? []), root.bundled, root.fallback.path ?? "",
                         Settings.lock.wallpaperPath ?? "",
                         ...Object.values(root.monitorWallpapers).map(selection => selection.path),
                         ...(c.images ?? [])
@@ -268,9 +271,9 @@ Scope {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: "Papéis de parede"
-                        font.family: Tokens.fontUi
+                        font.family: Tokens.fontTitle
                         font.pixelSize: Tokens.textXl
-                        font.weight: Tokens.weightBold
+                        font.weight: Tokens.weightSemibold
                         color: Tokens.text
                     }
                     Button {
@@ -310,6 +313,16 @@ Scope {
                             fillMode: root.purpose === "desktop" && root.fit === "contain"
                                 ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                         }
+                        Loader {
+                            anchors.fill: parent
+                            active: root.previewVeil !== null && root.open
+                            sourceComponent: Veil {
+                                accent: root.previewVeil?.accent ?? "black"
+                                deep: root.previewVeil?.deep ?? "black"
+                                dot: 2
+                                running: Veils.moving
+                            }
+                        }
                         // Bar and dock, so the image is judged with what covers it.
                         Rectangle {
                             visible: root.purpose === "desktop"
@@ -347,9 +360,9 @@ Scope {
                                 y: parent.height * 0.18
                                 renderType: Text.CurveRendering
                                 text: Qt.formatTime(new Date(), "HH:mm")
-                                font.family: Tokens.fontUi
+                                font.family: Tokens.fontTitle
                                 font.pixelSize: 44
-                                font.weight: Tokens.weightBold
+                                font.weight: Tokens.weightSemibold
                                 color: Tokens.text
                             }
                         }
@@ -369,7 +382,7 @@ Scope {
                                 text: root.imageName(root.previewPath) || "Nenhuma imagem"
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
-                                font.family: Tokens.fontUi
+                                font.family: Tokens.fontTitle
                                 font.pixelSize: Tokens.textLg
                                 font.weight: Tokens.weightSemibold
                                 color: Tokens.text
@@ -412,7 +425,7 @@ Scope {
                                 }
                             }
                             SettingRow {
-                                visible: root.purpose === "desktop"
+                                visible: root.purpose === "desktop" && root.previewVeil === null
                                 label: "Enquadramento"
                                 Segmented {
                                     accessibleName: "Enquadramento do papel de parede"
@@ -420,6 +433,16 @@ Scope {
                                     values: ["cover", "contain"]
                                     current: root.fit
                                     onPicked: v => root.fit = v
+                                }
+                            }
+                            SettingRow {
+                                visible: root.previewVeil !== null
+                                label: "Movimento"
+                                description: CalmMode.onBattery ? "Parado para poupar bateria" : "Pausa em tela cheia e na bateria"
+                                Toggle {
+                                    accessibleName: "Véu em movimento"
+                                    checked: Veils.wanted
+                                    onToggled: Settings.set({wallpaper: {live: !Veils.wanted}})
                                 }
                             }
                             SettingRow {

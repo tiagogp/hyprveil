@@ -73,6 +73,7 @@ remove_extra_user_assets() {
     local -a assets=(
         "$HOME/.local/share/icons/Bibata-Modern-Classic"
         "$HOME/.local/share/fonts/geist"
+        "$HOME/.local/share/fonts/hyprveil"
         "$HOME/.local/share/fonts/nerd-symbols"
         "$HOME/.local/bin/papirus-folders"
     )

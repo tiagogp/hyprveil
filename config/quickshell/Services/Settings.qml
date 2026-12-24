@@ -40,6 +40,7 @@ Singleton {
         bar: { workspacesMode: "dynamic", layout: "islands" },
         dock: { autohide: false, preload: true },
         lock: { wallpaperPath: "" },
+        wallpaper: { live: true },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,
@@ -58,6 +59,7 @@ Singleton {
     readonly property var bar: root.data.bar ?? {}
     readonly property var dock: root.data.dock ?? {}
     readonly property var lock: root.data.lock ?? {}
+    readonly property var wallpaper: root.data.wallpaper ?? {}
     readonly property var accent: root.data.accent ?? {}
     readonly property var modules: root.data.modules ?? {}
     readonly property var preferences: root.data.preferences ?? {}

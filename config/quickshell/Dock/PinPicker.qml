@@ -217,9 +217,9 @@ Scope {
                         renderType: Text.CurveRendering
                         Layout.fillWidth: true
                         text: "Fixados no dock"
-                        font.family: Tokens.fontUi
+                        font.family: Tokens.fontTitle
                         font.pixelSize: Tokens.textLg
-                        font.weight: Tokens.weightBold
+                        font.weight: Tokens.weightSemibold
                         color: Tokens.text
                     }
 

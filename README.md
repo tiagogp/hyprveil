@@ -36,9 +36,11 @@ The optional boot animation:
   appearance, bar and dock, notifications and power.
 - **Adjustable glass**: blur in four levels and an optional dither with strength
   and dot size, set apart for the bar and dock.
+- **Living wallpapers**: four veils of light in dither that move slowly, follow the
+  pointer and carry on behind the lock screen.
 - **Sharp text**: one choice of rendering for GTK, Qt, X11 and Flatpak apps.
-- **Themes for the rest**: Kitty, Starship, Rofi, GTK 3/4 and Qt 5/6, with Geist and
-  JetBrains Mono.
+- **Themes for the rest**: Kitty, Starship, Rofi, GTK 3/4 and Qt 5/6, with Funnel
+  Display titles and JetBrains Mono text.
 - **Care with your files**: backups before replacing anything, your own lines in
   `local.conf` kept, and `reduced` motion for those who prefer it.
 

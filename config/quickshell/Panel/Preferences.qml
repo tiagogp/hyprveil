@@ -176,9 +176,9 @@ Scope {
                             renderType: Text.CurveRendering
                             text: root.current.title
                             elide: Text.ElideRight
-                            font.family: Tokens.fontUi
+                            font.family: Tokens.fontTitle
                             font.pixelSize: Tokens.textXl
-                            font.weight: Tokens.weightBold
+                            font.weight: Tokens.weightSemibold
                             color: Tokens.text
                         }
                         Button {

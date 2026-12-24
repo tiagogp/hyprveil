@@ -10,7 +10,7 @@ Text {
     textFormat: Text.PlainText
     elide: Text.ElideRight
     color: Tokens.muted
-    font.family: Tokens.fontUi
-    font.pixelSize: Tokens.textXs
+    font.family: Tokens.fontTitle
+    font.pixelSize: Tokens.textMd
     font.weight: Tokens.weightSemibold
 }

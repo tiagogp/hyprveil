@@ -21,10 +21,15 @@ import "Overview"
 import "Launcher"
 import "Session"
 import "Screensaver"
+import "Wallpaper"
 import "Welcome"
 
 ShellRoot {
     Welcome {}
+
+    // The moving wallpaper, when a veil is chosen.
+    VeilWallpaper { covered: lockScreen.secure && !lockScreen.leaving }
+
     // One bar and one dock per monitor. Variants re-instantiates its delegate
     // for each entry, so hotplugging a display is handled by the model changing
     // rather than by any code of ours.

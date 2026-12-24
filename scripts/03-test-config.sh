@@ -147,7 +147,7 @@ done
 # pipeline's exit status even though the match succeeded. Capture output first.
 if command -v fc-list >/dev/null; then
     FONT_LIST="$(fc-list)"
-    if grep -qi "geist" <<<"$FONT_LIST"; then ok "font: Geist"; else warn "font Geist not installed (script 02 fonts step)"; fi
+    if grep -qi "funnel display" <<<"$FONT_LIST"; then ok "font: Funnel Display"; else warn "font Funnel Display not installed (script 02 fonts step)"; fi
     if grep -qi "jetbrains mono" <<<"$FONT_LIST"; then ok "font: JetBrains Mono"; else warn "font JetBrains Mono not installed"; fi
     if grep -qi "symbols nerd" <<<"$FONT_LIST"; then ok "font: Nerd symbols"; else warn "Nerd symbols font missing — bar/launcher icons will be boxes"; fi
 fi

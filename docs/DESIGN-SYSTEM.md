@@ -59,7 +59,8 @@ their own colors; body text never uses `text-dim`.
 
 ## Text
 
-Geist for the interface, JetBrains Mono for the terminal. Hierarchy comes from weight
+Funnel Display for titles and the big clock (`Tokens.fontTitle`), JetBrains Mono for
+everything else (`Tokens.fontUi`). Web pages and documents keep Geist. Hierarchy comes from weight
 and brightness before size: a title is semibold, its description is one step
 smaller and muted.
 

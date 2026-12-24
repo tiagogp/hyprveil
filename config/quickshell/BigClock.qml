@@ -12,7 +12,7 @@ ColumnLayout {
         renderType: Text.CurveRendering
         Layout.alignment: Qt.AlignHCenter
         text: Time.clock
-        font.family: Tokens.fontUi
+        font.family: Tokens.fontTitle
         font.pixelSize: root.size
         font.weight: Tokens.weightMedium
         font.letterSpacing: -0.035 * root.size
