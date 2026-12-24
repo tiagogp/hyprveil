@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hyprveil para Fedora</title>
+<meta name="claude:search" content="Landing page do Hyprveil, um desktop completo para Fedora com Hyprland, também chamado de rice ou estilização de Linux. Abre com a animação de boot, mostra um desktop de vidro escuro com papéis de parede que mudam a cor da página, telas reais do sistema, controles do vidro e os comandos de instalação.">
+<meta name="description" content="Um desktop completo para Fedora com Hyprland: barra, dock, menus, ajustes, login e boot com o mesmo vidro e a cor do seu papel de parede.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#151619">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 23 23'%3E%3Cg fill='%23a8a5a0'%3E%3Crect x='2' y='1' width='6' height='16' rx='2' transform='rotate(-10 5 9)'/%3E%3Crect x='11' y='6' width='6' height='11' rx='2' transform='rotate(-10 14 11.5)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" as="image" href="boot/enter.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Os valores vêm do design system do Hyprveil: cantos 14/10/7, vidro quase preto, véus brancos. */
+:root{color-scheme:dark;--bg:#151619;--ink:#f0efec;--dim:#b9b6b1;--accent:#e7a08f;--on:#231512;--glass:20,21,24;--solid:.8;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:84px;scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,pre,figure{margin:0}
+h1,h2{font-weight:600;line-height:1.06;letter-spacing:-.025em;text-wrap:balance}
+h1{font-size:clamp(34px,4.4vw,52px)}h2{font-size:clamp(28px,3.4vw,42px)}
+h3{font-size:18px;font-weight:600;line-height:1.3}
+p{color:var(--dim);max-width:62ch;text-wrap:pretty}
+a{color:inherit}img{display:block;max-width:100%}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1200px,100% - 32px);margin-inline:auto}
+.sec{padding-block:clamp(64px,9vw,120px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:0;border-radius:7px;background:rgba(255,255,255,.1);color:var(--ink);font-weight:500;text-decoration:none;cursor:pointer;transition:background .15s,scale .3s}
+.btn:hover{background:rgba(255,255,255,.17)}.btn:active{scale:.97}
+.btn.main{background:var(--accent);color:var(--on)}.btn.main:hover{background:color-mix(in srgb,var(--accent),#fff 18%)}
+.btn.main,.pick button,.dot{transition:background .6s,scale .3s,border-color .3s}
+
+/* Vidro: cor, desfoque e um degradê em dither desenhado no canvas. */
+.glass{position:relative;isolation:isolate;border-radius:14px;background:rgba(var(--glass),var(--solid));backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 18px 50px rgba(0,0,0,.32)}
+.glass>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;image-rendering:pixelated;pointer-events:none}
+
+/* A primeira tela é a área de trabalho. */
+.desk{position:relative;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.wall{position:absolute;inset:0;transition:opacity 1s}
+.wall svg{width:100%;height:100%;display:block}
+.desk::before{content:"";position:absolute;z-index:1;inset:0;background:linear-gradient(100deg,rgba(18,12,18,.62),rgba(18,12,18,.34) 38%,transparent 66%);pointer-events:none}
+.desk::after{content:"";position:absolute;inset:auto 0 0;height:24%;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.bar{position:fixed;z-index:20;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:4px;height:50px;padding:0 5px 0 14px;font-size:15px}
+.bar .logo{display:flex;align-items:center;gap:9px;margin-right:auto;font-weight:600;text-decoration:none;min-height:44px}
+.logo svg{width:19px;height:19px;fill:currentColor}
+.bar nav{display:flex;align-items:center}
+.bar nav a{display:grid;place-items:center;height:40px;padding:0 14px;border-radius:7px;text-decoration:none;color:var(--ink)}
+.bar nav a:hover{background:rgba(255,255,255,.1)}
+.bar nav a:last-child{background:rgba(255,255,255,.1)}
+.stage{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:clamp(28px,4vw,64px);align-items:center;padding-block:104px 40px}
+.intro{display:grid;gap:22px;justify-items:start}
+.intro p{color:#ecebe8;font-size:18px;max-width:44ch}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.intro .btn:not(.main){background:rgba(18,19,22,.62)}.intro .btn:not(.main):hover{background:rgba(18,19,22,.8)}
+.term{font:15px/1.75 var(--mono);padding:20px 22px 24px;min-height:330px;box-shadow:inset 0 0 0 2px var(--accent),0 24px 60px rgba(0,0,0,.4);transition:box-shadow .6s;overflow:hidden}
+.term div{white-space:pre-wrap;overflow-wrap:anywhere}
+.term b{color:var(--ink)}.term i{font-style:normal;color:var(--accent);transition:color .6s}.term .m{color:#a5a29d}
+.edge{color:#77746f}
+.cur{display:inline-block;width:9px;height:1.15em;vertical-align:-.2em;background:var(--accent);animation:breath 1.8s ease-in-out infinite}
+@keyframes breath{50%{opacity:.15}}
+.pick{position:relative;z-index:1;align-self:center;display:flex;gap:8px;padding:8px;margin-bottom:34px;max-width:calc(100% - 24px)}
+.pick button{position:relative;width:86px;height:56px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;background:none}
+.pick button svg{width:100%;height:100%;display:block}
+.pick button[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.pick button:hover{scale:1.05}
+.hint{position:relative;z-index:1;align-self:center;margin:0 16px 12px;font-size:15px;color:#f0efec;text-align:center;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+
+.head{display:grid;gap:14px;margin-bottom:34px}
+/* Telas reais */
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:5px;border-radius:10px;background:rgba(255,255,255,.05);margin-bottom:14px}
+.tabs button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:7px;background:none;color:var(--dim);cursor:pointer;font-weight:500;font-size:16px;transition:background .2s,color .2s}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{background:rgba(255,255,255,.12);color:var(--ink)}
+.reel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:14px;gap:14px}
+.reel::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.reel figure{flex:0 0 100%;scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1fr);background:#1d1e22;border-radius:14px;overflow:hidden}
+.reel img{width:100%;height:auto;aspect-ratio:8/5;object-fit:cover}
+.reel figcaption{padding:clamp(20px,2.6vw,34px);display:grid;gap:12px;align-content:end}
+.reel figcaption h3{font-size:24px}
+kbd{font:500 14px var(--mono);display:inline-block;padding:5px 9px;border-radius:6px;background:rgba(255,255,255,.09);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35);color:var(--ink)}
+
+/* Vidro ajustável */
+.try{position:relative;overflow:hidden;border-radius:14px;min-height:480px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;padding:clamp(16px,4vw,56px)}
+.try>.wall{z-index:0}
+.try .glass{z-index:1}
+.set{padding:22px;display:grid;gap:20px}
+.set label{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-weight:500}
+.set output{color:var(--dim);font-variant-numeric:tabular-nums}
+input[type=range]{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:-10px 0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(to right,var(--accent) var(--v),rgba(255,255,255,.16) var(--v))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(to right,var(--accent) var(--v),rgba(255,255,255,.16) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff}
+
+.boot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:center}
+.boot>div{display:grid;gap:18px;justify-items:start}
+.screen{position:relative;display:grid;place-items:center;aspect-ratio:8/5;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);background:#151619}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s}
+.screen.open img{opacity:1}
+
+.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px clamp(24px,4vw,56px)}
+.list li{list-style:none;display:grid;gap:6px;align-content:start}.list{padding:0}
+
+.install{background:var(--accent);color:var(--on);transition:background .6s}
+.install p{color:inherit}
+.install .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.steps{display:grid;gap:22px}
+.steps h3{margin-bottom:8px}
+.cmd{display:flex;align-items:start;gap:8px;padding:8px 8px 8px 18px;border-radius:10px;background:#151619;color:var(--ink)}
+.cmd pre{flex:1;font:15px/1.7 var(--mono);padding-block:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:7px;background:rgba(255,255,255,.1);cursor:pointer;font-size:15px}
+.cmd button:hover{background:rgba(255,255,255,.2)}
+.install :focus-visible{outline-color:var(--on)}
+.need{display:grid;gap:10px;padding:0;margin-top:26px;list-style:none}
+.need li{padding-top:10px;border-top:1px solid color-mix(in srgb,var(--on),transparent 72%)}
+footer{padding-block:34px;font-size:15px;color:var(--dim)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center}
+footer a{min-height:44px;display:inline-flex;align-items:center}footer span{margin-right:auto}
+
+/* Animação de boot sobre a página enquanto ela chega. */
+#load{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#151619;cursor:pointer;animation:late .6s 9s forwards}
+#load.go{opacity:0;transition:opacity .9s ease-in-out;pointer-events:none}
+@keyframes late{to{opacity:0;visibility:hidden}}
+.mark{width:min(230px,46vw);aspect-ratio:300/292}
+.screen .mark{position:absolute;inset:0;margin:auto;width:24%;height:auto;transition:opacity .4s}
+.js-off #load{display:none}
+
+@media(max-width:860px){
+ .stage,.boot,.install .wrap,.reel figure,.try{grid-template-columns:minmax(0,1fr)}
+ .desk::before{background:linear-gradient(rgba(18,12,18,.6),rgba(18,12,18,.42) 55%,transparent 85%)}
+ .stage{align-content:center;padding-block:96px 28px}
+ .term{min-height:0}
+ .list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .reel figcaption{align-content:start}
+}
+@media(max-width:560px){
+ body{font-size:16px}.bar nav a:not(:last-child){display:none}
+ .list{grid-template-columns:minmax(0,1fr)}
+ .term{font-size:13.5px;padding:16px}.pick button{width:64px;height:46px}
+ .cmd pre{font-size:13.5px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}#load{display:none}}
+</style>
+</head>
+<body>
+<noscript><style>#load{display:none!important}</style></noscript>
+<div id="load" aria-hidden="true"><canvas class="mark"></canvas></div>
+
+<header class="bar glass">
+  <a class="logo" href="#inicio"><svg viewBox="0 0 19 19" aria-hidden="true"><rect x="2" y="1" width="6" height="16" rx="2" transform="rotate(-10 5 9)"/><rect x="11" y="6" width="6" height="11" rx="2" transform="rotate(-10 14 11.5)"/></svg>hyprveil</a>
+  <nav aria-label="Seções"><a href="#telas">Telas</a><a href="#vidro">Vidro</a><a href="#boot">Boot</a><a href="#instalar">Instalar</a></nav>
+</header>
+
+<main>
+<section class="desk" id="inicio">
+  <div class="wall" data-wall></div>
+  <div class="wrap stage">
+    <div class="intro">
+      <h1>Seu Fedora inteiro com a mesma cara</h1>
+      <p>O Hyprveil é um desktop completo para Fedora com Hyprland. Barra, dock, menus, ajustes, login e boot usam o mesmo vidro e pegam a cor do seu papel de parede.</p>
+      <div class="row"><a class="btn main" href="#instalar">Instalar</a><a class="btn" href="https://github.com/tiagogp/hyprveil/tree/atelie-desktop">Ver no GitHub</a></div>
+    </div>
+    <div class="glass term" aria-label="Exemplo do terminal do Hyprveil">
+<div><span class="edge">╭─</span> <b>voce</b> <i>~</i></div><div><span class="edge">╰─</span> <i>$</i> cd projetos/veu</div><div>&nbsp;</div><div><span class="edge">╭─</span> <b>voce</b> <i>veu</i> <span class="m">main</span></div><div><span class="edge">╰─</span> <i>$</i> ls</div><div>Cargo.toml  README.md  <i>src</i></div><div>&nbsp;</div><div><span class="edge">╭─</span> <b>voce</b> <i>veu</i> <span class="m">main</span></div><div><span class="edge">╰─</span> <i>$</i> <span class="cur"></span></div>
+    </div>
+  </div>
+  <p class="hint" id="hint">Troque o papel de parede: a cor acompanha.</p>
+  <div class="glass pick" id="pick" role="group" aria-labelledby="hint"></div>
+</section>
+
+<section class="sec wrap" id="telas">
+  <div class="head"><h2>Os menus resolvem as coisas ali mesmo</h2><p>Entrar no Wi-Fi com senha, parear um fone, mudar a escala do monitor: tudo acontece dentro do sistema, sem abrir programa separado.</p></div>
+  <div class="tabs" id="tabs" role="tablist" aria-label="Telas do Hyprveil"></div>
+  <div class="reel" id="reel" tabindex="0" aria-label="Capturas de tela"></div>
+</section>
+
+<section class="wrap" id="vidro">
+  <div class="head"><h2>O vidro fica do seu jeito</h2><p>Estes controles existem nos Ajustes do Hyprveil. Aqui eles mudam a página inteira.</p></div>
+  <div class="try">
+    <div class="wall" data-wall></div>
+    <div class="glass set">
+      <label for="solid">Opacidade <output id="solidOut"></output><input id="solid" type="range" min="50" max="100" value="80"></label>
+      <label for="dither">Pontilhado <output id="ditherOut"></output><input id="dither" type="range" min="0" max="100" value="45"></label>
+      <label for="size">Tamanho dos pontos <output id="sizeOut"></output><input id="size" type="range" min="1" max="6" value="3"></label>
+      <button class="btn" id="reset" type="button">Voltar ao padrão</button>
+    </div>
+    <div class="glass term"><div><span class="edge">╭─</span> <b>voce</b> <i>~</i></div><div><span class="edge">╰─</span> <i>$</i> hyprveil update</div><div class="m">O dither imita os tons do degradê com pontos, sem encostar no texto.</div><div>&nbsp;</div><div><span class="edge">╭─</span> <b>voce</b> <i>~</i></div><div><span class="edge">╰─</span> <i>$</i> <span class="cur"></span></div></div>
+  </div>
+</section>
+
+<section class="sec wrap boot" id="boot">
+  <div class="screen" id="screen"><img src="img/lock.webp" alt="Tela de bloqueio com relógio, foto e campo de senha" loading="lazy"><canvas class="mark" aria-hidden="true"></canvas></div>
+  <div><h2>Começa antes do login</h2><p>A luz atravessa o símbolo enquanto o Linux carrega. Quando a tela de login abre, ele se desfaz em pontos e dá lugar ao seu papel de parede.</p><p>Boot e login são opcionais. Cada um guarda uma cópia do que substitui e volta atrás com um comando.</p><button class="btn" id="again" type="button">Ver a animação de novo</button></div>
+</section>
+
+<section class="wrap" style="padding-bottom:clamp(64px,9vw,120px)">
+  <div class="head"><h2>O que vem junto</h2></div>
+  <ul class="list">
+    <li><h3>Dock que se arruma arrastando</h3><p>Puxe um ícone para o lado e a ordem fica salva.</p></li>
+    <li><h3>Ajustes com busca</h3><p>Dez páginas, de rede e monitores a energia e notificações.</p></li>
+    <li><h3>Letras nítidas</h3><p>GTK, Qt, X11 e Flatpak desenham o texto do mesmo jeito.</p></li>
+    <li><h3>Monitor sem susto</h3><p>Se a nova resolução não for confirmada em 15 segundos, volta à anterior.</p></li>
+    <li><h3>Seus apps, se quiser</h3><p>Brave, VS Code, Spotify, Discord, OBS e o driver da sua placa de vídeo.</p></li>
+    <li><h3>Cuidado com seus arquivos</h3><p>Faz backup antes de trocar qualquer configuração e preserva o seu <code>local.conf</code>.</p></li>
+  </ul>
+</section>
+
+<section class="install sec" id="instalar">
+  <div class="wrap">
+    <div>
+      <h2>Instale no seu Fedora</h2>
+      <ul class="need">
+        <li>Fedora 43 ou 44</li>
+        <li>Um computador que rode Hyprland com Wayland</li>
+        <li>Um usuário que possa usar <code>sudo</code>, e internet</li>
+      </ul>
+      <p style="margin-top:22px">Ele substitui as configurações do desktop. No computador do dia a dia, leia antes o <a href="https://github.com/tiagogp/hyprveil/blob/atelie-desktop/docs/RECOVERY.md">guia de recuperação</a>.</p>
+    </div>
+    <div class="steps">
+      <div><h3>Baixe e instale</h3><div class="cmd"><pre>git clone -b atelie-desktop https://github.com/tiagogp/hyprveil.git
+cd hyprveil
+./install.sh</pre><button type="button">Copiar</button></div></div>
+      <div><h3>Ajuste monitores e teclado</h3><div class="cmd"><pre>./hyprveil setup</pre><button type="button">Copiar</button></div></div>
+      <div><h3>Opcional: animação de boot</h3><div class="cmd"><pre>sudo ./hyprveil boot --install</pre><button type="button">Copiar</button></div></div>
+      <div><h3>Opcional: tela de login</h3><div class="cmd"><pre>sudo ./hyprveil login --install</pre><button type="button">Copiar</button></div></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>Hyprveil. Código aberto, licença MIT.</span><a href="https://github.com/tiagogp/hyprveil/tree/atelie-desktop/docs">Documentação</a><a href="https://github.com/tiagogp/hyprveil/issues">Relatar um problema</a></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id), all=(s,r=document)=>[...r.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- Papéis de parede: céu, astro e camadas de relevo, do longe para o perto ---------- */
+const walls=[
+ {name:'Dunas',accent:'#e7a08f',on:'#2a1511',sky:['#5d4a5c','#e2a797'],sun:[1130,330,86,'#ffe0cd'],hills:[['#cf9489',560,60,1.1,.4],['#b0716c',650,85,.8,2.1],['#7d4a4e',745,80,1.2,4],['#472c33',830,60,.7,1]]},
+ {name:'Maré',accent:'#8fb7f2',on:'#0f1a2e',sky:['#16285a','#83aee6'],sun:[430,250,60,'#eef5ff'],hills:[['#5f86cf',540,40,1.3,1],['#4263b4',640,60,1,3],['#2a4390',735,55,1.4,.3],['#18265c',835,45,.9,2]]},
+ {name:'Entardecer',accent:'#ef9152',on:'#2b1405',sky:['#0f2d42','#f0a15e'],sun:[820,560,70,'#ffdfae'],hills:[['#8d5140',600,50,1.6,2],['#573436',690,70,1,.2],['#33262d',770,55,1.3,3.4],['#1c1a20',850,40,.8,5]]},
+ {name:'Orquídea',accent:'#cfa2e8',on:'#23122e',sky:['#2f2150','#d79bc9'],sun:[1180,240,50,'#fff0fa'],hills:[['#a26fb0',560,70,.9,5],['#754f95',660,65,1.3,1.4],['#4b3670',750,70,.8,3],['#292245',840,45,1.1,0]]},
+];
+const hill=([c,y,a,f,p])=>{let d=`M0 1000V${y}`;for(let x=0;x<=1600;x+=40)d+=`L${x} ${(y+Math.sin(x/250*f+p)*a*.6+Math.sin(x/590*f+p*2)*a*.7).toFixed(1)}`;return `<path fill="${c}" d="${d}V1000Z"/>`};
+let serial=0;
+const scene=w=>{const id='s'+serial++;return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${w.sky[0]}"/><stop offset=".68" stop-color="${w.sky[1]}"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#${id})"/><circle cx="${w.sun[0]}" cy="${w.sun[1]}" r="${w.sun[2]*1.7}" fill="${w.sun[3]}" opacity=".16"/><circle cx="${w.sun[0]}" cy="${w.sun[1]}" r="${w.sun[2]}" fill="${w.sun[3]}"/>${w.hills.map(hill).join('')}</svg>`};
+$('pick').innerHTML=walls.map((w,i)=>`<button type="button" aria-label="${w.name}" title="${w.name}" data-i="${i}">${scene(w)}</button>`).join('');
+const setWall=(i,first)=>{
+  const w=walls[i];
+  for(const old of all('[data-wall]')){
+    if(first){old.innerHTML=scene(w);continue}
+    const next=old.cloneNode(false);next.innerHTML=scene(w);next.style.opacity=0;
+    old.after(next);old.removeAttribute('data-wall');next.getBoundingClientRect();next.style.opacity=1;setTimeout(()=>old.remove(),calm?0:1050);
+  }
+  const s=document.documentElement.style;s.setProperty('--accent',w.accent);s.setProperty('--on',w.on);
+  all('#pick button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  try{localStorage.setItem('hv-wall',i)}catch{}
+};
+let start=0;try{start=Math.min(3,Math.max(0,localStorage.getItem('hv-wall')|0))}catch{}
+setWall(start,true);
+$('pick').onclick=e=>{const b=e.target.closest('button');if(b)setWall(+b.dataset.i)};
+
+/* ---------- Dither: um degradê diagonal em matriz de Bayer 4x4 ---------- */
+const bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const glasses=all('.glass').map(box=>{const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');box.prepend(c);return{box,c}});
+const paint=({box,c})=>{
+  const px=+$('size').value,force=+$('dither').value/100;
+  const w=c.width=Math.ceil(box.offsetWidth/px),h=c.height=Math.ceil(box.offsetHeight/px),g=c.getContext('2d'),d=g.createImageData(w,h);
+  if(force)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const t=.5+.5*Math.cos((x/w*.9+y/h*1.1)*Math.PI*1.25);
+    if(t*.62>(bayer[(y&3)*4+(x&3)]+.5)/16){const k=(y*w+x)*4;d.data[k]=d.data[k+1]=d.data[k+2]=255;d.data[k+3]=force*30}
+  }
+  g.putImageData(d,0,0);
+};
+const knobs={solid:v=>v+'%',dither:v=>+v?v+'%':'Desligado',size:v=>v+' px'},base={solid:80,dither:45,size:3};
+const apply=()=>{
+  for(const k in knobs){const e=$(k);$(k+'Out').textContent=knobs[k](e.value);e.style.setProperty('--v',(e.value-e.min)/(e.max-e.min)*100+'%')}
+  document.documentElement.style.setProperty('--solid',$('solid').value/100);glasses.forEach(paint);
+};
+for(const k in knobs)$(k).oninput=apply;
+$('reset').onclick=()=>{for(const k in base)$(k).value=base[k];apply()};
+const boxes=new ResizeObserver(es=>es.forEach(e=>paint(glasses.find(g=>g.box===e.target))));
+apply();glasses.forEach(g=>boxes.observe(g.box));
+
+/* ---------- Telas ---------- */
+const shots=[
+ ['settings','Ajustes','Rede, som, monitores, aparência e mais, com busca.','Super + I'],
+ ['launcher','Launcher','Aplicativos, janelas abertas e ações na mesma busca.','Super + Espaço'],
+ ['panel','Painel','Conexões, volume, uso do computador e música, no canto da tela.','Super + N'],
+ ['notifications','Notificações','O histórico completo. Marque como lida ou apague uma por uma.','No sino da barra'],
+ ['wallpapers','Papéis de parede','Veja como fica na área de trabalho e no bloqueio antes de aplicar.','No ícone da barra'],
+ ['shortcuts','Atalhos','Procure pela tecla ou pelo que ela faz.','Nos Ajustes ou no launcher'],
+ ['power','Desligar','Uma tecla para cada ação e confirmação antes de desligar.','No painel'],
+];
+$('tabs').innerHTML=shots.map(([id,n],i)=>`<button role="tab" id="tab-${id}" aria-selected="${!i}" tabindex="${i?-1:0}">${n}</button>`).join('');
+$('reel').innerHTML=shots.map(([id,n,t,k],i)=>`<figure><img src="img/${id}.webp" width="1200" height="750" alt="Tela ${n} do Hyprveil" ${i?'loading="lazy"':''}><figcaption><h3>${n}</h3><p>${t}</p><div>${k.includes('+')?k.split(' + ').map(x=>`<kbd>${x}</kbd>`).join(' '):`<span>${k}</span>`}</div></figcaption></figure>`).join('');
+const reel=$('reel'),tabs=all('#tabs button');let at=0;
+const mark=i=>{at=i;tabs.forEach((b,k)=>{b.setAttribute('aria-selected',k===i);b.tabIndex=k===i?0:-1});const b=tabs[i],p=$('tabs');p.scrollTo({left:b.offsetLeft-p.offsetLeft-(p.clientWidth-b.offsetWidth)/2,behavior:calm?'auto':'smooth'})};
+const go=i=>{i=(i+shots.length)%shots.length;reel.scrollTo({left:reel.children[i].offsetLeft-reel.children[0].offsetLeft,behavior:calm||Math.abs(i-at)>1?'auto':'smooth'});mark(i)};
+tabs.forEach((b,i)=>b.onclick=()=>go(i));
+$('tabs').onkeydown=reel.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();go(at+d);if(e.currentTarget===$('tabs'))tabs[at].focus({preventScroll:true})};
+let rest;reel.onscroll=()=>{clearTimeout(rest);rest=setTimeout(()=>{const i=Math.round(reel.scrollLeft/(reel.clientWidth+14));if(i!==at)mark(i)},90)};
+
+/* ---------- A animação de boot, com os mesmos quadros do sistema ---------- */
+const strip=(src,n,cols,w,h,ms)=>{const i=new Image;i.src='boot/'+src+'.webp';return{i,n,cols,w,h,ms}};
+const enter=strip('enter',27,9,300,292,900),loop=strip('loop',120,12,300,292,4000),leave=strip('leave',48,8,324,319,800);
+const ok=s=>s.i.complete&&s.i.naturalWidth>0;
+/* Os quadros guardam só a luz, sobre preto: somada ao fundo, não deixa borda. */
+const put=(c,s,k,a=1)=>{if(!ok(s))return;const g=c.getContext('2d'),z=c.width/300;g.globalCompositeOperation='lighter';g.globalAlpha=a;g.drawImage(s.i,k%s.cols*s.w,(k/s.cols|0)*s.h,s.w,s.h,(150-s.w/2)*z,(146-s.h/2)*z,s.w*z,s.h*z)};
+/* hold: por quanto tempo a luz corre antes de o símbolo se desfazer. */
+const play=(c,hold,done)=>{
+  c.width=600;c.height=584;const t0=performance.now();let out=0,stop=false,asked=false;
+  const frame=t=>{
+    if(stop)return;const g=c.getContext('2d');g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#151619';g.fillRect(0,0,600,584);
+    /* Conexão lenta: a página não espera pela animação. */
+    if(!ok(enter)){if(asked||t-t0>2500){done();return}requestAnimationFrame(frame);return}
+    if(!c.t){c.t=t}const e=t-c.t;
+    if(e<enter.ms)put(c,enter,Math.min(26,e/enter.ms*27|0));
+    else{
+      const l=(e-enter.ms)%loop.ms/loop.ms*120|0;
+      if(!out&&(asked||e-enter.ms>=hold)&&(ok(leave)||e>7000)){out=t;done()}
+      const q=out?t-out:0;
+      if(q<220)put(c,ok(loop)?loop:enter,ok(loop)?l:26,1-q/220);
+      if(out){if(q>=leave.ms){stop=true;return}put(c,leave,q/leave.ms*48|0,Math.min(1,q/220))}
+    }
+    requestAnimationFrame(frame);
+  };
+  c.t=0;requestAnimationFrame(frame);return()=>{asked=true};
+};
+const load=$('load');
+if(calm)load.remove();else{
+  const close=()=>{setTimeout(()=>load.classList.add('go'),380);setTimeout(()=>load.remove(),1400)};
+  const skip=play(load.firstElementChild,1500,close);
+  load.onclick=skip;addEventListener('wheel',skip,{once:true,passive:true});addEventListener('touchmove',skip,{once:true,passive:true});addEventListener('keydown',skip,{once:true});
+}
+/* Na seção do boot, a sequência toca quando ela aparece e quando se pede. */
+const screen=$('screen'),small=screen.querySelector('canvas');let busy=false;
+const show=()=>{if(busy)return;if(calm){screen.classList.add('open');small.style.opacity=0;return}busy=true;screen.classList.remove('open');small.style.opacity=1;play(small,4000,()=>{setTimeout(()=>{screen.classList.add('open');small.style.opacity=0},420);setTimeout(()=>busy=false,1400)})};
+$('again').onclick=show;
+const seen=new IntersectionObserver(e=>{if(e[0].isIntersecting){seen.disconnect();show()}},{threshold:.5});seen.observe(screen);
+
+/* ---------- Copiar ---------- */
+all('.cmd button').forEach(b=>b.onclick=async()=>{
+  const pre=b.previousElementSibling;
+  try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copiado'}
+  catch{const r=document.createRange();r.selectNodeContents(pre);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Selecionado'}
+  setTimeout(()=>b.textContent='Copiar',1800);
+});
+}
+</script>
+</body>
+</html>
