@@ -49,7 +49,7 @@ for f in hypr/hyprland.conf hypr/colors.conf hypr/variables.conf hypr/monitors.c
          hypr/scripts/hardware-action.sh hypr/scripts/notification-daemon.sh \
          hypr/scripts/wallpaper.sh hypr/scripts/motion-profile.sh \
          hypr/font-rendering.conf hypr/scripts/font-rendering.sh \
-         hypr/glass.conf hypr/scripts/glass.sh hypr/scripts/terminal-dither.sh \
+         hypr/glass.conf hypr/scripts/glass.sh hypr/scripts/suspend.sh hypr/scripts/session-target.sh hypr/scripts/warm-apps.py hypr/scripts/terminal-dither.sh \
          hypr/scripts/lib/render-lib.sh \
          hypr/tokens.conf hypr/scripts/accent.sh hypr/scripts/theme.sh \
          hypr/scripts/lock.sh hypr/scripts/dock-manager.sh hypr/scripts/dock-lib.sh \
@@ -62,7 +62,7 @@ for f in hypr/hyprland.conf hypr/colors.conf hypr/variables.conf hypr/monitors.c
          waybar/scripts/dock-icons.json \
          waybar/scripts/battery.sh waybar/scripts/bluetooth.sh waybar/scripts/media.sh \
          waybar/scripts/notification.sh waybar/accent.css \
-         kitty/kitty.conf kitty/accent.conf kitty/hyprveil-session.sh \
+         kitty/kitty.conf kitty/glass.conf kitty/accent.conf kitty/hyprveil-session.sh \
          rofi/config.rasi rofi/hyprveil.rasi rofi/hyprveil.rasi.in rofi/accent.rasi swaync/config.json swaync/style.css swaync/accent.css \
          swaync/style.css.in wlogout/style.css.in quickshell/Tokens.qml.in quickshell/Tokens.qml \
          quickshell/Bar/Bar.qml quickshell/Bar/BarIsland.qml quickshell/Bar/BarAction.qml \

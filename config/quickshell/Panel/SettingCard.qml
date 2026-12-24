@@ -11,6 +11,16 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Tokens.spacing2
 
+    // The groups of a page arrive from top to bottom.
+    property int position: 0
+    opacity: cascade.at(position)
+    transform: Translate { y: cascade.offset(root.position) }
+    Cascade { id: cascade }
+    Component.onCompleted: {
+        position = Math.max(0, Array.prototype.indexOf.call(parent?.children ?? [], root));
+        cascade.play();
+    }
+
     SectionLabel {
         visible: root.title !== ""
         text: root.title

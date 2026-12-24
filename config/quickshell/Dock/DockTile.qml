@@ -33,7 +33,7 @@ Item {
     // stored position, so there is nothing for a drop to write.
     property bool draggable: false
 
-    // Set while a long press is holding this tile. The dock reads it to place
+    // Set while this tile is picked up, by pulling it or by a long press. The dock reads it to place
     // the drop indicator and to know a release is a reorder, not a click.
     property bool dragging: false
     // Horizontal travel since the press, applied as a transform rather than to
@@ -82,11 +82,9 @@ Item {
 
     transform: Translate { x: tile.dragOffset }
 
-    // Only the snap back is animated in practice — during the drag the offset is
-    // rewritten every mouse move, which the animation tracks closely enough to
-    // read as direct manipulation while still smoothing the jitter of a hand
-    // holding a button down.
+    // Only the snap back is animated: a held tile stays under the hand.
     Behavior on dragOffset {
+        enabled: !tile.dragging
         NumberAnimation {
             duration: Motion.duration(Tokens.dur1)
             easing.type: Easing.BezierSpline
@@ -123,11 +121,10 @@ Item {
         height: 44
         anchors.horizontalCenter: parent.horizontalCenter
         radius: Tokens.radiusSm
-        color: tile.active ? Accent.accentSoft
+        color: tile.active ? Glass.selected
              : mouse.containsMouse ? Tokens.controlHover
              : "transparent"
-        border.width: tile.active ? 1 : 0
-        border.color: Accent.accentOnChrome
+        antialiasing: true
 
         Behavior on color {
             ColorAnimation {
@@ -144,6 +141,12 @@ Item {
             // Opening takes a second or two with nothing to show for the
             // click, so the icon hops until the window arrives.
             transform: Translate { id: hop }
+            // Rises to meet the pointer; the tile itself stays put.
+            readonly property bool lifted: mouse.containsMouse && !mouse.pressed && !tile.dragging
+            scale: lifted ? 1.14 : 1
+            anchors.verticalCenterOffset: lifted ? -2 : 0
+            Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur2h); easing.type: Easing.OutBack } }
+            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Motion.duration(Tokens.dur2h); easing.type: Easing.OutCubic } }
             SequentialAnimation {
                 running: tile.launching && Motion.duration(1) > 0
                 loops: Animation.Infinite
@@ -230,8 +233,16 @@ Item {
 
         // Where the press landed, so travel is measured from the grab point
         // rather than from the tile's centre — a tile grabbed by its edge should
-        // not jump to centre itself under the cursor.
+        // not jump to centre itself under the cursor. In the window's coordinates,
+        // because the tile's own move along with it.
         property real pressX: 0
+        // The button the press began with; right and middle never pick a tile up.
+        property bool grabbable: false
+        function lift(): void {
+            tile.dragOffset = 0;
+            tile.dragging = true;
+            tile.dragStarted();
+        }
         // A completed drag swallows the release. Qt already suppresses `clicked`
         // after a long press, but only for the press that triggered it; this is
         // belt and braces for the case where a drag ends some other way, and it
@@ -239,24 +250,24 @@ Item {
         property bool dragged: false
 
         onPressed: function (event) {
-            pressX = event.x;
+            pressX = mapToItem(null, event.x, 0).x;
+            grabbable = tile.draggable && event.button === Qt.LeftButton;
             dragged = false;
         }
 
         onPressAndHold: function (event) {
-            if (!tile.draggable || event.button !== Qt.LeftButton)
-                return;
-            tile.dragOffset = 0;
-            tile.dragging = true;
-            tile.dragStarted();
+            if (grabbable && !tile.dragging) lift();
         }
 
         // hoverEnabled makes this fire on plain mouse-over too, so the drag
         // guard is load-bearing rather than defensive.
         onPositionChanged: function (event) {
+            const dx = mapToItem(null, event.x, 0).x - pressX;
+            // Pulling it sideways is enough; a click that slips a little is not.
+            if (pressed && grabbable && !tile.dragging && Math.abs(dx) >= 8) lift();
             if (!tile.dragging)
                 return;
-            tile.dragOffset = event.x - pressX;
+            tile.dragOffset = dx;
             tile.dragMoved(tile.dragOffset);
         }
 

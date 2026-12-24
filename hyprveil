@@ -19,6 +19,9 @@ Commands:
                     backend, preview the result, then deploy. Safe to re-run.
                     Options: --preview, --ensure, --yes, and a flag for every
                     choice (see ./scripts/10-first-run-setup.sh --help).
+  apps              Choose apps to install (Brave, VS Code, Spotify, Discord,
+                    OBS), the default browser, and the driver for the detected
+                    graphics card. Options: --preview. See docs/APPS.md.
   boot              Preview the optional Ateliê Plymouth boot theme.
                     Options: --preview (default), --status, --install, --restore.
                     Install/restore require sudo; see docs/BOOT.md.
@@ -536,6 +539,7 @@ uninstall() {
 case "${1:-}" in
     login) shift; exec "$REPO/scripts/12-login-theme.sh" "$@" ;;
     boot) shift; exec "$REPO/scripts/11-boot-theme.sh" "$@" ;;
+    apps) shift; exec "$REPO/scripts/13-personal-apps.sh" "$@" ;;
     setup) shift; exec "$REPO/scripts/10-first-run-setup.sh" "$@" ;;
     doctor) shift; [ "$#" -eq 0 ] || { usage >&2; exit 2; }; doctor ;;
     update) shift; update "$@" ;;

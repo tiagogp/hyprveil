@@ -1,70 +1,8 @@
 [Plymouth Theme]
 Name=Hyprveil Ateliê
-Description=Graphite boot signature with the mark in dots, moving like cloth, and native prompts
-ModuleName=two-step
+Description=The Hyprveil mark behind a veil of light
+ModuleName=script
 
-[two-step]
+[script]
 ImageDir=/usr/share/plymouth/themes/hyprveil-atelie
-Font=Sans 11
-TitleFont=Sans 14
-MonospaceFont=Monospace 10
-HorizontalAlignment=0.5
-VerticalAlignment=0.42
-WatermarkHorizontalAlignment=0.5
-WatermarkVerticalAlignment=0.42
-DialogHorizontalAlignment=0.5
-DialogVerticalAlignment=0.70
-BackgroundStartColor=0x151619
-BackgroundEndColor=0x151619
-MessageBelowAnimation=true
-Transition=none
-TransitionDuration=0.0
-ProgressBarVerticalAlignment=0.66
-ProgressBarWidth=180
-ProgressBarHeight=3
-ProgressBarBackgroundColor=0x303134
-ProgressBarForegroundColor=0xd2cec8
-
-[boot-up]
-UseAnimation=true
-UseEndAnimation=false
-UseFirmwareBackground=false
-SuppressMessages=false
-
-[shutdown]
-UseAnimation=true
-UseEndAnimation=false
-SuppressMessages=false
-
-[reboot]
-UseAnimation=true
-UseEndAnimation=false
-SuppressMessages=false
-
-[updates]
-UseAnimation=false
-UseProgressBar=true
-UseEndAnimation=false
-ProgressBarShowPercentComplete=true
-SuppressMessages=false
-
-[system-upgrade]
-UseAnimation=false
-UseProgressBar=true
-UseEndAnimation=false
-ProgressBarShowPercentComplete=true
-SuppressMessages=false
-
-[firmware-upgrade]
-UseAnimation=false
-UseProgressBar=true
-UseEndAnimation=false
-ProgressBarShowPercentComplete=true
-SuppressMessages=false
-
-[system-reset]
-UseAnimation=false
-UseProgressBar=true
-UseEndAnimation=false
-ProgressBarShowPercentComplete=true
-SuppressMessages=false
+ScriptFile=/usr/share/plymouth/themes/hyprveil-atelie/hyprveil-atelie.script

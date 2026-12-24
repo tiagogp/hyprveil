@@ -20,6 +20,7 @@ ColumnLayout {
     property int strength: Glass.strength
     property int dot: Glass.dot
     property int barDot: Glass.barDot
+    property int glassOpacity: Glass.opacityPercent
     property bool ditherFailed: false
     spacing: Tokens.spacing3
 
@@ -48,6 +49,12 @@ ColumnLayout {
             // A refused shader is not saved, so show what is really in use.
             if (code !== 0) root.dither = Glass.dither;
         }
+    }
+
+    Timer {
+        id: opacitySettle
+        interval: 250
+        onTriggered: Quickshell.execDetached([root.scripts + "glass.sh", "opacity", String(root.glassOpacity)])
     }
 
     function reapplyAccent() {
@@ -100,6 +107,17 @@ ColumnLayout {
             }
         }
         SettingRow {
+            label: "Opacidade"
+            description: "O terminal em uso fica 10 pontos mais sólido. O padrão é 80%"
+            Stepper {
+                from: 50; to: 100; step: 5
+                value: root.glassOpacity
+                display: root.glassOpacity + "%"
+                accessibleName: "opacidade do vidro"
+                onMoved: value => { root.glassOpacity = value; opacitySettle.restart(); }
+            }
+        }
+        SettingRow {
             label: "Pontilhado (dither)"
             description: root.ditherFailed
                 ? "Não deu para ligar. Precisa do Hyprland 0.56.2 e, na primeira vez, de internet."
@@ -115,7 +133,7 @@ ColumnLayout {
         SettingRow {
             visible: root.dither === "custom"
             label: "Intensidade"
-            description: "Quanto o pontilhado aparece. O padrão é 55%"
+            description: "Quanto o pontilhado aparece. O padrão é 45%"
             Stepper {
                 from: 5; to: 100; step: 5
                 value: root.strength

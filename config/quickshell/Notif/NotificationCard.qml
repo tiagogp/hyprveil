@@ -52,7 +52,7 @@ Surface {
     border.color: critical ? Accent.accent : Qt.rgba(1, 1, 1, _border)
     color: critical
         ? Qt.rgba(Accent.accent.r, Accent.accent.g, Accent.accent.b, 0.12)
-        : !popup ? Tokens.card : Qt.alpha(Tokens.glass, Tokens.glassAlpha)
+        : !popup ? Tokens.card : Qt.alpha(Tokens.glass, Glass.alpha)
 
     RowLayout {
         id: layout

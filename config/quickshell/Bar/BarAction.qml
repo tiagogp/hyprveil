@@ -42,10 +42,9 @@ Item {
         radius: Tokens.radiusSm
         color: root.primary
             ? (mouse.containsMouse ? Accent.accentHover : Accent.accent)
-            : root.active ? Accent.accentSoft
+            : root.active ? Glass.selected
                 : mouse.containsMouse ? Tokens.controlHover : "transparent"
-        border.width: (!root.primary && root.active) ? 1 : 0
-        border.color: Accent.accentOnChrome
+        antialiasing: true
 
         Behavior on color {
             ColorAnimation {
@@ -60,7 +59,7 @@ Item {
         id: content
         anchors.centerIn: parent
         spacing: Tokens.spacing1h
-        scale: mouse.pressed ? 0.9 : 1
+        scale: mouse.pressed ? 0.84 : 1
 
         IconImage {
             visible: root.iconSource !== ""
@@ -100,9 +99,8 @@ Item {
 
         Behavior on scale {
             NumberAnimation {
-                duration: Motion.duration(Tokens.dur1)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeOut
+                duration: Motion.duration(mouse.pressed ? Tokens.dur1 : Tokens.dur3)
+                easing.type: mouse.pressed ? Easing.OutCubic : Easing.OutBack
             }
         }
     }

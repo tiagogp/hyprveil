@@ -19,6 +19,8 @@ Singleton {
 
     FileView {
         path: "/var/lib/hyprveil-login/accent"
+        blockLoading: true // the first frame already has the right color
+        Component.onCompleted: text()
         onLoaded: {
             const [base, chrome] = text().trim().split(/\s+/);
             if (/^#[0-9a-fA-F]{6}$/.test(base ?? "")) root.accent = base;

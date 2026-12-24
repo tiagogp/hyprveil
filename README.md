@@ -25,7 +25,7 @@ Change the wallpaper and the accent follows:
 
 The optional boot animation:
 
-![The Hyprveil mark in dots, moving like cloth](docs/images/boot.gif)
+![The Hyprveil mark behind a veil of light](docs/images/boot.gif)
 
 ## What you get
 
@@ -108,6 +108,17 @@ sudo ./hyprveil login --restore
 The boot theme supports Fedora 43 and 44 with GRUB and rebuilds one kernel image.
 See [docs/BOOT.md](docs/BOOT.md) and [docs/LOGIN.md](docs/LOGIN.md).
 
+## Optional: apps and graphics driver
+
+Choose from Brave, VS Code, Spotify, Discord and OBS, make Brave the default
+browser in Firefox's place, and install the driver for the detected NVIDIA, AMD or
+Intel card. See [docs/APPS.md](docs/APPS.md).
+
+```bash
+./hyprveil apps --preview
+./hyprveil apps
+```
+
 ## Documentation
 
 The docs are intentionally small:
@@ -121,6 +132,7 @@ The docs are intentionally small:
   accents, keybindings, and optional dependencies.
 - [docs/BOOT.md](docs/BOOT.md): optional Plymouth theme, guarded installation and boot recovery.
 - [docs/LOGIN.md](docs/LOGIN.md): optional login screen, fallbacks and restore.
+- [docs/APPS.md](docs/APPS.md): optional apps, default browser and graphics driver.
 - [docs/HARDWARE.md](docs/HARDWARE.md): desktop/laptop and GPU profiles.
 - [docs/QUICK-SETTINGS.md](docs/QUICK-SETTINGS.md): panel controls and cheatsheet.
 - [docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md](docs/QUICKSHELL-COMPETITIVE-ANALYSIS.md):

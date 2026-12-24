@@ -23,7 +23,11 @@ Scope {
     property bool open: false
     property string query: ""
     property int selected: 0
+    // Where the pointer was last seen, in window coordinates.
+    property var pointer: null
     property bool fileMode: false
+    // The Settings window, from shell.qml.
+    property var preferences: null
     readonly property int resultHeight: 40
 
     // Keep every keyboard-selectable row visible, including on short outputs.
@@ -55,7 +59,7 @@ Scope {
         { kind: "action", id: "lock", sub: "Sistema", label: "Bloquear", searchTerms: "lock", glyph: "\u{f033e}",
           run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/lock.sh"]) },
         { kind: "action", id: "suspend", sub: "Sistema", label: "Suspender", searchTerms: "suspend", glyph: "\u{f04b2}",
-          run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
+          run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/suspend.sh"]) },
         { kind: "action", id: "reboot", sub: "Sistema", label: "Reiniciar", searchTerms: "restart reboot", glyph: "\u{f0453}",
           run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
         { kind: "action", id: "shutdown", sub: "Sistema", label: "Desligar", searchTerms: "shut down shutdown", glyph: "\u{f0425}",
@@ -70,13 +74,22 @@ Scope {
     readonly property var appEntries: {
         const out = [];
         for (const e of (DesktopEntries.applications?.values ?? [])) {
-            if (e.noDisplay) continue;
+            // GNOME's Settings only runs inside GNOME; settingsEntries replaces it.
+            if (e.noDisplay || e.id.replace(/\.desktop$/, "") === "org.gnome.Settings") continue;
             out.push({ kind: "app", id: e.id, label: e.name,
                 icon: Icons.resolve(e.icon, e.id, e.id, true), entry: e });
         }
         out.sort((a, b) => a.label.localeCompare(b.label));
         return out;
     }
+
+    // Our Settings, and each of its pages once something is typed.
+    readonly property var settingsEntries: [{ kind: "action", id: "settings", label: "Ajustes", sub: "Sistema",
+            searchTerms: "configurações configuracoes settings preferências preferencias", glyph: "\u{f0493}",
+            run: () => root.preferences.open = true }]
+        .concat((root.preferences?.pages ?? []).map(p => ({ kind: "action", id: "settings-" + p.id,
+            label: p.title, sub: "Ajustes", searchTerms: p.words, glyph: p.glyph, page: p,
+            run: () => root.preferences.openPage(p.id) })))
 
     // Windows: one row per open toplevel, so a launcher search doubles as an
     // alt-tab. Distinct from the dock's per-CLASS grouping — every window is
@@ -105,6 +118,8 @@ Scope {
         const apps = root.appEntries.filter(e => root._matches(e.label, "", q));
         const wins = root.windowEntries.filter(e => root._matches(e.label, e.sub, q));
         const actions = root.systemActions.filter(e => root._matches(e.label, e.searchTerms, q));
+        const settings = root.settingsEntries.filter(e => e.page
+            ? q.length > 2 && root.preferences.matches(e.page, q) : root._matches(e.label, e.searchTerms, q));
         // A calculator hit answers the exact query, so it leads. Windows
         // before apps: a launcher search is most often "switch to the thing
         // I already have open", and system actions are rare enough to sit
@@ -115,7 +130,7 @@ Scope {
         const emoji = root.query.trim() !== "" ? providers.emojiResults(root.query) : [];
         const files = providers.fileResults;
         const leading = calc ? [calc] : [];
-        return leading.concat(wins).concat(apps).concat(files).concat(emoji).concat(actions);
+        return leading.concat(wins).concat(settings).concat(apps).concat(files).concat(emoji).concat(actions);
     }
 
     function activate(index) {
@@ -310,6 +325,8 @@ Scope {
                                 radius: Tokens.radiusSm
                                 antialiasing: true
                                 color: "transparent"
+                                opacity: reveal.cascade.at(index)
+                                transform: Translate { y: reveal.cascade.offset(index) }
 
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: modelData.label
@@ -368,7 +385,12 @@ Scope {
                                     cursorShape: Qt.PointingHandCursor
                                     // Not onEntered: a list that appears under a resting
                                     // pointer must not steal the keyboard's selection.
-                                    onPositionChanged: root.selected = index
+                                    onPositionChanged: event => {
+                                        // Rows also move under a pointer that is resting.
+                                        const now = mapToItem(null, event.x, event.y), before = root.pointer;
+                                        root.pointer = now;
+                                        if (before && Math.hypot(now.x - before.x, now.y - before.y) > 1) root.selected = index;
+                                    }
                                     onClicked: root.activate(index)
                                 }
                             }

@@ -26,6 +26,7 @@ PanelWindow {
     // every monitor's dock, for the same reason the panels are single scopes:
     // two docks disagreeing about what is staged is not a state worth having.
     property var pinPicker: null
+    property var preferences: null
 
     // Preferences > dock autohide, with a per-monitor override — see
     // Settings.dockAutohideFor. Read from the window's own connector name so
@@ -93,7 +94,9 @@ PanelWindow {
             return DesktopEntries.byId(desktopId.replace(/\.desktop$/, ""))
                 ?? DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
         }
-        tooltip: entry?.name ?? appId
+        // GNOME's Settings refuses to run outside GNOME; here that name means ours.
+        readonly property bool settings: desktopId === "org.gnome.Settings.desktop"
+        tooltip: settings ? "Ajustes" : entry?.name ?? appId
         running: firstWindow !== null
         windowCount: windows.length
         active: firstWindow !== null && Hyprland.activeToplevel?.address === firstWindow.address
@@ -101,6 +104,7 @@ PanelWindow {
 
         onActivated: {
             if (windows.length > 1) picker.visible = !picker.visible;
+            else if (settings) { if (dock.preferences) dock.preferences.open = !dock.preferences.open; }
             else if (firstWindow) Compositor.dispatchTo("focuswindow", firstWindow);
             else {
                 if (entry) entry.execute();
@@ -126,7 +130,7 @@ PanelWindow {
     }
 
     // ---------------------------------------------------------------------
-    // Long-press reordering.
+    // Reordering by dragging.
     //
     // Only the pinned model participates, and it is a contiguous
     // run starting at 0, so the whole thing is index arithmetic: a tile that has
@@ -228,7 +232,7 @@ PanelWindow {
                 // the leading slot is better spent on the one control that exists
                 // nowhere but the dock.
                 DockTile {
-                    glyph: "\u{f0493}"
+                    glyph: "\u{f0403}"
                     tooltip: "Escolher aplicativos fixados"
                     onActivated: if (dock.pinPicker) dock.pinPicker.open = true
                 }

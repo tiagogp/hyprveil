@@ -57,7 +57,7 @@ preferences, and other modal surfaces. If that display is disconnected, popups
 fall back to the focused output, then the first available output. Geometry uses
 logical screen dimensions so mixed scaling does not apply the scale twice.
 
-### Glass: blur and dither
+### Glass: blur, opacity and dither
 
 The terminal and the shell's bar, dock, dialogs, panels, notifications and OSD
 share one dark glass: `$bg-glass` at `$glass-alpha` over the compositor's live blur.
@@ -65,26 +65,42 @@ Settings > Aparência > Vidro, or `glass.sh`, chooses what happens behind it:
 
 ```bash
 ~/.config/hypr/scripts/glass.sh blur none|light|medium|strong
+~/.config/hypr/scripts/glass.sh opacity 50-100
 ~/.config/hypr/scripts/glass.sh dither off|default
 ~/.config/hypr/scripts/glass.sh dither custom STRENGTH DOT BAR
 ```
 
 `STRENGTH` is 5 to 100 percent, `DOT` the cell size in pixels (1 to 8) and `BAR`
-the size on the bar and dock (0 to 8, 0 for none). The default is 55, 3 and 3.
+the size on the bar and dock (0 to 8, 0 for none). The default is 45, 3 and 3,
+over strong blur.
 The lock, resting and login screens follow the same choice.
 
 The dither is a Bayer 4x4 pattern with square cells and a few tones, drawn on
 the blurred backdrop and never on text. A broad diagonal light is added to it, so
-a plain wallpaper shows a gradient instead of an even grid of dots. It is off until chosen. Turning it on
+a plain wallpaper shows a gradient instead of an even grid of dots. It is on by default; the first use
 downloads Hyprland's own surface shader once, checks its hash and patches it, so
 it works only on the upstream 0.56.2 build; any other build is refused and left
 untouched. The choice is applied on every login and reload. An older
 `exec = …/terminal-dither.sh apply` line in `local.conf` is no longer needed, and
 follows the same choice.
 
+`opacity` is 80 percent by default. The focused terminal is ten points more solid
+than that, and falls back to the chosen value when another window takes the focus;
+Hyprland does it through the window rule in `glass.conf`. Other apps go from 100 to
+95 percent. Open terminals follow a new value at once.
+
 The shader recognises the glass by its exact color and opacity, which
 `tests/glass-smoke.sh` keeps equal in `neutrals.conf`, `tokens.conf`, Kitty and
 the shell. If your own `kitty.conf` changes them, add `include dither-tonal.conf`.
+
+### Quicker first launch
+
+The first launch of an app reads it from the disk, on any system; later ones find it
+in memory. `warm-apps.py` does that reading for the dock's apps a few seconds after
+login, at idle priority. It opens nothing and uses only the file cache, which Linux
+gives back on demand: at most a quarter of the free memory, and nothing below 1.5 GB
+free. Turn it off in Settings > Barra e dock, or with
+`settings-store.sh set '{"dock":{"preload":false}}'`.
 
 ### Connectivity and session experience
 

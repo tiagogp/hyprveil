@@ -142,6 +142,11 @@ if [ "$MODE" = "Full install" ]; then
     elif confirm_action "Include the Hyprveil login screen? This replaces the current one from the next boot; sudo ./hyprveil login --restore undoes it." no strict; then
         COMPONENTS+=("Hyprveil login screen")
     fi
+    if [ "${HYPRVEIL_ASSUME_YES:-0}" = 1 ]; then
+        hv_note "Personal apps stay separate in automatic mode; use ./hyprveil apps to choose them."
+    elif confirm_action "Include personal apps and the graphics driver? You choose which: Brave, VS Code, Spotify, Discord, OBS, NVIDIA/AMD." no strict; then
+        COMPONENTS+=("Personal apps and drivers")
+    fi
 fi
 
 hv_section "Summary"
@@ -244,7 +249,7 @@ if selected_contains "Hyprveil boot animation" "${COMPONENTS[@]}"; then
     hv_step "$CURRENT" "Hyprveil boot animation"
     # Package installation is explicit in the reviewed component plan; the
     # privileged boot helper itself never installs packages or changes GRUB.
-    if hv_install_group required "Plymouth boot theme" - plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts; then
+    if hv_install_group required "Plymouth boot theme" - plymouth plymouth-plugin-script dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts; then
         if [ "$EUID" -eq 0 ]; then
             "$REPO/scripts/11-boot-theme.sh" --install || PACKAGE_STAGE_FAIL=1
         else
@@ -264,6 +269,14 @@ if selected_contains "Hyprveil login screen" "${COMPONENTS[@]}"; then
     else
         PACKAGE_STAGE_FAIL=1
     fi
+fi
+
+if selected_contains "Personal apps and drivers" "${COMPONENTS[@]}"; then
+    CURRENT=$((CURRENT + 1))
+    show_progress "$CURRENT" "$TOTAL" "Personal apps and drivers"
+    hv_step "$CURRENT" "Personal apps and drivers"
+    # An app that failed to download does not make the desktop a failed install.
+    "$REPO/scripts/13-personal-apps.sh" || hv_warn "Some apps were not installed; run ./hyprveil apps to try again."
 fi
 
 if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then

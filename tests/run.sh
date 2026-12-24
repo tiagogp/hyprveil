@@ -151,6 +151,7 @@ ok "Markdown files have valid local links and formatting"
 for test in tests/lock-smoke.sh \
             tests/boot-theme-smoke.sh \
             tests/login-theme-smoke.sh \
+            tests/personal-apps-smoke.sh \
             tests/settings-smoke.sh \
             tests/hypr-settings-smoke.sh \
             tests/font-rendering-smoke.sh \

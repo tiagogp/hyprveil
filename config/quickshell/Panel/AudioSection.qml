@@ -150,6 +150,8 @@ Section {
                                 }
                                 Glyph {
                                     visible: device.appIcon === ""
+                                    Layout.preferredWidth: 22
+                                    horizontalAlignment: Text.AlignHCenter
                                     text: device.input ? "\u{f036c}"
                                         : device.selectable ? "\u{f057e}" : "\u{f000c}"
                                     size: Tokens.iconSm
@@ -220,7 +222,7 @@ Section {
 
                         Text {
                             renderType: Text.CurveRendering
-                            Layout.minimumWidth: 36
+                            Layout.preferredWidth: 44
                             horizontalAlignment: Text.AlignRight
                             text: Number.isFinite(device.modelData?.audio?.volume) ? Math.round(slider.value) + "%" : "—"
                             color: Tokens.text

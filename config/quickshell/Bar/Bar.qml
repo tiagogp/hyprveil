@@ -205,7 +205,7 @@ PanelWindow {
                 width: implicitWidth
                 height: implicitHeight
                 radius: Tokens.radiusSm
-                color: active ? Accent.accentSoft : "transparent"
+                color: active ? Glass.selected : "transparent"
 
                 Behavior on color {
                     ColorAnimation {
@@ -225,11 +225,7 @@ PanelWindow {
                         size: Tokens.iconSm
                         color: centerButton.active ? Accent.accentOnChrome : Accent.dimOnChrome
 
-                        // The glyph's ink sits a couple of px below the
-                        // Nerd Font's own vertical center, so AlignVCenter
-                        // reads as low next to the date text; nudge it up
-                        // to match dateTime's optical center.
-                        transform: Translate { y: -2 }
+                        Layout.alignment: Qt.AlignVCenter
 
                         Behavior on color {
                             ColorAnimation {

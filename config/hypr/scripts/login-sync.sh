@@ -29,6 +29,7 @@ fi
 sed -nE 's/^.*property color (accent|accentOnChrome): *"(#[0-9a-fA-F]{6})".*$/\2/p' "$config/quickshell/Accent.qml" 2>/dev/null \
     | paste -sd' ' | put accent
 id -un | put owner
+cat "$state/motion-profile" 2>/dev/null | put motion-profile || rm -f "$target/motion-profile"
 "$(dirname "${BASH_SOURCE[0]}")/glass.sh" get 2>/dev/null | put glass
 for face in "$HOME/.face" "$HOME/.face.icon"; do
     if [ -r "$face" ]; then put face < "$face"; break; fi

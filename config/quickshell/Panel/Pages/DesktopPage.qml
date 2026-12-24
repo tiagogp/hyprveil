@@ -71,6 +71,15 @@ ColumnLayout {
                 onToggled: value => Settings.set({ dock: { autohide: value } })
             }
         }
+        SettingRow {
+            label: "Adiantar a abertura dos aplicativos"
+            description: "Ao entrar, deixa os da dock prontos na memória livre"
+            Toggle {
+                accessibleName: "Adiantar a abertura dos aplicativos da dock"
+                checked: Settings.dock.preload ?? true
+                onToggled: value => Settings.set({ dock: { preload: value } })
+            }
+        }
         Repeater {
             model: Quickshell.screens.length > 1 ? Quickshell.screens : []
             SettingRow {

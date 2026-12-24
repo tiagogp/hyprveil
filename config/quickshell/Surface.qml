@@ -8,6 +8,7 @@
 // See docs/CONFIGURATION.md for the ramp and the contrast budget behind tier 0.
 import QtQuick
 import QtQuick.Effects
+import "Services" as Services
 
 Rectangle {
     id: root
@@ -24,7 +25,7 @@ Rectangle {
     // end up with a tier-1 border and a tier-3 shadow. Negative = use the tier.
     property real alphaOverride: -1
 
-    // The terminal's material: Tokens.glass at exactly Tokens.glassAlpha over the
+    // The terminal's material: Tokens.glass at exactly Glass.alpha over the
     // compositor's blur, dithered when terminal-dither.sh is loaded. That shader
     // finds the pixels by color and alpha, so nothing may be drawn beneath a
     // glass surface: no shadow here, and Reveal cuts its scrim around the card.
@@ -37,7 +38,7 @@ Rectangle {
         Tokens.elev0Border, Tokens.elev1Border, Tokens.elev2Border, Tokens.elev3Border
     ][elevation]
 
-    color: glass ? Qt.alpha(Tokens.glass, Tokens.glassAlpha) : Qt.rgba(tint.r, tint.g, tint.b, _alpha)
+    color: glass ? Qt.alpha(Tokens.glass, Services.Glass.alpha) : Qt.rgba(tint.r, tint.g, tint.b, _alpha)
     border.width: 1
     border.color: Qt.rgba(1, 1, 1, _border)
     radius: Tokens.radiusMd

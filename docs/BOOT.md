@@ -6,14 +6,19 @@ exception to the desktop template's normal user-config scope. It starts after
 the kernel enters the initramfs, before the login screen. It does not replace the
 firmware/vendor screen, the GRUB menu or the login greeter.
 
-The Hyprveil mark is drawn in dots, like the dither on the glass, and moves like
-cloth in the wind in a seamless two-second loop; it also plays on shutdown and
-restart. All 60 frames are 288×192 RGBA PNGs: about 280 KiB in the initramfs and
-13 MiB in memory while they play. `generate-assets.py` draws them. There is no SVG interpreter, Python,
-Quickshell, compositor blur, shader or network access in the boot theme. The
-native plugin owns scheduling and stops at boot completion without an enforced
-end animation or minimum splash duration. This is an asset budget, not a measured
-boot-time or GPU benchmark.
+The Hyprveil mark stands behind a veil of light: it enters once, then two soft waves
+cross it in a seamless four-second loop for as long as the boot takes. It also plays
+on shutdown and restart. The pictures come from three videos, converted by
+`assets/plymouth/import-animation.py`; `generate-assets.py` draws the password field
+and icons. The boot carries 147 pictures of 452×440: about 4.8 MB in the initramfs
+and up to 95 MB of memory, released when the desktop starts. Each one is read when it
+is first needed, so the boot does not wait for them. The mark always takes a
+fifth of the screen height.
+
+Plymouth can only start once the graphics driver is up, and it ends before the login
+screen exists. The optional [login screen](LOGIN.md) therefore keeps its last picture
+up and ends the animation itself, once per boot: the mark comes apart over the
+wallpaper.
 
 ## Install and preview
 
@@ -25,7 +30,7 @@ The ordinary desktop installation, updates and rollback do not alter the boot.
 For an existing installation:
 
 ```bash
-sudo dnf install plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts
+sudo dnf install plymouth plymouth-plugin-script dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts
 sudo ./hyprveil boot --preview
 sudo ./hyprveil boot --install
 sudo ./hyprveil boot --status
@@ -119,11 +124,11 @@ boot. Restore the boot theme separately when removing the customization.
 
 ## Native prompts and validation boundary
 
-The theme uses Plymouth's packaged `two-step` plugin, with its existing
-password/question fields, keyboard/caps-lock hints and message handling. The
-entry background is light greige because the stock plugin renders ordinary
-question text in black. No custom password handler replaces the distribution's
-encrypted-disk flow. Offline-update/firmware modes keep their native progress bar.
+The theme uses Plymouth's packaged `script` plugin, because the stock `two-step` one
+cannot loop for longer than two seconds. `hyprveil-atelie.script` therefore draws the
+password and question field, the Caps Lock hint, messages and the progress of offline
+updates. Plymouth still reads the keys and hands the passphrase to the system; the
+script only learns how many characters were typed. Esc shows the text console.
 
 The non-session gate runs `tests/boot-theme-smoke.sh` and
 `tests/plymouth-theme-smoke.py`: isolated failure injection, successful
@@ -146,9 +151,9 @@ DRM handoff and measure boot time. macOS mock tests cannot establish these.
 ## Upstream references
 
 - [Fedora Plymouth packages](https://packages.fedoraproject.org/pkgs/plymouth/):
-  two-step plugin, its native label dependencies and Fedora package files.
+  script plugin, its native label dependencies and Fedora package files.
 - [Plymouth 24.004.60 release source](https://www.freedesktop.org/software/plymouth/releases/plymouth-24.004.60.tar.xz):
-  `src/plugins/splash/two-step/plugin.c`, `src/libply-splash-graphics/ply-throbber.c`,
+  `src/plugins/splash/script/`,
   `src/main.c` and `docs/development.txt` define the configuration and test API.
 - [dracut command reference](https://dracut-ng.github.io/dracut/man/dracut.8.html):
   explicit output/kernel, disabled UEFI generation and compression options.

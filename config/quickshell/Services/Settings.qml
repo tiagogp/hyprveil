@@ -38,7 +38,7 @@ Singleton {
     property var data: ({
         version: 1,
         bar: { workspacesMode: "dynamic", layout: "islands" },
-        dock: { autohide: false },
+        dock: { autohide: false, preload: true },
         lock: { wallpaperPath: "" },
         accent: { provider: "hyprveil" },
         modules: {

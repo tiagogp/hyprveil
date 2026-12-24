@@ -316,7 +316,7 @@ Scope {
                             anchors { top: parent.top; left: parent.left; right: parent.right; margins: Tokens.spacing1 }
                             height: 9
                             radius: 2
-                            color: Qt.alpha(Tokens.glass, Tokens.glassAlpha)
+                            color: Qt.alpha(Tokens.glass, Glass.alpha)
                         }
                         Rectangle {
                             visible: root.purpose === "desktop"
@@ -324,7 +324,7 @@ Scope {
                             width: 108
                             height: 14
                             radius: Tokens.radiusXs
-                            color: Qt.alpha(Tokens.glass, Tokens.glassAlpha)
+                            color: Qt.alpha(Tokens.glass, Glass.alpha)
                             Row {
                                 anchors.centerIn: parent
                                 spacing: Tokens.spacing1

@@ -61,7 +61,7 @@ RowLayout {
             // pill, and a genuinely empty one carries no fill at all. Fill
             // only: the software renderer (VMware) draws a 1px ring around a
             // pill this small as visible steps.
-            color: active ? Qt.alpha(Accent.accent, 0.26)
+            color: active ? Glass.selected
                  : occupied ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
             RowLayout {

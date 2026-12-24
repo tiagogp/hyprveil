@@ -25,7 +25,10 @@ Rectangle {
     radius: Tokens.radiusSm
     antialiasing: true
     activeFocusOnTab: true
-    border.width: activeFocus ? 2 : 0
+    // The ring is for whoever is on the keyboard; a click already shows itself.
+    property bool clickFocus: false
+    onActiveFocusChanged: if (!activeFocus) clickFocus = false
+    border.width: activeFocus && !clickFocus ? 2 : 0
     border.color: Tokens.text
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
@@ -39,8 +42,14 @@ Rectangle {
         ? (mouse.pressed ? Accent.accentSoft : Accent.accent)
         : mouse.pressed || mouse.containsMouse ? Tokens.controlHover
             : quiet ? "transparent" : Tokens.control
-    scale: mouse.pressed ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur1); easing.type: Easing.OutCubic } }
+    scale: mouse.pressed ? 0.94 : 1
+    // Gives way at once and springs back a little on release.
+    Behavior on scale {
+        NumberAnimation {
+            duration: Motion.duration(mouse.pressed ? Tokens.dur1 : Tokens.dur3)
+            easing.type: mouse.pressed ? Easing.OutCubic : Easing.OutBack
+        }
+    }
     Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: if (root.enabled) root.clicked()
@@ -79,6 +88,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
+            if (!root.activeFocus) root.clickFocus = true;
             root.forceActiveFocus();
             root.clicked();
         }

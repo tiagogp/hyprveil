@@ -48,6 +48,12 @@ for line in 'kb_layout = br' 'kb_variant = abnt2'; do
 done
 grep -q '/usr/libexec/hyprveil-login' "$R/etc/greetd/config.toml" || fail "greetd does not run the greeter"
 grep -q 'exec agreety' "$R/usr/libexec/hyprveil-login" || fail "no text login behind the graphical one"
+[ -s "$S/quickshell/intro/loop-119.png" ] && [ -s "$S/quickshell/intro/leave-47.png" ] || fail "the end of the boot animation is missing"
+U="$R/etc/systemd/system"
+# Plymouth is only told to let go, so something must end it on every kind of boot.
+grep -q 'plymouth deactivate' "$U/plymouth-quit.service.d/hyprveil.conf" \
+    && grep -q '^Wants=hyprveil-boot-hold.service' "$U/plymouth-quit.service.d/hyprveil.conf" \
+    && [ -f "$U/hyprveil-boot-hold.service" ] && [ -x "$S/boot-hold.sh" ] || fail "nothing would end the boot animation"
 D="$R/var/lib/hyprveil-login"
 [ "$(cat "$D/accent")" = '#112233 #445566' ] && [ -s "$D/wallpaper" ] && [ -s "$D/face" ] || fail "the desktop's look was not shared"
 # A second install must not record the greeter itself as the thing to restore.
@@ -60,17 +66,21 @@ grep -A3 '^input' "$S/hyprland.conf" | grep -q 'exec-once' && fail "an invalid l
 W="$TMP/wrapper"; mkdir -p "$W"
 cat > "$W/start-hyprland" <<'MOCK'
 #!/bin/sh
-echo "gui${LIBGL_ALWAYS_SOFTWARE:-0}" >> "$TRACE"
-[ "${WORKS:-}" != "${LIBGL_ALWAYS_SOFTWARE:-0}" ] || touch "$HYPRVEIL_LOGIN_READY"
+mode=card; [ -z "${QT_QUICK_BACKEND:-}" ] || mode=qt; [ -z "${LIBGL_ALWAYS_SOFTWARE:-}" ] || mode=soft
+echo "$mode" >> "$TRACE"
+[ "${WORKS:-}" != "$mode" ] || touch "$HYPRVEIL_LOGIN_READY"
 MOCK
 # shellcheck disable=SC2016 # expands in the fake program, not here
 printf '#!/bin/sh\necho text >> "$TRACE"\n' > "$W/agreety"
 printf '#!/bin/sh\ncat >/dev/null\n' > "$W/systemd-cat"
+# shellcheck disable=SC2016 # expands in the fake program, not here
+printf '#!/bin/sh\necho "${VIRT:-none}"\n' > "$W/systemd-detect-virt"
 chmod +x "$W"/*
-wrapper() { : > "$TMP/trace"; env PATH="$W:$PATH" TRACE="$TMP/trace" XDG_RUNTIME_DIR="$W" WORKS="$1" bash "$R/usr/libexec/hyprveil-login"; paste -sd' ' "$TMP/trace"; }
-[ "$(wrapper 0)" = gui0 ] || fail "a working login screen was followed by another"
-[ "$(wrapper 1)" = 'gui0 gui1' ] || fail "software rendering was not tried"
-[ "$(wrapper no)" = 'gui0 gui1 text' ] || fail "no text login after two failures"
+wrapper() { : > "$TMP/trace"; env -u QT_QUICK_BACKEND -u LIBGL_ALWAYS_SOFTWARE PATH="$W:$PATH" TRACE="$TMP/trace" XDG_RUNTIME_DIR="$W" WORKS="$1" bash "$R/usr/libexec/hyprveil-login"; paste -sd' ' "$TMP/trace"; }
+[ "$(wrapper card)" = card ] || fail "a working login screen was followed by another"
+[ "$(wrapper soft)" = 'card qt soft' ] || fail "software rendering was not tried"
+[ "$(wrapper no)" = 'card qt soft text' ] || fail "no text login after every failure"
+[ "$(VIRT=vmware wrapper qt)" = qt ] || fail "VMware did not start with the drawn-in-software login"
 # greetd joins the command and gives it to a shell.
 grep -q 'root.quoted("exec systemd-cat' "$REPO/config/quickshell/greeter.qml" || fail "the session command is not quoted for greetd"
 

@@ -24,6 +24,8 @@ WRAPPER="$ROOT/usr/libexec/hyprveil-login"
 SHARED="$ROOT/var/lib/hyprveil-login"
 STATE="$ROOT/var/lib/hyprveil-login-restore"
 CONFIG="$ROOT/etc/greetd/config.toml"
+HOLD="$ROOT/etc/systemd/system/hyprveil-boot-hold.service"
+DROPINS=("$ROOT/etc/systemd/system/"{greetd,plymouth-quit,plymouth-quit-wait}.service.d/hyprveil.conf)
 ALIAS="$ROOT/etc/systemd/system/display-manager.service"
 
 fail() { printf 'Login: %s\n' "$*" >&2; exit 1; }
@@ -96,17 +98,25 @@ install_login() {
     cp -R "$REPO/config/quickshell" "$tmp/quickshell"
     # The repository's own generated file, never the copy in the home folder.
     cp "$REPO/assets/login/Accent.qml" "$tmp/quickshell/Accent.qml"
-    cp "$REPO/assets/login/greetd-client.py" "$tmp/greetd-client.py"
+    # The boot animation goes on in the login, with the boot theme's own pictures.
+    cp -R "$REPO/assets/login/intro" "$tmp/quickshell/intro"
+    cp "$REPO/assets/plymouth/hyprveil-atelie/"loop-{90..119}.png "$tmp/quickshell/intro/"
+    cp "$REPO/assets/login/greetd-client.py" "$REPO/assets/login/scale.py" "$REPO/assets/login/boot-hold.sh" "$tmp/"
     copy_fonts "$tmp/fonts"
     {
-        printf '# Written by hyprveil login --install.\nmonitor = , preferred, auto, auto\ninput {\n'
+        printf '# Written by hyprveil login --install.\nmonitor = , preferred, auto, 1\ninput {\n'
         keyboard "$PERSON_HOME"
         cat <<'CONF'
 }
 misc {
     disable_hyprland_logo = true
     disable_splash_rendering = true
-    background_color = 0x060607
+    # The boot animation's background, until the login screen covers it.
+    background_color = rgb(151619)
+}
+cursor {
+    # The login screen brings it back once it is on.
+    invisible = true
 }
 animations {
     enabled = false
@@ -116,11 +126,12 @@ ecosystem {
     no_donation_nag = true
 }
 layerrule = no_anim on, match:namespace hyprveil-login
-exec-once = quickshell -p /usr/share/hyprveil-login/quickshell/greeter.qml 2>&1 | systemd-cat -t hyprveil-login; hyprctl dispatch exit
+exec-once = for i in 1 2 3 4 5 6 7 8; do hyprctl dismissnotify; sleep 0.15; done
+exec-once = /usr/share/hyprveil-login/scale.py; quickshell -p /usr/share/hyprveil-login/quickshell/greeter.qml 2>&1 | systemd-cat -t hyprveil-login; hyprctl dispatch exit
 CONF
     } > "$tmp/hyprland.conf"
     chmod -R u=rwX,go=rX "$tmp"
-    chmod 755 "$tmp/greetd-client.py"
+    chmod 755 "$tmp/greetd-client.py" "$tmp/scale.py" "$tmp/boot-hold.sh"
     # Everything is ready; from here on it is only renames and one unit switch.
     installed || { [ ! -f "$CONFIG" ] || cp -a "$CONFIG" "$STATE/config.toml"; printf '%s\n' "$PREVIOUS" > "$STATE/previous"; }
     rm -rf "$SHARE"
@@ -132,7 +143,24 @@ CONF
     as_person env HYPRVEIL_LOGIN_SHARED="$SHARED" bash "$REPO/config/hypr/scripts/login-sync.sh" \
         || printf 'Login: the wallpaper will follow the next time you change it.\n' >&2
     printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "/usr/libexec/hyprveil-login"\nuser = "greetd"\n' > "$CONFIG"
-    [ -n "$ROOT" ] || restorecon -RF "$SHARE" "$WRAPPER" "$SHARED" "$CONFIG" 2>/dev/null || true
+    # Between the boot animation and the login the screen would go black. As GDM does,
+    # Plymouth releases the graphics card but leaves its picture up until the login is
+    # drawn. The unit is wanted by plymouth-quit itself, so Plymouth also ends when the
+    # computer starts without a login screen.
+    local dropin
+    for dropin in "${DROPINS[@]}"; do mkdir -p "$(dirname "$dropin")"; done
+    cat > "$HOLD" <<'UNIT'
+[Unit]
+Description=End the boot animation once the Hyprveil login is on screen
+After=plymouth-quit.service
+
+[Service]
+ExecStart=/usr/share/hyprveil-login/boot-hold.sh
+UNIT
+    printf '[Unit]\nAfter=plymouth-quit.service\n' > "${DROPINS[0]}"
+    printf '[Unit]\nWants=hyprveil-boot-hold.service\n\n[Service]\nExecStart=\nExecStart=-/usr/bin/plymouth deactivate\n' > "${DROPINS[1]}"
+    printf '[Service]\nExecStart=\nExecStart=/usr/bin/true\n' > "${DROPINS[2]}"
+    [ -n "$ROOT" ] || restorecon -RF "$SHARE" "$WRAPPER" "$SHARED" "$CONFIG" "$HOLD" "${DROPINS[@]}" 2>/dev/null || true
     systemctl enable --force greetd.service
     [ "$(current_unit)" = greetd.service ] || { systemctl enable --force "$PREVIOUS" || true; fail "greetd could not be enabled; $PREVIOUS stays."; }
     printf 'The Hyprveil login screen starts at the next boot.\nTo go back: sudo ./hyprveil login --restore\n'
@@ -149,7 +177,9 @@ restore_login() {
     [ "$(current_unit)" = "$previous" ] || fail "$previous could not be enabled; nothing else was changed."
     if [ -f "$STATE/config.toml" ]; then cp -a "$STATE/config.toml" "$CONFIG"; else rm -f "$CONFIG"; fi
     rm -rf "$SHARE" "$SHARED" "$STATE"
-    rm -f "$WRAPPER"
+    rm -f "$WRAPPER" "$HOLD" "${DROPINS[@]}"
+    local dropin
+    for dropin in "${DROPINS[@]}"; do rmdir "$(dirname "$dropin")" 2>/dev/null || true; done
     printf '%s is back from the next boot. The greetd package was kept.\n' "$previous"
 }
 

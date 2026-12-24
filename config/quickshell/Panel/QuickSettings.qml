@@ -19,7 +19,7 @@ Scope {
     property string view: "all"
     onViewChanged: {
         viewport.contentY = 0;
-        if (open) switchView.restart();
+        if (open) motion.cascade.play();
     }
     onOpenChanged: if (open) { viewport.contentY = 0; nightLight.refresh(); }
     readonly property bool contextual: view !== "all"
@@ -38,20 +38,6 @@ Scope {
         case "notifications": return "Notificações";
         case "tools": return "Mais controles";
         default: return "Configurações rápidas";
-        }
-    }
-
-    ParallelAnimation {
-        id: switchView
-        NumberAnimation { target: column; property: "opacity"; from: 0.84; to: 1; duration: Motion.duration(Tokens.dur2h) }
-        NumberAnimation {
-            target: viewOffset
-            property: "x"
-            from: root.contextual ? Tokens.spacing3 : -Tokens.spacing3
-            to: 0
-            duration: Motion.duration(Tokens.dur2h)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Tokens.easeEffect
         }
     }
 
@@ -130,24 +116,19 @@ Scope {
 
         implicitWidth: Math.max(0, Math.min(448,
             (screen?.width ?? 448) - Tokens.spacing3 * 2))
-        implicitHeight: Math.min(900, availableHeight,
-            header.implicitHeight + column.implicitHeight
-                + Tokens.spacing4 * 2 + panelLayout.spacing + header.Layout.bottomMargin)
+        // The window keeps one size and only the panel inside it grows: resizing a
+        // layer surface every frame makes its content and blur shake.
+        implicitHeight: Math.min(900, availableHeight)
+        readonly property real contentHeight: header.implicitHeight + column.implicitHeight
+            + Tokens.spacing4 * 2 + panelLayout.spacing + header.Layout.bottomMargin
+        readonly property bool overflowing: contentHeight > implicitHeight
+        mask: Region { item: panel }
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-quicksettings"
         WlrLayershell.layer: WlrLayer.Top
         // OnDemand rather than Exclusive: the panel needs Escape, but must not
         // steal the keyboard from the focused window while it is merely open.
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-        Behavior on implicitHeight {
-            enabled: root.open && motion.value === 1
-            NumberAnimation {
-                duration: Motion.duration(Tokens.dur3)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easePanelResize
-            }
-        }
-
         // Grabs pointer/keyboard input at the compositor so a click anywhere
         // outside the panel — and outside the bar it was opened from — closes
         // it, the way any other popover does. Layer-shell has no such
@@ -166,7 +147,16 @@ Scope {
 
         Surface {
             id: panel
-            anchors.fill: parent
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: Math.min(win.implicitHeight, win.contentHeight)
+            Behavior on height {
+                enabled: root.open && motion.value === 1
+                NumberAnimation {
+                    duration: Motion.duration(Tokens.dur3)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Tokens.easePanelResize
+                }
+            }
             elevation: 2
             radius: Tokens.radiusLg
             glass: true
@@ -177,7 +167,7 @@ Scope {
                 Scale {
                     origin.x: panel.width - Tokens.spacing6
                     origin.y: 0
-                    xScale: 0.97 + 0.03 * motion.value
+                    xScale: 0.92 + 0.08 * motion.value
                     yScale: xScale
                 },
                 Translate { y: Math.round(-Tokens.spacing2 * (1 - motion.value)) }
@@ -311,7 +301,7 @@ Scope {
 
                     Controls.ScrollBar.vertical: Controls.ScrollBar {
                         id: scrollBar
-                        policy: viewport.contentHeight > viewport.height ? Controls.ScrollBar.AlwaysOn
+                        policy: win.overflowing ? Controls.ScrollBar.AlwaysOn
                             : Controls.ScrollBar.AlwaysOff
                         width: 6
                         padding: 1
@@ -354,7 +344,6 @@ Scope {
                         id: column
                         width: viewport.width
                         spacing: Tokens.spacing2
-                        transform: Translate { id: viewOffset }
 
                         GridLayout {
                             Layout.fillWidth: true
@@ -364,6 +353,8 @@ Scope {
                             columnSpacing: Tokens.spacing2
 
                             QuickControl {
+                                opacity: motion.cascade.at(0)
+                                transform: Translate { y: motion.cascade.offset(0) }
                                 Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 label: root.wiredOnly ? "Internet" : "Wi-Fi"
                                 status: root.wiredOnly ? (Services.Network.offline ? Services.Network.offlineReason : "Por cabo")
@@ -381,6 +372,8 @@ Scope {
                             }
 
                             QuickControl {
+                                opacity: motion.cascade.at(1)
+                                transform: Translate { y: motion.cascade.offset(1) }
                                 Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 label: "Bluetooth"
                                 status: !root.bluetoothAdapter ? "Sem adaptador"
@@ -396,6 +389,8 @@ Scope {
                             }
 
                             QuickControl {
+                                opacity: motion.cascade.at(2)
+                                transform: Translate { y: motion.cascade.offset(2) }
                                 Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 visible: nightLight.available
                                 label: "Luz noturna"
@@ -408,6 +403,8 @@ Scope {
                             }
 
                             QuickControl {
+                                opacity: motion.cascade.at(3)
+                                transform: Translate { y: motion.cascade.offset(3) }
                                 Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
                                 // An odd tile takes the row instead of leaving a hole.
                                 Layout.columnSpan: nightLight.available || win.implicitWidth < 390 ? 1 : 2
@@ -422,6 +419,8 @@ Scope {
                         }
 
                         Text {
+                            opacity: motion.cascade.at(4)
+                            transform: Translate { y: motion.cascade.offset(4) }
                             renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             visible: root.view === "all" && text !== ""
@@ -434,6 +433,8 @@ Scope {
                         }
 
                         Rectangle {
+                            opacity: motion.cascade.at(5)
+                            transform: Translate { y: motion.cascade.offset(5) }
                             Layout.fillWidth: true
                             Layout.topMargin: Tokens.spacing1
                             visible: root.view === "all"
@@ -469,6 +470,7 @@ Scope {
                                     spacing: Tokens.spacing3
 
                                     AudioSlider {
+                                        id: mainVolume
                                         Layout.fillWidth: true
                                         accessibleName: "Volume de saída"
                                         maximum: 1.0
@@ -476,9 +478,9 @@ Scope {
                                     }
                                     Text {
                                         renderType: Text.CurveRendering
-                                        Layout.minimumWidth: 32
+                                        Layout.preferredWidth: 44
                                         horizontalAlignment: Text.AlignRight
-                                        text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
+                                        text: root.volumeReady ? Math.round(mainVolume.value) + "%" : ""
                                         color: Tokens.text
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.textSm
@@ -489,62 +491,86 @@ Scope {
                         }
 
                         BrightnessSection {
+                            opacity: motion.cascade.at(6)
+                            transform: Translate { y: motion.cascade.offset(6) }
                             Layout.fillWidth: true
                             visible: root.view === "all" && (Brightness.available || Brightness.ddcAvailable)
                         }
 
                         WifiSection {
+                            opacity: motion.cascade.at(0)
+                            transform: Translate { y: motion.cascade.offset(0) }
                             active: root.open && root.view === "wifi"
                             Layout.fillWidth: true
                             visible: root.view === "wifi"
                             showHeader: false
                         }
                         BluetoothSection {
+                            opacity: motion.cascade.at(0)
+                            transform: Translate { y: motion.cascade.offset(0) }
                             active: root.open && root.view === "bluetooth"
                             Layout.fillWidth: true
                             visible: root.view === "bluetooth"
                             showHeader: false
                         }
                         AudioSection {
-                            active: root.open && root.view === "audio"
+                            opacity: motion.cascade.at(0)
+                            transform: Translate { y: motion.cascade.offset(0) }
+                            active: root.open
                             Layout.fillWidth: true
                             visible: root.view === "audio"
                             showHeader: false
                         }
                         NightLightSection {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             id: nightLight
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                         }
                         PowerProfileSection {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                         }
                         ClipboardSection {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                         }
                         NotificationSection {
+                            opacity: motion.cascade.at(0)
+                            transform: Translate { y: motion.cascade.offset(0) }
                             Layout.fillWidth: true
                             notifications: root.notifications
                             visible: root.view === "notifications"
                             showHeader: false
                         }
                         AccentSection {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                         }
 
                         BatteryCard {
+                            opacity: motion.cascade.at(7)
+                            transform: Translate { y: motion.cascade.offset(7) }
                             Layout.fillWidth: true
                             visible: root.view === "all" && (battery?.isLaptopBattery ?? false)
                         }
                         SystemCard {
+                            opacity: motion.cascade.at(8)
+                            transform: Translate { y: motion.cascade.offset(8) }
                             Layout.fillWidth: true
                             visible: root.view === "all"
                             watching: root.open && root.view === "all"
                         }
                         Rectangle {
+                            opacity: motion.cascade.at(9)
+                            transform: Translate { y: motion.cascade.offset(9) }
                             Layout.fillWidth: true
                             visible: root.view === "all" && Players.current !== null
                             implicitHeight: nowPlaying.implicitHeight + Tokens.spacing3 * 2
@@ -560,6 +586,8 @@ Scope {
                         }
 
                         Rectangle {
+                            opacity: motion.cascade.at(10)
+                            transform: Translate { y: motion.cascade.offset(10) }
                             Layout.fillWidth: true
                             Layout.topMargin: Tokens.spacing1
                             visible: root.view === "all"
@@ -568,6 +596,8 @@ Scope {
                         }
 
                         GridLayout {
+                            opacity: motion.cascade.at(11)
+                            transform: Translate { y: motion.cascade.offset(11) }
                             Layout.fillWidth: true
                             visible: root.view === "all"
                             columns: win.implicitWidth >= 440 ? 4 : 2
@@ -615,6 +645,8 @@ Scope {
                         }
 
                         LinkRow {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                             text: "Atalhos de teclado…"
@@ -625,6 +657,8 @@ Scope {
                         }
 
                         LinkRow {
+                            opacity: motion.cascade.at(1)
+                            transform: Translate { y: motion.cascade.offset(1) }
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                             text: "Integrações…"

@@ -37,7 +37,7 @@ Scope {
         { id: "lock", label: "Bloquear", key: Qt.Key_B, glyph: "\u{f033e}",
           run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/lock.sh"]) },
         { id: "suspend", label: "Suspender", key: Qt.Key_S, glyph: "\u{f04b2}",
-          run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
+          run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/suspend.sh"]) },
         { id: "logout", label: "Sair", key: Qt.Key_A, glyph: "\u{f0343}", ask: "Sair da sessão?", verb: "Sair",
           run: () => Hyprland.dispatch("exit") },
         { id: "reboot", label: "Reiniciar", key: Qt.Key_R, glyph: "\u{f0453}", ask: "Reiniciar o computador?", verb: "Reiniciar",
@@ -229,9 +229,11 @@ Scope {
                                 : current ? Tokens.control : Tokens.card
                             border.width: current ? 2 : 0
                             border.color: Accent.accent
-                            scale: actionMouse.pressed ? 0.97 : 1
-                            Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
+                            opacity: reveal.cascade.at(index + 1)
+                            transform: Translate { y: reveal.cascade.offset(tile.index + 1) }
+                            scale: actionMouse.pressed ? 0.94 : 1
                             Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur1); easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.label

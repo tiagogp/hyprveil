@@ -20,7 +20,7 @@ defaults() {
     jq -nc --argjson v "$CURRENT_VERSION" '{
         version: $v,
         bar: { workspacesMode: "dynamic", layout: "islands" },
-        dock: { autohide: false },
+        dock: { autohide: false, preload: true },
         lock: { wallpaperPath: "" },
         accent: { provider: "hyprveil" },
         modules: {

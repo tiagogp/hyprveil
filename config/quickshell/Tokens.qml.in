@@ -140,6 +140,14 @@ Singleton {
     readonly property var easeModal:    [@ease-modal-points@, 1, 1]
     readonly property var easeStandard: [@ease-standard-points@, 1, 1]
     readonly property var easeReduced:  [@ease-reduced-points@, 1, 1]
+    // Material motion curves used by end4-pC's panel elements and effects.
+    // https://github.com/pctrade/end4-pC/blob/main/modules/common/Appearance.qml
+    readonly property var easePanelEnter: [0.05, 0.7, 0.1, 1, 1, 1]
+    readonly property var easePanelExit: [0.3, 0, 0.8, 0.15, 1, 1]
+    readonly property var easePanelResize: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
+    readonly property var easeEffect: [0.34, 0.8, 0.34, 1, 1, 1]
+    // The lock and the login: from rest, like the boot animation before them.
+    readonly property var easeSoft: [0.25, 0.3, 0.1, 1, 1, 1]
     // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [@ease-bloom-points@, 1, 1]
 

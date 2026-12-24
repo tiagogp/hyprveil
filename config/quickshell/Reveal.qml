@@ -26,6 +26,9 @@ Rectangle {
     property real value: 0
     readonly property bool shown: open || value > 0
     signal dismissed()
+    // For the content: plays with every entrance.
+    readonly property alias cascade: cascade
+    Cascade { id: cascade }
 
     readonly property color shade: Qt.rgba(0, 0, 0, dim * value)
     color: card ? "transparent" : shade
@@ -57,7 +60,7 @@ Rectangle {
         run.stop();
         if (!open) root.play(0, root.exitDuration, Tokens.easeStandard);
         else if (root.value > 0) root.play(1, root.enterDuration, Tokens.easeOut);
-        else firstFrame.start();
+        else { cascade.hide(); firstFrame.start(); }
     }
 
     function play(to, ms, curve) {
@@ -70,7 +73,9 @@ Rectangle {
         run.start();
     }
     function begin() {
-        if (root.open && firstFrame.running) root.play(1, root.enterDuration, Tokens.easeOut);
+        if (!root.open || !firstFrame.running) return;
+        root.play(1, root.enterDuration, Tokens.easeOut);
+        cascade.play();
     }
 
     NumberAnimation {

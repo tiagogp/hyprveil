@@ -359,7 +359,7 @@ resolve_scalars() {
     # Apps
     local d_term d_browser d_files d_editor
     d_term=${SAVED_TERMINAL:-$(detect_app kitty alacritty foot wezterm)}
-    d_browser=${SAVED_BROWSER:-$(detect_app firefox chromium google-chrome brave-browser \
+    d_browser=${SAVED_BROWSER:-$(detect_app brave-browser firefox chromium google-chrome \
         org.mozilla.firefox com.brave.Browser com.google.Chrome io.gitlab.librewolf-community)}
     d_files=${SAVED_FILES:-$(detect_app nautilus thunar dolphin nemo pcmanfm)}
     d_editor=${SAVED_EDITOR:-$(detect_app code nvim vim nano)}
@@ -441,8 +441,15 @@ write_vmware_kitty_launcher() {
     return 1
 }
 
+# GTK 4 apps close on the spot when the virtual card rejects their buffers.
+vmware_env() {
+    [ "$VMWARE_GUEST" = 1 ] || return 0
+    ! grep -q '^env = GSK_RENDERER,' "$HYPR_DIR/local.conf" 2>/dev/null || return 0
+    printf '\n# GTK rendering for the VMware virtual graphics adapter.\nenv = GSK_RENDERER,cairo\n'
+}
+
 regenerate_files() {
-    { emit_local_conf; local_conf_extras "$HYPR_DIR/local.conf"; } | write_file "$HYPR_DIR/local.conf" || return 1
+    { emit_local_conf; local_conf_extras "$HYPR_DIR/local.conf"; vmware_env; } | write_file "$HYPR_DIR/local.conf" || return 1
     emit_apps_conf | write_file "$HYPR_DIR/apps.conf" || return 1
     emit_hypridle_conf | write_file "$HYPR_DIR/hypridle.conf" || return 1
     if [ "$VMWARE_GUEST" = 1 ]; then

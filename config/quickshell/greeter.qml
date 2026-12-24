@@ -33,6 +33,31 @@ ShellRoot {
     property string prompt: "Digite a senha"
     signal rejected()
 
+    // In: the pieces arrive one by one. Out: they lift away and the screen goes
+    // dark, which is what the session starts from. A timer, not the animation,
+    // hands over, so nothing drawn here can keep anyone out.
+    property bool leaving: false
+    Cascade { id: cascade; soft: true; stagger: 80; length: 820; travel: Tokens.spacing6 }
+    // Once per boot, not every time somebody signs out. Keys already count while it
+    // plays, and the first one ends it.
+    property bool intro: false
+    signal skipIntro()
+    function arrive(): void {
+        root.intro = false;
+        cascade.play();
+        Quickshell.execDetached(["hyprctl", "keyword", "cursor:invisible", "false"]);
+    }
+    FileView { id: bootId; path: "/proc/sys/kernel/random/boot_id"; blockLoading: true; printErrors: false }
+    FileView { id: motionProfile; path: root.shared + "/motion-profile"; blockLoading: true; printErrors: false }
+    FileView { id: introSeen; path: Quickshell.env("HOME") + "/hyprveil-intro"; blockLoading: true; printErrors: false }
+    Component.onCompleted: {
+        cascade.hide();
+        root.intro = motionProfile.text().trim() !== "reduced" && bootId.text() !== "" && introSeen.text() !== bootId.text();
+        if (root.intro) introSeen.setText(bootId.text());
+        else root.arrive();
+    }
+    Timer { id: handOver; interval: Motion.duration(620) + 20; onTriggered: Qt.quit() }
+
     function reset(message: string): void {
         root.busy = false;
         root.entry = "";
@@ -101,7 +126,10 @@ ShellRoot {
                 root.send({ type: "post_auth_message_response", response: null });
             }
         } else if (request === "start_session") {
-            Qt.quit();
+            Quickshell.execDetached(["touch", Quickshell.env("HYPRVEIL_LOGIN_READY") || "/dev/null"]);
+            root.leaving = true;
+            root.busy = false;
+            handOver.start();
         } else if (!root.session) {
             root.abandon("Nenhuma sessão instalada");
         } else {
@@ -166,8 +194,9 @@ ShellRoot {
         }
     }
 
-    // Tells the wrapper the screen came up, so it keeps the text login away.
-    Process { id: ready; command: ["sh", "-c", 'touch "$1"; sleep 1; hyprctl dismissnotify', "ready",
+    // Tells the wrapper the screen came up and stayed, or that someone got in, so
+    // it keeps the text login away. A crash right after the first frame is a failure.
+    Process { id: ready; command: ["sh", "-c", 'sleep 1; hyprctl dismissnotify; sleep 2; kill -0 "$PPID" && touch "$1"', "ready",
             Quickshell.env("HYPRVEIL_LOGIN_READY") || "/dev/null"] }
 
     Variants {
@@ -188,18 +217,21 @@ ShellRoot {
 
             Item {
                 id: keys
+                property real lift: root.leaving ? Tokens.spacing8 : 0
+                Behavior on lift { NumberAnimation { duration: Motion.duration(600); easing.type: Easing.InOutSine } }
                 anchors.fill: parent
                 focus: true
                 opacity: 0
-                Component.onCompleted: { opacity = 1; forceActiveFocus(); ready.running = true; }
-                Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                Component.onCompleted: { opacity = Qt.binding(() => root.leaving ? 0 : 1); forceActiveFocus(); ready.running = true; }
+                Behavior on opacity { NumberAnimation { duration: Motion.duration(600); easing.type: Easing.InOutSine } }
 
                 Keys.onPressed: event => {
                     event.accepted = true;
+                    root.skipIntro();
                     if (event.key === Qt.Key_CapsLock) { root.capsLock = !root.capsLock; return; }
                     if (/^[A-Za-z]$/.test(event.text))
                         root.capsLock = (event.text === event.text.toUpperCase()) !== ((event.modifiers & Qt.ShiftModifier) !== 0);
-                    if (root.busy) return;
+                    if (root.busy || root.leaving) return;
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.submit();
                     else if (event.key === Qt.Key_Backspace) { root.entry = root.entry.slice(0, -1); root.failure = ""; }
                     else if (event.key === Qt.Key_Escape) {
@@ -218,9 +250,11 @@ ShellRoot {
                     anchors.fill: parent
                     source: "file://" + root.shared + "/wallpaper"
                 }
-                MouseArea { anchors.fill: parent; onPressed: keys.forceActiveFocus() }
+                MouseArea { anchors.fill: parent; onPressed: { keys.forceActiveFocus(); root.skipIntro(); } }
 
                 BigClock {
+                    opacity: cascade.at(0)
+                    transform: Translate { y: -cascade.offset(0) - keys.lift }
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.round(parent.height * 0.12)
                     size: Math.min(Tokens.textClock * 1.25, parent.height * 0.15)
@@ -231,8 +265,11 @@ ShellRoot {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.round(Math.min(parent.height * 0.54, parent.height - height - 100))
                     spacing: 0
+                    transform: Translate { y: keys.lift }
 
                     RowLayout {
+                        opacity: cascade.at(1)
+                        transform: Translate { y: cascade.offset(1) }
                         Layout.alignment: Qt.AlignHCenter
                         spacing: Tokens.spacing4
                         Repeater {
@@ -242,11 +279,10 @@ ShellRoot {
                                 required property var modelData
                                 required property int index
                                 readonly property bool current: index === root.userIndex
-                                size: current ? 84 : 56
-                                opacity: current ? 1 : 0.55
+                                Glide { id: grow; to: face.current ? 1 : 0; rest: 0.003; response: 420 }
+                                size: 56 + 28 * grow.value
+                                opacity: 0.55 + 0.45 * grow.value
                                 name: modelData.name
-                                Behavior on size { NumberAnimation { duration: Motion.duration(Tokens.dur2h); easing.type: Easing.OutCubic } }
-                                Behavior on opacity { NumberAnimation { duration: Motion.duration(Tokens.dur2h) } }
                                 Process {
                                     running: true
                                     command: ["sh", "-c", '[ "$(cat "$2/owner" 2>/dev/null)" = "$1" ] && [ -r "$2/face" ] && { echo "$2/face"; exit; }; ' +
@@ -264,6 +300,8 @@ ShellRoot {
                         }
                     }
                     Text {
+                        opacity: cascade.at(2)
+                        transform: Translate { y: cascade.offset(2) }
                         renderType: Text.CurveRendering
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing3
@@ -276,6 +314,8 @@ ShellRoot {
                     }
                     PasswordField {
                         id: field
+                        opacity: cascade.at(3)
+                        done: root.leaving
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing4
                         count: root.entry.length
@@ -292,6 +332,7 @@ ShellRoot {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing3
                         opacity: root.capsLock || root.note !== "" ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Motion.duration(380); easing.type: Easing.InOutSine } }
                         textFormat: Text.PlainText
                         text: root.capsLock ? "Caps Lock ligado" : root.note
                         font.family: Tokens.fontUi
@@ -304,6 +345,8 @@ ShellRoot {
                     visible: win.primary
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Tokens.spacing8 }
                     spacing: Tokens.spacing2
+                    opacity: cascade.at(5)
+                    transform: Translate { y: cascade.offset(5) }
                     Controls.Button {
                         visible: root.sessions.length > 0
                         glyph: "\u{f0379}"
@@ -326,7 +369,9 @@ ShellRoot {
                         accessibleName: label
                         activeFocusOnTab: false
                         onClicked: {
-                            if (armed) Quickshell.execDetached(["systemctl", verb]);
+                            if (armed) Quickshell.execDetached(verb === "suspend"
+                                // A virtual machine would not wake up again.
+                                ? ["sh", "-c", "systemd-detect-virt -q --vm || systemctl suspend"] : ["systemctl", verb]);
                             armed = !armed;
                             keys.forceActiveFocus();
                         }
@@ -335,6 +380,18 @@ ShellRoot {
                     PowerButton { glyph: "\u{f04b2}"; label: "suspender"; verb: "suspend" }
                     PowerButton { glyph: "\u{f0453}"; label: "reiniciar"; verb: "reboot" }
                     PowerButton { glyph: "\u{f0425}"; label: "desligar"; verb: "poweroff" }
+                }
+            }
+
+            BootIntro {
+                id: bootIntro
+                anchors.fill: parent
+                Component.onCompleted: active = root.intro
+                onLeaving: if (win.primary) root.arrive()
+                Connections {
+                    target: root
+                    function onIntroChanged() { if (root.intro) bootIntro.active = true; }
+                    function onSkipIntro() { bootIntro.skip(); }
                 }
             }
         }

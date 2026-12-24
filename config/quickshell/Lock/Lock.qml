@@ -33,6 +33,14 @@ Scope {
     // The compositor confirmed it: every screen is covered.
     readonly property bool secure: session.secure
 
+    // The password was right and the screen is on its way out. The timer opens the
+    // session, never an animation: a frame that does not come must not lock anyone
+    // out. Locking again meanwhile calls it off.
+    property bool leaving: false
+    function leave(): void { leaving = true; opening.restart(); }
+    onLockedChanged: { leaving = false; opening.stop(); }
+    Timer { id: opening; interval: Motion.duration(480) + 10; onTriggered: root.locked = false }
+
     // The notification scope, so the lock can show HOW MANY arrived without
     // showing what they say. Null-safe: the lock still works standalone.
     property var notifications: null
@@ -100,7 +108,7 @@ Scope {
                     entry = "";
                     if (result === PamResult.Success) {
                         attempts = 0;
-                        root.locked = false;
+                        root.leave();
                         return;
                     }
                     attempts += 1;
@@ -125,7 +133,7 @@ Scope {
             }
 
             function submit() {
-                if (busy || entry.length === 0) return;
+                if (busy || root.leaving || entry.length === 0) return;
                 failure = "";
                 busy = true;
                 if (!pam.start()) {
@@ -137,6 +145,7 @@ Scope {
             onVisibleChanged: {
                 if (visible) {
                     presented = false;
+                    cascade.hide();
                     // Established BEFORE the first keystroke: a caps lock that
                     // was already on when the screen appeared is exactly the
                     // case the typing heuristic cannot catch, because by the
@@ -173,11 +182,15 @@ Scope {
                 id: revealDelay
                 interval: 16
                 repeat: false
-                onTriggered: presented = true
+                onTriggered: { presented = true; cascade.play(); }
             }
+            readonly property bool settled: presented && !root.leaving
+            Cascade { id: cascade; soft: true; stagger: 70; length: 760; travel: Tokens.spacing6 }
 
             Item {
                 id: keyScope
+                Glide { id: staying; to: root.leaving ? 0 : 1; rest: 0.004; response: 380 }
+                readonly property real stay: staying.value
                 anchors.fill: parent
                 focus: true
                 Accessible.role: Accessible.EditableText
@@ -243,6 +256,15 @@ Scope {
                     readonly property string chosenPath: root.wallpaperPath === failedPath
                         ? (desktopFailed ? root.fallbackWallpaper : root.desktopWallpaperPath)
                         : root.wallpaperPath
+                    // From the desktop into focus-out, and back the same way.
+                    clear: lockSurface.settled ? 0 : 1
+                    Behavior on clear {
+                        NumberAnimation {
+                            duration: Motion.duration(root.leaving ? 460 : 700)
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Tokens.easeSoft
+                        }
+                    }
                     source: "file://" + chosenPath.split("/").map(encodeURIComponent).join("/")
                     onStatusChanged: if (status === Image.Error) {
                         if (chosenPath === root.desktopWallpaperPath) desktopFailed = true;
@@ -286,7 +308,7 @@ Scope {
 
                     // Swallowed rather than ignored: a keystroke that fell through
                     // while PAM was mid-check would reach whatever had focus next.
-                    if (busy) {
+                    if (busy || root.leaving) {
                         event.accepted = true;
                         return;
                     }
@@ -319,8 +341,8 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.round(parent.height * 0.12)
                     size: Math.min(Tokens.textClock * 1.25, parent.height * 0.15)
-                    opacity: presented ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Motion.duration(Tokens.dur3) } }
+                    opacity: cascade.at(0) * keyScope.stay
+                    transform: Translate { y: -cascade.offset(0) - (1 - keyScope.stay) * Tokens.spacing8 }
                 }
 
                 ColumnLayout {
@@ -328,26 +350,12 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: Math.round(Math.min(parent.height * 0.54, parent.height - height - 130))
                     spacing: 0
-                    opacity: presented ? 1 : 0
-                    scale: presented ? 1 : 0.985
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Motion.duration(Tokens.dur3)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
-                        }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Motion.duration(Tokens.dur4)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
-                        }
-                    }
+                    opacity: keyScope.stay
+                    transform: Translate { y: (1 - keyScope.stay) * Tokens.spacing6 }
 
                     Avatar {
+                        opacity: cascade.at(1)
+                        transform: Translate { y: cascade.offset(1) }
                         Layout.alignment: Qt.AlignHCenter
                         size: 84
                         photo: User.photo
@@ -356,6 +364,8 @@ Scope {
                     }
 
                     Text {
+                        opacity: cascade.at(2)
+                        transform: Translate { y: cascade.offset(2) }
                         renderType: Text.CurveRendering
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing3
@@ -369,6 +379,8 @@ Scope {
 
                     PasswordField {
                         id: field
+                        opacity: cascade.at(3)
+                        done: root.leaving
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing4
                         count: entry.length
@@ -392,9 +404,9 @@ Scope {
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: Motion.duration(Tokens.dur2)
+                                duration: Motion.duration(180)
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Tokens.easeOut
+                                easing.bezierCurve: Tokens.easeSoft
                             }
                         }
 
@@ -432,13 +444,13 @@ Scope {
                     anchors.leftMargin: Tokens.spacing8
                     anchors.rightMargin: Tokens.spacing8
                     implicitHeight: mediaCard.height
-                    opacity: presented ? 1 : 0
+                    opacity: settled ? 1 : 0
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: Motion.duration(Tokens.dur3)
+                            duration: Motion.duration(380)
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
+                            easing.bezierCurve: Tokens.easeSoft
                         }
                     }
 
@@ -690,6 +702,9 @@ Scope {
         target: "lock"
 
         function lock(): string {
+            // Asked again while the screen was leaving: it stays.
+            opening.stop();
+            root.leaving = false;
             root.locked = true;
             return session.secure ? "locked" : "locking";
         }

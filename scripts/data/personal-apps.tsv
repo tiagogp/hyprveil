@@ -1,0 +1,7 @@
+# The optional app set of `hyprveil apps`. Edit it to make it yours.
+# kind|label|package or Flatpak id|repository file|repository id|desktop id
+rpm|Brave|brave-browser|https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo|brave-browser|brave-browser.desktop
+rpm|VS Code|code|https://packages.microsoft.com/yumrepos/vscode/config.repo|code|code.desktop
+flatpak|Spotify|com.spotify.Client|||com.spotify.Client.desktop
+flatpak|Discord|com.discordapp.Discord|||com.discordapp.Discord.desktop
+flatpak|OBS Studio|com.obsproject.Studio|||com.obsproject.Studio.desktop

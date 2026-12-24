@@ -348,7 +348,7 @@ Singleton {
         { re: /osd-action\.sh brightness-up/,   desc: "Aumentar brilho" },
         { re: /osd-action\.sh brightness-down/, desc: "Diminuir brilho" },
         { re: /hyprctl kill/,            desc: "Forçar o fechamento de uma janela" },
-        { re: /systemctl suspend/,       desc: "Suspender" }
+        { re: /suspend\.sh|systemctl suspend/, desc: "Suspender" }
     ]
 
     // The command as it will actually run, not a label invented for it. A

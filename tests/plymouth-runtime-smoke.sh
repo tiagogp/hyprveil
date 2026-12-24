@@ -48,7 +48,8 @@ timeout 3 plymouth display-message --text='Hyprveil runtime test'
 timeout 3 plymouth ask-for-password --prompt='Test disk password (no real disk)' >"$TMP/answer" 2>/dev/null &
 request=$!
 sleep .4
-kill -0 "$daemon" || fail 'Daemon crashed while showing native password prompt.'
+kill -0 "$daemon" || fail 'Daemon crashed while showing the password prompt.'
+kill -0 "$request" || fail 'The password prompt ended without an answer.'
 timeout 3 plymouth quit
 for _ in {1..30}; do
     kill -0 "$daemon" 2>/dev/null || break
@@ -62,6 +63,7 @@ request=
 # A text fallback must never count as a successful graphical plugin test.
 grep -E 'opened renderer plugin .*renderers/x11\.so' "$TMP/debug.log" >/dev/null || fail 'X11 renderer was not opened.'
 grep -F "Using '/usr/share/plymouth/themes/hyprveil-atelie' as working directory" "$TMP/debug.log" >/dev/null || fail 'Native Ateliê plugin was not created.'
-grep -F 'starting boot animations' "$TMP/debug.log" >/dev/null || fail 'Theme failed to start its native view.'
-grep -F 'showing prompt' "$TMP/debug.log" >/dev/null || fail 'Native password prompt was not displayed.'
-printf 'PASS: native Plymouth two-step load, graphical X11 renderer, message, password prompt and clean quit. Not a VM boot or disk-unlock test.\n'
+grep -F 'starting boot animation' "$TMP/debug.log" >/dev/null || fail 'Theme failed to start its native view.'
+# A mistake in the theme's script is only a message to Plymouth, which then shows nothing.
+! grep -hE 'Parser error|Unrecognized|Error opening' "$TMP/debug.log" "$TMP/daemon.log" || fail 'The theme script has errors.'
+printf 'PASS: native Plymouth script load, graphical X11 renderer, message, password prompt and clean quit. Not a VM boot or disk-unlock test.\n'

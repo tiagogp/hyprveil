@@ -103,6 +103,6 @@ CONF
         printf '\nlistener {\n    timeout = %s\n    on-timeout = hyprctl dispatch dpms off\n    on-resume = hyprctl dispatch dpms on\n}\n' "$IDLE_DPMS"
     fi
     if [ "$IDLE_SUSPEND" -gt 0 ]; then
-        printf '\nlistener {\n    timeout = %s\n    on-timeout = systemctl suspend\n}\n' "$IDLE_SUSPEND"
+        printf '\nlistener {\n    timeout = %s\n    on-timeout = ~/.config/hypr/scripts/suspend.sh\n}\n' "$IDLE_SUSPEND"
     fi
 }

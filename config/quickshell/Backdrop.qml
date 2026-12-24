@@ -12,6 +12,11 @@ Item {
     property alias source: wallpaper.source
     readonly property alias status: wallpaper.status
     property real wash: 0.58
+    // 1 is the bare wallpaper, 0 the resting backdrop. The lock comes from and goes
+    // back to the desktop through it.
+    property real clear: 0
+    readonly property real veil: 1 - clear
+    clip: true
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
 
     Rectangle { anchors.fill: parent; color: "#060607" }
@@ -22,7 +27,7 @@ Item {
         layer.effect: ShaderEffect {
             property real cell: Services.Glass.activeDot
             // The default stays a little fainter here than on the panels.
-            property real strength: Services.Glass.activeStrength / 100 * 0.73
+            property real strength: Services.Glass.activeStrength / 100 * 0.73 * root.veil
             property real tones: 10
             property size size: Qt.size(width, height)
             fragmentShader: Qt.resolvedUrl("shaders/dither.frag.qsb")
@@ -32,8 +37,9 @@ Item {
             id: wallpaper
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            // It is about to be blurred; decoding every pixel only costs time.
+            // Decoded small, since it is about to be blurred, and before the first
+            // frame: arriving later it would pop in over an empty screen.
+            asynchronous: false
             sourceSize.width: 960
             visible: !root.gpu
         }
@@ -43,13 +49,16 @@ Item {
             visible: root.gpu
             blurEnabled: true
             blurMax: 64
-            blur: 1.0
+            blur: root.veil
+            // Settles as it goes out of focus.
+            scale: 1 + 0.04 * root.veil
             autoPaddingEnabled: false
         }
-        Rectangle { anchors.fill: parent; color: Qt.alpha(Tokens.glass, root.wash) }
+        Rectangle { anchors.fill: parent; color: Qt.alpha(Tokens.glass, root.wash * root.veil) }
         // Grounds the bottom row and gives a flat wallpaper some depth.
         Rectangle {
             anchors.fill: parent
+            opacity: root.veil
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.12) }
                 GradientStop { position: 0.45; color: "transparent" }

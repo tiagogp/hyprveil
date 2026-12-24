@@ -15,9 +15,12 @@ Surface 1.0 Surface.qml
 Glyph 1.0 Glyph.qml
 BrandMark 1.0 BrandMark.qml
 Reveal 1.0 Reveal.qml
+Cascade 1.0 Cascade.qml
+Glide 1.0 Glide.qml
 ModalCard 1.0 ModalCard.qml
 Clip 1.0 Clip.qml
 Avatar 1.0 Avatar.qml
 Backdrop 1.0 Backdrop.qml
+BootIntro 1.0 BootIntro.qml
 BigClock 1.0 BigClock.qml
 PasswordField 1.0 PasswordField.qml

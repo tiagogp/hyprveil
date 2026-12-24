@@ -17,8 +17,49 @@ clones pull these changes in.
   whatever their default branch currently is, and verifies papirus-folders
   against a checksum before it runs with `sudo`.
 
+### Changed
+
+- New installs start with strong blur, 80% opacity and the dither at 45%.
+- The focused window has a full-strength 2px border and more solid glass (90%
+  against 80% in the terminal), and other windows step back slightly.
+- Dialogs, panels, lists and settings bring their content in sequence, buttons
+  spring back, and dock icons rise to the pointer.
+- The lock goes out of focus from the desktop and back into it; the login enters and
+  leaves in steps. The password field reacts to keys, mistakes and success.
+- Selected items on the bar and dock are solid, without the ragged 1px ring.
+- The login screen scales itself on dense panels.
+
+- The boot animation is new: the mark behind a veil of light, in a four-second loop.
+  The login screen carries it to the end, with almost no black screen in between. It
+  needs `plymouth-plugin-script`.
+- The lock and the login move like it: nothing starts or stops abruptly, and everything
+  in the password field crosses over.
+- The terminal prompt shows the user name.
+- Dock icons are reordered by simply dragging them; the long press still works.
+
+### Added
+
+- `hyprveil apps`: optional apps, Brave in Firefox's place, and the driver for the
+  detected graphics card.
+- The dock's apps are read into memory after login, so their first launch is quicker.
+
 ### Fixed
 
+- Brave, VS Code and others no longer ask for the keyring password two minutes after
+  login: the session now claims the keyring that the login unlocked.
+- The calendar icon on the bar lines up with the date.
+- The desktop portal starts again: `session-target.sh` reaches
+  `graphical-session.target`, which file pickers and screen sharing depend on.
+- GTK 4 apps open on VMware, whose virtual card closed them on the spot.
+- Kitty no longer reports that `glass.conf` was included twice.
+- The Settings icon in the dock and launcher opens Hyprveil's Settings; GNOME's
+  never runs outside GNOME.
+- The quick panel no longer resizes its window while animating, which made the
+  sound page shake, and a volume drag follows the hand.
+- The login falls back when its screen dies right after appearing, and starts
+  without the virtual card on VMware.
+- Suspend locks the session in virtual machines, which never wake up again.
+- Glass opacity can be chosen in Settings or with `glass.sh opacity 50-100`.
 - The boot theme installs on a stock Fedora Workstation: it accepts the initrd
   line written by tuned and keeps the drivers of the image it replaces.
 - The lock helper waits for a slow shell instead of opening hyprlock over it.

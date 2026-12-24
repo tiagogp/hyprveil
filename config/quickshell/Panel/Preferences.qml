@@ -36,7 +36,7 @@ Scope {
         { id: "audio", title: "Som", glyph: "\u{f057e}", file: "AudioPage", words: "volume audio áudio microfone saída entrada alto-falante mixer aplicativos" },
         { id: "displays", title: "Monitores", glyph: "\u{f0379}", file: "DisplaysPage", words: "tela resolução escala zoom hz taxa rotação orientação brilho posição" },
         { id: "input", title: "Teclado e mouse", glyph: "\u{f030c}", file: "InputPage", words: "layout abnt acento touchpad rolagem ponteiro velocidade aceleração atalhos" },
-        { id: "appearance", title: "Aparência", glyph: "\u{f03d8}", file: "AppearancePage", words: "wallpaper papel de parede cor destaque tema animação luz noturna matugen fonte letra texto suavização antialiasing vidro desfoque blur transparência pontilhado dither" },
+        { id: "appearance", title: "Aparência", glyph: "\u{f03d8}", file: "AppearancePage", words: "wallpaper papel de parede cor destaque tema animação luz noturna matugen fonte letra texto suavização antialiasing vidro desfoque blur transparência opacidade pontilhado dither" },
         { id: "desktop", title: "Barra e dock", glyph: "\u{f10a9}", file: "DesktopPage", words: "barra ilhas áreas de trabalho workspaces fixados launcher busca calculadora emoji cenas" },
         { id: "notifications", title: "Notificações", glyph: "\u{f009a}", file: "NotificationsPage", words: "não perturbe modo calmo histórico avisos" },
         { id: "power", title: "Energia", glyph: "\u{f140b}", file: "PowerPage", words: "bateria suspender bloquear tela desligar reiniciar perfil desempenho economia ociosidade" },
@@ -255,7 +255,7 @@ Scope {
                                 }
                                 NumberAnimation {
                                     target: shift; property: "y"
-                                    from: body.direction * Tokens.spacing4; to: 0
+                                    from: body.direction * Tokens.spacing2; to: 0
                                     duration: Motion.duration(Tokens.dur3)
                                     easing.type: Easing.BezierSpline
                                     easing.bezierCurve: Tokens.easeOut

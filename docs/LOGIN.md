@@ -25,6 +25,23 @@ and other users can read. Colors are validated before use.
 The login offers the installed Wayland sessions, remembers the last user
 and session, and asks twice before restarting or powering off.
 
+The first login after a boot ends the [boot animation](BOOT.md). Plymouth releases
+the graphics card but leaves its picture up, and `hyprveil-boot-hold.service` ends
+it when the login is on screen (after 12 seconds at most), so black
+shows only while the compositor takes over.
+The mark then dissolves into the login, about two seconds in all. Typing already counts
+and ends it early. Reduced motion skips the dissolve.
+
+Dense panels are scaled up from their real pixel density (`scale.py`); every other
+screen stays at 1.
+
+## The keyring
+
+PAM unlocks the GNOME keyring with the login password. That daemon quits after two
+minutes unless the session claims it, so `autostart.conf` does. If an app still asks
+for the keyring password, it differs from the login password: change it in *Passwords
+and Keys* (`seahorse`). Fingerprint logins cannot unlock it.
+
 ## If it does not start
 
 The wrapper tries the graphics card, then software rendering, then opens a text

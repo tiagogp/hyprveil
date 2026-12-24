@@ -4,7 +4,7 @@
 # edit the generated starship.toml; edit this template or neutrals.conf, then run
 # `~/.config/hypr/scripts/accent.sh render`. See docs/CONFIGURATION.md.
 # Two lines joined by a thin rule: directory and git above, the command below.
-# $ turns red after a failure; user and host only show for root or over SSH.
+# $ turns red after a failure; the host only shows over SSH.
 "$schema" = 'https://starship.rs/config-schema.json'
 
 format = "[╭─](rule) $username$hostname$directory$git_branch$git_status$python$cmd_duration$line_break[╰─](rule) $character"
@@ -22,7 +22,8 @@ error = '#c4574a'
 success = '#7fb89f'
 
 [username]
-style_user = 'muted'
+show_always = true
+style_user = 'bold text'
 style_root = 'bold error'
 format = '[$user]($style) '
 

@@ -68,3 +68,17 @@ smaller and muted.
 Enter in `dur-3` with a fast start, leave in less time than it took to enter, and
 start from where the thing already is. Selections glide instead of jumping. All
 durations go through `Motion.duration()`, which reduced motion turns to zero.
+
+The lock and the login follow the boot animation instead: nothing starts at full speed
+or stops dead, words and icons cross over, and `Glide` keeps its speed when its target
+changes. Their timings live in those files, with `easeSoft` for the curves.
+
+- Content arrives in sequence: `Cascade` gives every item of a dialog, panel or list
+  its place on one clock, a few hundredths of a second apart, moving 16 px or less.
+- A press gives way at once and springs back a little on release.
+- The password field answers every key. While it checks, light passes through the dots
+  as it crosses the mark at boot; a wrong password shakes it, a right one gets a check.
+- The lock starts from the sharp wallpaper and returns to it, so locking and
+  unlocking read as the desktop going out of focus and back.
+- Nothing waits for an animation to be correct: timers, not animations, unlock the
+  session and start it.

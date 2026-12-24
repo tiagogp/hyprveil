@@ -52,6 +52,7 @@ ShellRoot {
             required property var modelData
             screen: modelData
             pinPicker: pinPanel
+            preferences: preferencesPanel
         }
     }
 
@@ -122,7 +123,7 @@ ShellRoot {
     // alone, SUPER+Space, or its IPC target; see keybindings.conf. A single
     // scope like the other modals, for the same reason: one keyboard grab,
     // one state, regardless of which monitor was focused when it opened.
-    Launcher { id: launcher }
+    Launcher { id: launcher; preferences: preferencesPanel }
 
     // The native session/power modal — confirmed lock/suspend/logout/
     // restart/shutdown. Opened by SUPER+Escape, Ctrl+Alt+Delete, or its IPC

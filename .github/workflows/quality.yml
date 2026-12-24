@@ -60,7 +60,7 @@ jobs:
               Hyprland --verify-config -c "$test_home/.config/hypr/hyprland.conf"
           '
 
-  # Uses the actual Fedora two-step plugin and X11 renderer in a disposable
+  # Uses the actual Fedora script plugin and X11 renderer in a disposable
   # container. This validates loading/prompts, not firmware, DRM, LUKS or boot.
   plymouth-native:
     runs-on: ubuntu-latest
@@ -75,7 +75,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo:ro" -w /repo fedora:${{ matrix.fedora }} bash -c '
             set -euo pipefail
-            dnf install -y plymouth plymouth-plugin-two-step plymouth-devel \
+            dnf install -y plymouth plymouth-plugin-script plymouth-devel \
               xorg-x11-server-Xvfb util-linux-script dejavu-sans-fonts dejavu-sans-mono-fonts >/dev/null
             xvfb-run -a -s "-screen 0 1280x720x24" \
               script -q -e -c "bash tests/plymouth-runtime-smoke.sh --disposable-container" /dev/null

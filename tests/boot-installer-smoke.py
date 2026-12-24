@@ -33,7 +33,7 @@ if name == "uname":
     print("Linux" if "-s" in args else os.environ["MOCK_KERNEL"])
 elif name == "rpm":
     if "-ql" in args:
-        print("/usr/lib64/plymouth/label-freetype.so" if "plymouth-plugin-label" in args else "/usr/lib64/plymouth/two-step.so")
+        print("/usr/lib64/plymouth/label-freetype.so" if "plymouth-plugin-label" in args else "/usr/lib64/plymouth/script.so")
         sys.exit(0)
     missing = os.environ.get("MOCK_MISSING_PACKAGE", "")
     sys.exit(1 if missing and missing in args else 0)
@@ -109,9 +109,9 @@ elif name == "lsinitrd":
         if not (image_is_built and os.environ.get("MOCK_DROP_DRIVER")):
             print("usr/lib/modules/%s/kernel/drivers/test.ko.xz" % os.environ["MOCK_KERNEL"])
         for asset in (Path(os.environ["MOCK_BOOT_REPO"]) / "assets/plymouth/hyprveil-atelie").glob("*.png"):
-            if not (image_is_built and os.environ.get("MOCK_DROP_ASSET") and asset.name == "throbber-0059.png"):
+            if not (image_is_built and os.environ.get("MOCK_DROP_ASSET") and asset.name == "loop-119.png"):
                 print("usr/share/plymouth/themes/hyprveil-atelie/" + asset.name)
-        print("usr/lib/modules/%s/kernel\nusr/lib64/plymouth/two-step.so\nusr/share/plymouth/themes/hyprveil-atelie/hyprveil-atelie.plymouth\nusr/share/plymouth/themes/hyprveil-atelie/watermark.png\nusr/share/plymouth/themes/hyprveil-atelie/entry.png\nusr/share/plymouth/themes/hyprveil-atelie/lock.png\nusr/share/plymouth/themes/hyprveil-atelie/bullet.png\nusr/share/plymouth/themes/hyprveil-atelie/throbber-0000.png\netc/crypttab\nusr/lib/systemd/systemd\nusr/lib/systemd/system/initrd.target\ninit\n" % os.environ["MOCK_KERNEL"])
+        print("usr/lib/modules/%s/kernel\nusr/lib64/plymouth/script.so\nusr/share/plymouth/themes/hyprveil-atelie/hyprveil-atelie.plymouth\nusr/share/plymouth/themes/hyprveil-atelie/entry.png\nusr/share/plymouth/themes/hyprveil-atelie/lock.png\nusr/share/plymouth/themes/hyprveil-atelie/bullet.png\nusr/share/plymouth/themes/hyprveil-atelie/hyprveil-atelie.script\netc/crypttab\nusr/lib/systemd/systemd\nusr/lib/systemd/system/initrd.target\ninit\n" % os.environ["MOCK_KERNEL"])
 elif name in ("restorecon", "sync"):
     pass
 else:
@@ -144,7 +144,7 @@ class Fixture:
         self.root = Path(self.tmp.name)
         for folder in ["etc/plymouth", "boot/grub2", "boot/loader/entries", "usr/lib/modules/" + KERNEL, "usr/share/plymouth/themes/spinner", "proc", "run/lock", "bin", "var/lib", "usr/lib64/plymouth", "usr/share/fonts"]:
             (self.root / folder).mkdir(parents=True, exist_ok=True)
-        (self.root / "usr/lib64/plymouth/two-step.so").write_bytes(b"PLUGIN")
+        (self.root / "usr/lib64/plymouth/script.so").write_bytes(b"PLUGIN")
         (self.root / "usr/lib64/plymouth/label-freetype.so").write_bytes(b"LABEL")
         (self.root / "usr/share/fonts/Test.ttf").write_bytes(b"FONT")
         (self.root / "etc/os-release").write_text('ID=fedora\nVERSION_ID=44\nNAME="Fedora Linux"\n')
@@ -324,7 +324,7 @@ def main():
     case("reject non-Fedora", lambda: reject("distribution", lambda r: (r / "etc/os-release").write_text("ID=ubuntu\nVERSION_ID=24\n")))
     case("reject Atomic OSTree", lambda: reject("ostree", lambda r: (r / "run/ostree-booted").touch()))
     case("reject UKI", lambda: reject("uki", lambda r: ((r / "boot/efi/EFI/Linux").mkdir(parents=True), (r / "boot/efi/EFI/Linux/test.efi").write_bytes(b"EFI"))))
-    case("reject missing theme plugin", lambda: reject("plugin", extra={"MOCK_MISSING_PACKAGE": "plymouth-plugin-two-step"}))
+    case("reject missing theme plugin", lambda: reject("plugin", extra={"MOCK_MISSING_PACKAGE": "plymouth-plugin-script"}))
     case("reject missing system prompt fonts", lambda: reject("font", extra={"MOCK_NO_FONT":"1"}))
     case("rollback missing prompt label plugin", lambda: fail_rollback("prompt label", "MOCK_DROP_LABEL"))
     case("rollback missing prompt font", lambda: fail_rollback("prompt font", "MOCK_DROP_FONT"))

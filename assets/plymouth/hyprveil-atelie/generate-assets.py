@@ -3,6 +3,7 @@
 
 No runtime font, SVG engine, shader or Python is needed in the initramfs.
 The generated SVGs are editable design sources; --check detects stale outputs.
+The animation itself is not drawn here: see ../import-animation.py.
 """
 import argparse
 import binascii
@@ -17,11 +18,6 @@ TEXT = (240, 239, 236, 255)
 DIM = (169, 166, 161, 255)
 FIELD = (224, 221, 215, 255)
 INK = (21, 22, 25, 255)
-# Plymouth always spends two seconds on the throbber: 60 frames are 30 per second.
-FRAMES = 60
-CELL = 8
-DOT_ROWS = 17
-FRAME_WIDTH, FRAME_HEIGHT = 288, 192
 
 
 def chunk(kind, data):
@@ -134,60 +130,6 @@ class Canvas:
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" width="{self.width}" height="{self.height}">\n' + '\n'.join(self.svg) + '\n</svg>\n').encode()
 
 
-def mark_coverage(x, y):
-    """How much of a dot at this point lies inside the enlarged two-bar mark."""
-    total = 0
-    for cx, cy, width, height in ((114, 68, 40, 108), (174, 85, 40, 74)):
-        angle = math.radians(-10)
-        px, py = x - cx, y - cy
-        px, py = (math.cos(angle) * px + math.sin(angle) * py,
-                  -math.sin(angle) * px + math.cos(angle) * py)
-        dx = max(abs(px) - width / 2 + 13, 0)
-        dy = max(abs(py) - height / 2 + 13, 0)
-        total = max(total, min(1, max(0, (13 - math.hypot(dx, dy)) / CELL + .5)))
-    return total
-
-
-def veil(phase):
-    """Dots as (x, y, radius, alpha): the mark on a cloth that moves in the wind.
-
-    Everything is periodic in `phase`, so the loop has no seam however long the
-    boot takes.
-    """
-    turn = 2 * math.pi
-    dots = []
-    for row in range(DOT_ROWS):
-        for column in range(FRAME_WIDTH // CELL):
-            x, y = (column + .5) * CELL, (row + .5) * CELL
-            # The cloth hangs from the top: the lower the row, the wider the sway.
-            sway = (3 + 11 * y / (DOT_ROWS * CELL)) * math.sin(turn * (phase - y / 190))
-            mark = mark_coverage(x - sway, y)
-            fold = .5 + .5 * math.sin(turn * (phase - x / 150 - y / 260))
-            edge = math.hypot((x - FRAME_WIDTH / 2) / (FRAME_WIDTH / 2), (y - 68) / 74)
-            cloth = max(0, 1 - edge ** 2) * (.06 + .30 * fold ** 3)
-            alpha = max(cloth, mark * (.62 + .38 * fold))
-            if alpha > .02:
-                dots.append((x, y, 1.3 + 1.6 * mark * (.8 + .2 * fold), alpha))
-    return dots
-
-
-def dots_png(dots):
-    rows = [bytearray(FRAME_WIDTH * 4 + 1) for _ in range(FRAME_HEIGHT)]
-    for x, y, radius, alpha in dots:
-        for py in range(int(y - radius - 1), int(y + radius + 2)):
-            for px in range(int(x - radius - 1), int(x + radius + 2)):
-                cover = min(1, max(0, radius + .5 - math.hypot(px + .5 - x, py + .5 - y)))
-                if cover:
-                    rows[py][px * 4 + 1:px * 4 + 5] = bytes(TEXT[:3] + (round(255 * alpha * cover),))
-    return encode(FRAME_WIDTH, FRAME_HEIGHT, b''.join(rows))
-
-
-def dots_vector(dots):
-    circles = '\n'.join(f'<circle cx="{x}" cy="{y}" r="{r:.2f}" opacity="{a:.2f}"/>' for x, y, r, a in dots)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {FRAME_WIDTH} {FRAME_HEIGHT}" fill="#f0efec">\n'
-            f'{circles}\n</svg>\n').encode()
-
-
 def assets():
     generated = {}
     logo = Canvas(240, 80)
@@ -210,19 +152,10 @@ def assets():
         logo.path(glyphs[letter], offset=(x,21))
         x += widths[letter] + 5
     generated['logo.svg'] = logo.vector()
-    # The dots draw the mark, so the still image holds only the word. Plymouth
-    # places the animation by its center and this image by its own fraction;
-    # the empty space above the word keeps both together on every screen size.
-    word = Canvas(160, 172)
-    x = 17
-    for letter in 'hyprveil':
-        word.path(glyphs[letter], offset=(x, 122))
-        x += widths[letter] + 5
-    generated['watermark.png'] = word.png()
-    for frame in range(FRAMES):
-        dots = veil(frame / FRAMES)
-        generated[f'throbber-{frame:04d}.png'] = dots_png(dots)
-        if frame == 0: generated['indicator.svg'] = dots_vector(dots)
+    # One light pixel, stretched into the progress bar of offline updates.
+    bar = Canvas(4, 4)
+    bar.rect(0, 0, 4, 4, 0, FIELD)
+    generated['bar.png'] = bar.png()
     entry = Canvas(288, 40)
     entry.rect(0, 0, 288, 40, 7, FIELD)
     generated['entry.png'] = entry.png()
@@ -236,13 +169,7 @@ def assets():
     lock.rect(14.5, 23, 3, 7, 1.5, INK)
     generated['lock.png'] = lock.png()
     generated['lock.svg'] = lock.vector()
-    # Native keyboard/capslock hints remain available during encrypted prompts.
-    keyboard = Canvas(24, 16)
-    keyboard.rect(0, 0, 24, 16, 2, DIM)
-    for row in range(2):
-        for col in range(5): keyboard.rect(3+col*4, 3+row*4, 2, 2, .25, INK)
-    keyboard.rect(6, 11, 12, 2, .5, INK)
-    generated['keyboard.png'] = keyboard.png()
+    # Shown beside an encrypted disk prompt.
     caps = Canvas(16, 16)
     caps.path([('M',3,8),('L',8,3),('L',13,8),('M',8,3),('L',8,11),('M',4,14),('L',12,14)], DIM, 1.5)
     generated['capslock.png'] = caps.png()
@@ -256,12 +183,13 @@ def main():
     args = parser.parse_args()
     output = assets()
     if args.check:
-        stale = [name for name, data in output.items() if not (args.output/name).is_file() or pixels((args.output/name).read_bytes()) != pixels(data)]
+        stale = [name for name, data in output.items() if not (args.output / name).is_file() or pixels((args.output / name).read_bytes()) != pixels(data)]
         if stale: parser.exit(1, 'Stale Plymouth assets: ' + ', '.join(stale) + '\n')
         print(f'OK: {len(output)} deterministic Plymouth assets match vector source')
     else:
         args.output.mkdir(parents=True, exist_ok=True)
-        for name, data in output.items(): (args.output/name).write_bytes(data)
+        for name, data in output.items():
+            (args.output / name).write_bytes(data)
         print(f'Generated {len(output)} original Plymouth assets ({sum(map(len, output.values()))} bytes)')
 
 

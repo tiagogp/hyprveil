@@ -146,6 +146,8 @@ Singleton {
     readonly property var easePanelExit: [0.3, 0, 0.8, 0.15, 1, 1]
     readonly property var easePanelResize: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
     readonly property var easeEffect: [0.34, 0.8, 0.34, 1, 1, 1]
+    // The lock and the login: from rest, like the boot animation before them.
+    readonly property var easeSoft: [0.25, 0.3, 0.1, 1, 1, 1]
     // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [0.16, 1, 0.3, 1, 1, 1]
 

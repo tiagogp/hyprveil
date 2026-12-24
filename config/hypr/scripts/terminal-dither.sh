@@ -28,13 +28,13 @@ prepare() (
     rm -f -- "$SHADER_DIR/surface.frag"
 )
 
-# generate DESTINATION CELL STRENGTH SPAN BAR_CELL BAR_HEIGHT
+# generate DESTINATION CELL STRENGTH SPAN BAR_CELL BAR_HEIGHT OPACITY FOCUSED
 generate() {
     python3 - "$UPSTREAM" "$@" <<'PY'
 import sys
 from pathlib import Path
 
-upstream, destination, cell, strength, span, bar_cell, bar_height = sys.argv[1:]
+upstream, destination, cell, strength, span, bar_cell, bar_height, opacity, focused = sys.argv[1:]
 source = Path(upstream).read_text()
 helpers = """
 #if USE_BLUR
@@ -85,15 +85,15 @@ vec3 hyprveilDither(vec2 uv, bool markedBackground) {
 }
 #endif
 """.replace("@CELL@", str(int(cell))).replace("@STRENGTH@", f"{float(strength):.3f}").replace("@SPAN@", f"{float(span):.1f}").replace("@BAR_CELL@", str(int(bar_cell))).replace("@BAR@", f"{float(bar_height):.1f}")
-# The glass color and opacity: $bg-glass (neutrals.conf) and $glass-alpha (tokens.conf).
+# The glass color, $bg-glass (neutrals.conf), and the opacity kept by glass.sh.
 marker = """
 #if USE_BLUR
     const vec3 glassTint = vec3(21.0, 22.0, 25.0) / 255.0;
     vec3 rgb = pixColor.rgb / max(pixColor.a, 0.0001);
-    bool markedBackground = abs(pixColor.a - 204.0 / 255.0) < 0.006
+    bool markedBackground = min(abs(pixColor.a - @ALPHA@ / 255.0), abs(pixColor.a - @FOCUSED@ / 255.0)) < 0.006
         && (distance(rgb, glassTint) < 0.025 || distance(pixColor.rgb, glassTint) < 0.025);
 #endif
-"""
+""".replace("@ALPHA@", f"{round(float(opacity) * 2.55):.1f}").replace("@FOCUSED@", f"{round(float(focused) * 2.55):.1f}")
 marker_position = "#if USE_DISCARD && !USE_BLUR"
 blur_uv = "v_texcoord * uvSize + uvOffset"
 blur_sample = f"texture(blurredBG, {blur_uv}).rgb"
@@ -121,12 +121,12 @@ repaint() {
 }
 
 apply() {
-    local percent=${1:-} cell=${2:-} bar=${3:-} strength scale instance_dir runtime_dir
+    local percent=${1:-} cell=${2:-} bar=${3:-} opacity=${4:-80} focused=${5:-90} strength scale instance_dir runtime_dir
     if [ -z "$percent" ]; then
         # A bare "apply" in local.conf predates glass.sh; follow its choice.
         exec "$(dirname "${BASH_SOURCE[0]}")/glass.sh" apply
     fi
-    [[ "$percent $cell $bar" =~ ^[0-9]{1,3}\ [0-9]\ [0-9]$ ]] || error 'invalid strength or dot size'
+    [[ "$percent $cell $bar $opacity $focused" =~ ^[0-9]{1,3}\ [0-9]\ [0-9]\ [0-9]{2,3}\ [0-9]{2,3}$ ]] || error 'invalid strength or dot size'
     strength=$(awk -v p="$percent" 'BEGIN { printf "%.3f", p / 100 }')
     if ! hyprctl -j version | jq -e --arg commit "$COMMIT" '.commit == $commit' >/dev/null; then
         error 'the running Hyprland build is not 0.56.2 upstream'
@@ -141,7 +141,7 @@ apply() {
     runtime_dir="$instance_dir/hyprveil-terminal-dither"
     mkdir -p "$runtime_dir"
     generate "$runtime_dir/surface.frag.$$" "$(scaled "$cell")" "$strength" "$(scaled 900)" \
-        "$(scaled "$bar")" "$(scaled 110)"
+        "$(scaled "$bar")" "$(scaled 110)" "$opacity" "$focused"
     mv -f -- "$runtime_dir/surface.frag.$$" "$runtime_dir/surface.frag"
     hyprctl -j reloadshaders "$runtime_dir" | jq -e '.ok' >/dev/null \
         || error 'Hyprland did not load the shader'
@@ -164,5 +164,5 @@ case ${1:-} in
     prepare) prepare ;;
     apply) apply "${@:2}" ;;
     off) off ;;
-    *) printf 'Usage: %s prepare|apply [STRENGTH DOT BAR_DOT]|off\n' "${0##*/}" >&2; exit 2 ;;
+    *) printf 'Usage: %s prepare|apply [STRENGTH DOT BAR_DOT [OPACITY FOCUSED]]|off\n' "${0##*/}" >&2; exit 2 ;;
 esac

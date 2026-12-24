@@ -102,4 +102,6 @@ if [ "$explicit" -eq 1 ] && command -v hyprctl >/dev/null 2>&1 \
     fi
 fi
 
+sync="$(dirname "${BASH_SOURCE[0]}")/login-sync.sh"
+[ "$explicit" -eq 0 ] || [ ! -x "$sync" ] || "$sync" || true
 printf 'Motion profile selected: %s\n' "$profile"

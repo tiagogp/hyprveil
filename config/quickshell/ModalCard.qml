@@ -15,7 +15,7 @@ Surface {
     opacity: Math.min(1, progress * 2)
 
     // Where the card is right now, for the scrim to leave open.
-    readonly property real zoom: 0.96 + 0.04 * progress
+    readonly property real zoom: 0.94 + 0.06 * progress
     readonly property rect frame: Qt.rect(
         x + width * (1 - zoom) / 2,
         y + height * (1 - zoom) / 2 + Tokens.spacing2 * (1 - progress),
