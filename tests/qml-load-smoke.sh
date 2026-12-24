@@ -63,7 +63,10 @@ fi
 
 grep -q 'Configuration Loaded' "$LOG" \
     || { cat "$LOG" >&2; fail "log never reported Configuration Loaded"; }
-grep -Eq 'ERROR|ReferenceError|TypeError|Unable to assign|Binding loop|Cannot assign|is not a type|is not installed' "$LOG" && { cat "$LOG" >&2; fail "quickshell logged an ERROR while loading"; }
+# The isolated runtime directory has no PipeWire socket, so that one error is
+# this test's own doing.
+grep -v 'Failed to connect pipewire context' "$LOG" \
+    | grep -E 'ERROR|ReferenceError|TypeError|Unable to assign|Binding loop|Cannot assign|is not a type|is not installed' >/dev/null && { cat "$LOG" >&2; fail "quickshell logged an ERROR while loading"; }
 
 # The scripts every new singleton shells out to (doctor.sh, settings-store.sh,
 # notification-store.sh) must actually be found and runnable, not merely
