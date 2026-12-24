@@ -95,14 +95,14 @@ Scope {
             focus: true
             Keys.onEscapePressed: root.open = false
             // The Settings window's frame: same size, same sidebar.
-            width: Math.max(0, Math.min(940, parent.width - Tokens.spacing4 * 2))
-            height: Math.max(0, Math.min(700, parent.height - Tokens.spacing8 * 2))
+            width: Math.max(0, Math.min(1000, parent.width - Tokens.spacing4 * 2))
+            height: Math.max(0, Math.min(740, parent.height - Tokens.spacing8 * 2))
             readonly property bool narrow: width < 680
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing3
-                spacing: Tokens.spacing4
+                anchors.margins: Tokens.spacing4
+                spacing: Tokens.spacing6
 
                 ColumnLayout {
                     Layout.fillHeight: true
@@ -130,15 +130,24 @@ Scope {
                         current: root.section
                         compact: dialog.narrow
                         animated: reveal.value === 1
-                        onPicked: id => { root.section = id; sheet.contentY = 0; }
+                        onPicked: id => {
+                            if (id === root.section) return;
+                            const place = one => root.entries.findIndex(e => e.id === one);
+                            turn.play(place(id) - place(root.section));
+                            root.section = id;
+                            sheet.contentY = 0;
+                        }
                     }
                     Item { Layout.fillHeight: true }
                 }
 
+                Turn { id: turn }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Tokens.spacing3
+                    spacing: Tokens.spacing4
+                    layer.enabled: turn.active
+                    layer.effect: Dissolve { reveal: turn.value; from: turn.origin }
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -147,8 +156,9 @@ Scope {
                             renderType: Text.CurveRendering
                             text: root.section || "Atalhos do teclado"
                             font.family: Tokens.fontTitle
-                            font.pixelSize: Tokens.textXl
-                            font.weight: Tokens.weightSemibold
+                            font.pixelSize: Tokens.text2xl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.8
                             color: Tokens.text
                         }
                         Item { Layout.fillWidth: true }
@@ -205,7 +215,7 @@ Scope {
                                         Layout.topMargin: 0
                                         text: block.modelData.title
                                         color: Tokens.text
-                                        font.pixelSize: Tokens.textSm
+                                        font.pixelSize: Tokens.textLg
                                     }
                                     Rectangle {
                                         Layout.fillWidth: true

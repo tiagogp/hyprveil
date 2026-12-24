@@ -64,10 +64,16 @@ everything else (`Tokens.fontUi`). Web pages and documents keep Geist. Hierarchy
 and brightness before size: a title is semibold, its description is one step
 smaller and muted.
 
+Window titles are `text-2xl` at medium weight with tight letters, group titles `text-lg`.
+The launcher sets its search field like a title: no box, one line under it.
+
 ## Motion
 
-Enter in `dur-3` with a fast start, leave in less time than it took to enter, and
-start from where the thing already is. Selections glide instead of jumping. All
+Menus, panels and settings pages form out of ordered dots (`Surface.arrival`, `Turn`),
+starting at the corner they belong to, in `durArrive`; they go back into them in
+`durLeave`. The keyboard works from the first frame. With the dither off the same edge
+passes as a soft fade. Everything else enters in `dur-3`, leaves in less time, and
+starts from where the thing already is. Selections glide instead of jumping. All
 durations go through `Motion.duration()`, which reduced motion turns to zero.
 
 The lock and the login follow the boot animation instead: nothing starts at full speed

@@ -49,6 +49,7 @@ ShellRoot {
     }
     FileView { id: bootId; path: "/proc/sys/kernel/random/boot_id"; blockLoading: true; printErrors: false }
     FileView { id: motionProfile; path: root.shared + "/motion-profile"; blockLoading: true; printErrors: false }
+    FileView { id: veilFile; path: root.shared + "/veil"; blockLoading: true; printErrors: false }
     FileView { id: introSeen; path: Quickshell.env("HOME") + "/hyprveil-intro"; blockLoading: true; printErrors: false }
     Component.onCompleted: {
         cascade.hide();
@@ -249,6 +250,7 @@ ShellRoot {
                 Backdrop {
                     anchors.fill: parent
                     source: "file://" + root.shared + "/wallpaper"
+                    veilName: veilFile.text().trim()
                 }
                 MouseArea { anchors.fill: parent; onPressed: { keys.forceActiveFocus(); root.skipIntro(); } }
 

@@ -70,6 +70,7 @@ Scope {
         // Drawn here rather than by the compositor, so a second key press while
         // it is leaving brings it back from where it is.
         Reveal {
+            enterDuration: Tokens.dur3
             id: motion
             anchors.fill: parent
             open: root.open
@@ -77,8 +78,8 @@ Scope {
 
         Surface {
             glass: true
-            opacity: Math.min(1, motion.value * 2)
-            transform: Translate { y: -Tokens.spacing4 * (1 - motion.value) }
+            arrival: motion.value
+            transform: Translate { y: -Math.round(Tokens.spacing4 * (1 - motion.value)) }
             width: row.implicitWidth + Tokens.spacing4 * 2
             height: parent.height
             anchors.horizontalCenter: parent.horizontalCenter

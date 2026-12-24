@@ -56,6 +56,8 @@ Singleton {
     readonly property int textMd:  14
     readonly property int textLg:  16
     readonly property int textXl:  20
+    // Window titles. Funnel Display wants to sit tight at this size.
+    readonly property int text2xl: 28
 
     // One-offs, named so they are not mistaken for scale steps.
     readonly property real textMono:   12.5
@@ -150,6 +152,9 @@ Singleton {
     readonly property var easeEffect: [0.34, 0.8, 0.34, 1, 1, 1]
     // The lock and the login: from rest, like the boot animation before them.
     readonly property var easeSoft: [0.25, 0.3, 0.1, 1, 1, 1]
+    // Forming in dots, for menus and pages.
+    readonly property int durArrive: 460
+    readonly property int durLeave: 260
     // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [0.16, 1, 0.3, 1, 1, 1]
 

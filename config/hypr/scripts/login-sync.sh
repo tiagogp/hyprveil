@@ -26,6 +26,8 @@ if [ -r "$image" ]; then
             && printf '%s\n' "$stamp" | put .source
     fi
 fi
+# A veil moves there too, so the login has to know which one it is.
+if [[ "$image" =~ /hypr/wallpapers/veu-([a-z]+)\.jpg$ ]] && ! jq -e '.wallpaper.live == false' "$state/settings.json" >/dev/null 2>&1; then printf '%s\n' "${BASH_REMATCH[1]}" | put veil; else rm -f "$target/veil"; fi
 sed -nE 's/^.*property color (accent|accentOnChrome): *"(#[0-9a-fA-F]{6})".*$/\2/p' "$config/quickshell/Accent.qml" 2>/dev/null \
     | paste -sd' ' | put accent
 id -un | put owner

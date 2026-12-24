@@ -151,8 +151,8 @@ Scope {
             top: win.topInset
         }
 
-        implicitWidth: Math.max(0, Math.min(300, (screen?.width ?? 300) - Tokens.spacing4 * 2))
-        implicitHeight: Math.min(column.implicitHeight + Tokens.spacing3 * 2, Math.max(0, (screen?.height ?? 720) - topInset - Tokens.spacing4))
+        implicitWidth: Math.max(0, Math.min(364, (screen?.width ?? 364) - Tokens.spacing4 * 2))
+        implicitHeight: Math.min(column.implicitHeight + Tokens.spacing5 * 2, Math.max(0, (screen?.height ?? 720) - topInset - Tokens.spacing4))
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-calendar"
         WlrLayershell.layer: WlrLayer.Top
@@ -180,15 +180,9 @@ Scope {
             id: panel
             anchors.fill: parent
             glass: true
-            opacity: Math.min(1, motion.value * 2)
-            transform: [
-                Scale {
-                    origin.x: panel.width / 2
-                    xScale: 0.97 + 0.03 * motion.value
-                    yScale: xScale
-                },
-                Translate { y: -Tokens.spacing2 * (1 - motion.value) }
-            ]
+            arrival: motion.value
+            origin: Qt.point(0.5, 0)
+            transform: Translate { y: -Math.round(Tokens.spacing4 * (1 - motion.value)) }
             // Rev 02 draws the calendar dropdown with the same shadow as
             // every other floating widget (frame 2e) rather than sitting flat.
             elevation: 2
@@ -200,7 +194,7 @@ Scope {
             Flickable {
                 id: calendarViewport
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing3
+                anchors.margins: Tokens.spacing5
                 contentWidth: width
                 contentHeight: column.implicitHeight
                 flickableDirection: Flickable.VerticalFlick
@@ -210,7 +204,7 @@ Scope {
                 ColumnLayout {
                     id: column
                     width: calendarViewport.width
-                    spacing: Tokens.spacing2
+                    spacing: Tokens.spacing3
 
                     // Header: month label plus the two pagers. The label is itself
                     // the "jump to today" control — the discoverable place to undo a
@@ -224,8 +218,9 @@ Scope {
                             Layout.fillWidth: true
                             text: root.monthLabel
                             font.family: Tokens.fontTitle
-                            font.pixelSize: Tokens.textLg
-                            font.weight: Tokens.weightSemibold
+                            font.pixelSize: Tokens.textXl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.4
                             color: Tokens.text
 
                             MouseArea {
@@ -344,7 +339,7 @@ Scope {
                                 readonly property bool isToday: isDay && root._viewIsThisMonth && modelData === root._todayDate
 
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Tokens.spacing6
+                                Layout.preferredHeight: Tokens.controlHeight
 
                                 // Today gets the same soft accent disc the panel uses
                                 // for a selected chip. Sized to the row so the pill is
@@ -355,9 +350,7 @@ Scope {
                                     height: width
                                     radius: width / 2
                                     visible: parent.isToday
-                                    color: Accent.accentSoft
-                                    border.width: 1
-                                    border.color: Accent.accent
+                                    color: Accent.accent
                                 }
 
                                 Text {
@@ -368,7 +361,7 @@ Scope {
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.textSm
                                     font.weight: parent.isToday ? Tokens.weightSemibold : Tokens.weightMedium
-                                    color: parent.isToday ? Accent.accent : Tokens.text
+                                    color: parent.isToday ? Accent.accentFg : Tokens.text
                                 }
                             }
                         }

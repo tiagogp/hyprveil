@@ -19,7 +19,7 @@ Scope {
     property string view: "all"
     onViewChanged: {
         viewport.contentY = 0;
-        if (open) motion.cascade.play();
+        if (open) turn.play(contextual ? 1 : -1);
     }
     onOpenChanged: if (open) { viewport.contentY = 0; nightLight.refresh(); }
     readonly property bool contextual: view !== "all"
@@ -160,18 +160,11 @@ Scope {
             elevation: 2
             radius: Tokens.radiusLg
             glass: true
-            opacity: Math.min(1, motion.value * 2)
+            arrival: motion.value
+            origin: Qt.point(1, 0)
             clip: true
             enabled: root.open
-            transform: [
-                Scale {
-                    origin.x: panel.width - Tokens.spacing6
-                    origin.y: 0
-                    xScale: 0.92 + 0.08 * motion.value
-                    yScale: xScale
-                },
-                Translate { y: Math.round(-Tokens.spacing2 * (1 - motion.value)) }
-            ]
+            transform: Translate { y: -Math.round(Tokens.spacing4 * (1 - motion.value)) }
 
             focus: true
             Keys.onEscapePressed: root.open = false
@@ -180,7 +173,7 @@ Scope {
                 id: panelLayout
                 anchors.fill: parent
                 anchors.margins: Tokens.spacing4
-                spacing: Tokens.spacing2
+                spacing: Tokens.spacing3
 
                 RowLayout {
                     id: header
@@ -205,8 +198,9 @@ Scope {
                         text: root.viewTitle
                         elide: Text.ElideRight
                         font.family: Tokens.fontTitle
-                        font.pixelSize: Tokens.textXl
-                        font.weight: Tokens.weightSemibold
+                        font.pixelSize: Tokens.text2xl
+                        font.weight: Tokens.weightMedium
+                        font.letterSpacing: -0.8
                         color: Tokens.text
                     }
 
@@ -235,8 +229,9 @@ Scope {
                             text: User.name
                             elide: Text.ElideRight
                             font.family: Tokens.fontTitle
-                            font.pixelSize: Tokens.textLg
-                            font.weight: Tokens.weightSemibold
+                            font.pixelSize: Tokens.textXl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.4
                             color: Tokens.text
                         }
                         Text {
@@ -288,8 +283,11 @@ Scope {
                     }
                 }
 
+                Turn { id: turn }
                 Flickable {
                     id: viewport
+                    layer.enabled: turn.active
+                    layer.effect: Dissolve { reveal: turn.value; from: turn.origin }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
@@ -343,14 +341,14 @@ Scope {
                     ColumnLayout {
                         id: column
                         width: viewport.width
-                        spacing: Tokens.spacing2
+                        spacing: Tokens.spacing3
 
                         GridLayout {
                             Layout.fillWidth: true
                             visible: root.view === "all"
                             columns: win.implicitWidth >= 390 ? 2 : 1
-                            rowSpacing: Tokens.spacing2
-                            columnSpacing: Tokens.spacing2
+                            rowSpacing: Tokens.spacing3
+                            columnSpacing: Tokens.spacing3
 
                             QuickControl {
                                 opacity: motion.cascade.at(0)

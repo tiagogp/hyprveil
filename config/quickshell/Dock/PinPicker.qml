@@ -218,8 +218,9 @@ Scope {
                         Layout.fillWidth: true
                         text: "Fixados no dock"
                         font.family: Tokens.fontTitle
-                        font.pixelSize: Tokens.textLg
-                        font.weight: Tokens.weightSemibold
+                        font.pixelSize: Tokens.textXl
+                        font.weight: Tokens.weightMedium
+                        font.letterSpacing: -0.4
                         color: Tokens.text
                     }
 

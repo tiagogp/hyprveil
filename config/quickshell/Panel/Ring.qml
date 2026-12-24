@@ -57,8 +57,8 @@ Item {
                 anchors.centerIn: parent
                 renderType: Text.CurveRendering
                 text: Math.round(root.value * 100) + "%"
-                font.family: Tokens.fontUi
-                font.pixelSize: Tokens.textSm
+                font.family: Tokens.fontTitle
+                font.pixelSize: Tokens.textLg
                 font.weight: Tokens.weightSemibold
                 font.features: { "tnum": 1 }
                 color: root.high ? Tokens.warning : Tokens.text

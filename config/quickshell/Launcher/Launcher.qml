@@ -28,10 +28,10 @@ Scope {
     property bool fileMode: false
     // The Settings window, from shell.qml.
     property var preferences: null
-    readonly property int resultHeight: 40
+    readonly property int resultHeight: 48
 
     // Keep every keyboard-selectable row visible, including on short outputs.
-    readonly property int visibleResultLimit: Math.max(1, Math.min(9,
+    readonly property int visibleResultLimit: Math.max(1, Math.min(8,
         Math.floor((win.height - Tokens.spacing4 * 4
             - searchFrame.implicitHeight - Tokens.spacing3 * 2)
             / (resultHeight + Tokens.spacingHair))))
@@ -183,7 +183,7 @@ Scope {
             id: dialog
             progress: reveal.value
 
-            implicitWidth: Math.max(0, Math.min(560, parent.width - Tokens.spacing4 * 2))
+            implicitWidth: Math.max(0, Math.min(640, parent.width - Tokens.spacing4 * 2))
             implicitHeight: column.implicitHeight + Tokens.spacing4 * 2
             clip: true
 
@@ -191,7 +191,7 @@ Scope {
             // while the list below it grows and shrinks.
             anchors.centerIn: undefined
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(Tokens.spacing4, Math.min(parent.height * 0.2, parent.height - 480))
+            y: Math.max(Tokens.spacing4, Math.min(parent.height * 0.18, parent.height - 560))
             Behavior on implicitHeight {
                 enabled: reveal.value === 1
                 NumberAnimation {
@@ -210,19 +210,29 @@ Scope {
                 Rectangle {
                     id: searchFrame
                     Layout.fillWidth: true
-                    implicitHeight: 44
-                    radius: Tokens.radiusSm
-                    color: Qt.rgba(0, 0, 0, 0.22)
-                    border.width: search.activeFocus ? 2 : 0
-                    border.color: Accent.accent
+                    implicitHeight: 60
+                    color: "transparent"
+
+                    // The field is the title of this window, so it is set like one
+                    // and only underlined.
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 1
+                        color: Qt.alpha(Tokens.text, 0.13)
+                        Rectangle {
+                            width: parent.width * (search.activeFocus ? reveal.cascade.at(3) : 0)
+                            height: 1
+                            color: Accent.accent
+                        }
+                    }
 
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Tokens.spacing3
                         anchors.rightMargin: Tokens.spacing3
-                        spacing: Tokens.spacing2
+                        spacing: Tokens.spacing3
 
-                        Glyph { text: "\u{f0349}"; size: Tokens.iconSm; color: Tokens.muted }
+                        Glyph { text: "\u{f0349}"; size: Tokens.iconLg; color: Tokens.muted }
 
                         TextInput {
                             id: search
@@ -232,8 +242,9 @@ Scope {
                             Accessible.role: Accessible.EditableText
                             Accessible.name: root.fileMode ? "Buscar arquivos" : "Buscar aplicativos, janelas e ações"
                             color: Tokens.text
-                            font.family: Tokens.fontUi
-                            font.pixelSize: Tokens.textSm
+                            font.family: Tokens.fontTitle
+                            font.pixelSize: Tokens.text2xl
+                            font.letterSpacing: -0.6
                             selectionColor: Accent.accentSoft
                             selectedTextColor: Tokens.text
                             clip: true
@@ -261,10 +272,10 @@ Scope {
                                 renderType: Text.CurveRendering
                                 anchors.fill: parent
                                 visible: search.text === ""
-                                text: root.fileMode ? "Buscar na pasta pessoal…" : "Buscar aplicativos, janelas e ações…"
+                                text: root.fileMode ? "Buscar na pasta pessoal" : "Buscar no sistema"
                                 elide: Text.ElideRight
                                 font: search.font
-                                color: Tokens.muted
+                                color: Tokens.dim
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
@@ -299,7 +310,7 @@ Scope {
                         Behavior on y {
                             enabled: reveal.value === 1
                             NumberAnimation {
-                                duration: Motion.duration(Tokens.dur2)
+                                duration: Motion.duration(Tokens.dur3)
                                 easing.type: Easing.BezierSpline
                                 easing.bezierCurve: Tokens.easeOut
                             }
@@ -336,19 +347,19 @@ Scope {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: Tokens.spacing2
-                                    anchors.rightMargin: Tokens.spacing2
-                                    spacing: Tokens.spacing2h
+                                    anchors.leftMargin: Tokens.spacing3
+                                    anchors.rightMargin: Tokens.spacing4
+                                    spacing: Tokens.spacing4
 
                                     IconImage {
                                         visible: modelData.kind !== "action" && modelData.icon
                                         source: modelData.icon ?? ""
-                                        implicitSize: Tokens.iconMd
+                                        implicitSize: Tokens.iconLg
                                     }
                                     Glyph {
                                         visible: modelData.kind === "action"
                                         text: modelData.glyph ?? ""
-                                        size: Tokens.iconMd
+                                        size: Tokens.iconLg
                                         color: Tokens.muted
                                     }
 
@@ -358,7 +369,7 @@ Scope {
                                         textFormat: Text.PlainText
                                         text: modelData.label
                                         font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.textSm
+                                        font.pixelSize: Tokens.textMd
                                         font.weight: root.selected === index
                                             ? Tokens.weightSemibold : Tokens.weightMedium
                                         color: Tokens.text
@@ -373,7 +384,7 @@ Scope {
                                         text: modelData.kind === "window"
                                             ? [modelData.sub.split(".").pop(), "Janela"].filter(s => s !== "").join(" · ") : modelData.sub ?? ""
                                         font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.text2xs
+                                        font.pixelSize: Tokens.textXs
                                         color: Tokens.muted
                                         elide: Text.ElideRight
                                     }

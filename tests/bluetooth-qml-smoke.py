@@ -112,9 +112,9 @@ Item {
         raise SystemExit(1)
 
     # Parse and lay out the real Ateliê components, not hand-written stand-ins.
-    for name in ["Tokens.qml", "Accent.qml", "Surface.qml", "Glyph.qml", "Glide.qml"]:
+    for name in ["Tokens.qml", "Accent.qml", "Surface.qml", "Glyph.qml", "Glide.qml", "Dissolve.qml"]:
         put("shell/" + name, (repo / "config/quickshell" / name).read_text())
-    put("shell/qmldir", "singleton Tokens 1.0 Tokens.qml\nsingleton Accent 1.0 Accent.qml\nSurface 1.0 Surface.qml\nGlyph 1.0 Glyph.qml\nGlide 1.0 Glide.qml")
+    put("shell/qmldir", "singleton Tokens 1.0 Tokens.qml\nsingleton Accent 1.0 Accent.qml\nSurface 1.0 Surface.qml\nGlyph 1.0 Glyph.qml\nGlide 1.0 Glide.qml\nDissolve 1.0 Dissolve.qml")
     for name in ["BluetoothSection.qml", "Section.qml", "Button.qml", "Toggle.qml", "ToggleRow.qml", "SectionLabel.qml", "BusyBar.qml", "TextBox.qml", "EmptyState.qml"]:
         put("shell/Panel/" + name, (repo / "config/quickshell/Panel" / name).read_text())
     put("shell/Services/BluetoothService.qml", (repo / "config/quickshell/Services/BluetoothService.qml").read_text())

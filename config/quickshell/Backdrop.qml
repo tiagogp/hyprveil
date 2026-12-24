@@ -18,7 +18,9 @@ Item {
     property real clear: 0
     readonly property real veil: 1 - clear
     clip: true
-    readonly property var living: gpu ? Services.Veils.at(decodeURIComponent(String(source))) : null
+    // For the login, whose copy of the picture has lost its name.
+    property string veilName: ""
+    readonly property var living: !gpu ? null : Services.Veils.known[veilName] ?? Services.Veils.at(decodeURIComponent(String(source)))
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
 
     Rectangle { anchors.fill: parent; color: "#060607" }

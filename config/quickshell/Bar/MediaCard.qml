@@ -25,7 +25,7 @@ PopupWindow {
     implicitHeight: card.implicitHeight + bridge
     color: "transparent"
     grabFocus: pinned
-    visible: Players.current !== null && (open || card.opacity > 0)
+    visible: Players.current !== null && (open || card.arrival > 0)
     onVisibleChanged: if (!visible) root.dismissed()
 
     HoverHandler { id: hover }
@@ -37,13 +37,12 @@ PopupWindow {
         elevation: 2
         radius: Tokens.radiusLg
         glass: true
-        opacity: root.open ? 1 : 0
-        transform: Translate { y: root.open ? 0 : -root.bridge }
-        Behavior on opacity {
+        arrival: root.open ? 1 : 0
+        Behavior on arrival {
             NumberAnimation {
-                duration: Motion.duration(Tokens.dur2h)
+                duration: Motion.duration(root.open ? Tokens.durArrive : Tokens.durLeave)
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeOut
+                easing.bezierCurve: Tokens.easeSoft
             }
         }
 

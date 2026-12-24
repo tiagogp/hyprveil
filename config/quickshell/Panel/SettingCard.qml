@@ -9,7 +9,7 @@ ColumnLayout {
     default property alias content: rows.data
 
     Layout.fillWidth: true
-    spacing: Tokens.spacing2
+    spacing: Tokens.spacing3
 
     // The groups of a page arrive from top to bottom.
     property int position: 0
@@ -25,7 +25,8 @@ ColumnLayout {
         visible: root.title !== ""
         text: root.title
         color: Tokens.text
-        font.pixelSize: Tokens.textSm
+        font.pixelSize: Tokens.textLg
+        font.weight: Tokens.weightMedium
     }
     Rectangle {
         Layout.fillWidth: true

@@ -21,8 +21,8 @@ Rectangle {
     property real dim: 0
     // A glass card over the scrim. The dim is drawn around it, not under it.
     property Item card: null
-    property int enterDuration: Tokens.dur3
-    property int exitDuration: Tokens.dur2h
+    property int enterDuration: Tokens.durArrive
+    property int exitDuration: Tokens.durLeave
     property real value: 0
     readonly property bool shown: open || value > 0
     signal dismissed()
@@ -58,8 +58,8 @@ Rectangle {
 
     onOpenChanged: {
         run.stop();
-        if (!open) root.play(0, root.exitDuration, Tokens.easeStandard);
-        else if (root.value > 0) root.play(1, root.enterDuration, Tokens.easeOut);
+        if (!open) root.play(0, root.exitDuration, Tokens.easeSoft);
+        else if (root.value > 0) root.play(1, root.enterDuration, Tokens.easeSoft);
         else { cascade.hide(); firstFrame.start(); }
     }
 
@@ -74,7 +74,7 @@ Rectangle {
     }
     function begin() {
         if (!root.open || !firstFrame.running) return;
-        root.play(1, root.enterDuration, Tokens.easeOut);
+        root.play(1, root.enterDuration, Tokens.easeSoft);
         cascade.play();
     }
 

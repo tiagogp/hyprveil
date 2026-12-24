@@ -44,7 +44,7 @@ and Keys* (`seahorse`). Fingerprint logins cannot unlock it.
 
 ## If it does not start
 
-The wrapper tries the graphics card, then software rendering, then opens a text
+The wrapper tries the graphics card, then software rendering in steps, then opens a text
 login. From there, `sudo ./hyprveil login --restore` brings the old one back;
 `Ctrl+Alt+F3` also opens a text console. Messages are in
 `journalctl -b -t hyprveil-login`.

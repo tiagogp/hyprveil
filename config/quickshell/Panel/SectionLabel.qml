@@ -11,6 +11,6 @@ Text {
     elide: Text.ElideRight
     color: Tokens.muted
     font.family: Tokens.fontTitle
-    font.pixelSize: Tokens.textMd
-    font.weight: Tokens.weightSemibold
+    font.pixelSize: Tokens.textLg
+    font.weight: Tokens.weightMedium
 }

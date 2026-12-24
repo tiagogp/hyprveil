@@ -1,7 +1,8 @@
 #!/bin/bash
 # The greeter greetd runs: a bare Hyprland with only the login screen in it.
 # If that screen does not come up and stay up, it is tried again drawing the
-# interface and then everything without the graphics card. Last comes a text login, so a broken graphics stack
+# interface on the processor, then with fewer effects, and then everything without
+# the graphics card. Last comes a text login, so a broken graphics stack
 # cannot lock anybody out.
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Hyprland QS_NO_RELOAD_POPUP=1
 export XDG_DATA_HOME=/usr/share/hyprveil-login XDG_CONFIG_HOME="$HOME/.config"
@@ -15,4 +16,4 @@ greet() {
 }
 # VMware's virtual card rejects the interface's buffers: do not even try it there.
 if [ "$(systemd-detect-virt --vm 2>/dev/null)" != vmware ] && greet; then exit 0; fi
-greet QT_QUICK_BACKEND=software || greet LIBGL_ALWAYS_SOFTWARE=1 || exec agreety --cmd '/bin/bash -l'
+greet HYPRVEIL_LOGIN_SHELL=LIBGL_ALWAYS_SOFTWARE=1 || greet QT_QUICK_BACKEND=software || greet LIBGL_ALWAYS_SOFTWARE=1 || exec agreety --cmd '/bin/bash -l'

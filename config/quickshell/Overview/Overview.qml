@@ -81,6 +81,7 @@ Scope {
         Region { id: closing }
 
         Reveal {
+            enterDuration: Tokens.dur3
             id: reveal
             anchors.fill: parent
             open: root.open

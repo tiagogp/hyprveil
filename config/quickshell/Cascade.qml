@@ -12,9 +12,9 @@ Item {
 
     // From rest instead of at once, for the lock and the login.
     property bool soft: false
-    property int stagger: 36
-    property int length: 340
-    property real travel: Tokens.spacing4
+    property int stagger: 34
+    property int length: 480
+    property real travel: Tokens.spacing6
     // Later items arrive together, so a long list never keeps anyone waiting.
     property int last: 8
     readonly property int total: length + stagger * last

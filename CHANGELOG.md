@@ -19,6 +19,8 @@ clones pull these changes in.
 
 ### Changed
 
+- Menus, panels and settings pages form out of dots, with larger titles and more room;
+  the login shows the living veil too.
 - Four living veils in the wallpaper picker, also behind the lock and resting screens.
 - Titles use Funnel Display and the interface text JetBrains Mono.
 - In VMware the shell draws with Mesa on the processor, so every effect shows.

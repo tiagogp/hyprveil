@@ -254,15 +254,15 @@ Scope {
             Keys.onEscapePressed: root.open = false
             readonly property bool compactHeight: parent.height < 620
             readonly property bool narrow: width < 720
-            width: Math.max(0, Math.min(940, parent.width - Tokens.spacing4 * 2))
-            height: Math.max(0, Math.min(column.implicitHeight + Tokens.spacing4 * 2,
+            width: Math.max(0, Math.min(1000, parent.width - Tokens.spacing4 * 2))
+            height: Math.max(0, Math.min(column.implicitHeight + Tokens.spacing5 * 2,
                                          parent.height - Tokens.spacing4 * 2))
 
             ColumnLayout {
                 id: column
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing4
-                spacing: Tokens.spacing4
+                anchors.margins: Tokens.spacing5
+                spacing: Tokens.spacing5
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -272,8 +272,9 @@ Scope {
                         elide: Text.ElideRight
                         text: "Papéis de parede"
                         font.family: Tokens.fontTitle
-                        font.pixelSize: Tokens.textXl
-                        font.weight: Tokens.weightSemibold
+                        font.pixelSize: Tokens.text2xl
+                        font.weight: Tokens.weightMedium
+                        font.letterSpacing: -0.8
                         color: Tokens.text
                     }
                     Button {
@@ -288,7 +289,7 @@ Scope {
                 // change about it.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing4
+                    spacing: Tokens.spacing6
 
                     Clip {
                         id: preview
@@ -383,8 +384,9 @@ Scope {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
                                 font.family: Tokens.fontTitle
-                                font.pixelSize: Tokens.textLg
-                                font.weight: Tokens.weightSemibold
+                                font.pixelSize: Tokens.textXl
+                                font.weight: Tokens.weightMedium
+                                font.letterSpacing: -0.4
                                 color: Tokens.text
                             }
                             Text {
@@ -474,7 +476,7 @@ Scope {
                         Layout.topMargin: 0
                         text: "Biblioteca"
                         color: Tokens.text
-                        font.pixelSize: Tokens.textSm
+                        font.pixelSize: Tokens.textLg
                     }
 
                     GridView {

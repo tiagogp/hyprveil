@@ -31,6 +31,13 @@ Rectangle {
     // glass surface: no shadow here, and Reveal cuts its scrim around the card.
     property bool glass: false
 
+    // 0 gone, 1 whole: a glass surface forms out of dots from `origin`. The layer
+    // only exists on the way, so text at rest is drawn straight to the window.
+    property real arrival: 1
+    property point origin: Qt.point(0, 0)
+    readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
+    opacity: gpu ? 1 : Math.min(1, arrival * 2)
+
     readonly property real _alpha: alphaOverride >= 0 ? alphaOverride : [
         Tokens.elev0Alpha, Tokens.elev1Alpha, Tokens.elev2Alpha, Tokens.elev3Alpha
     ][elevation]
@@ -49,17 +56,25 @@ Rectangle {
     // compositor owns the background blur for the entire shell surface.
     // The Qt Quick software backend cannot draw MultiEffect. Keep the panel
     // visible there by drawing the rectangle and its contents directly.
-    layer.enabled: root.elevation >= 2 && !root.glass && root.GraphicsInfo.api !== GraphicsInfo.Software
-    layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: Qt.rgba(0, 0, 0, [
-            0, Tokens.elev1ShadowAlpha, Tokens.elev2ShadowAlpha, Tokens.elev3ShadowAlpha
-        ][root.elevation])
-        shadowVerticalOffset: [
-            0, Tokens.elev1ShadowY, Tokens.elev2ShadowY, Tokens.elev3ShadowY
-        ][root.elevation]
-        shadowBlur: [
-            0, Tokens.elev1ShadowBlur, Tokens.elev2ShadowBlur, Tokens.elev3ShadowBlur
-        ][root.elevation] / 32.0
+    layer.enabled: root.gpu && (root.glass ? root.arrival < 1 : root.elevation >= 2)
+    layer.effect: root.glass ? forming : lifted
+    Component {
+        id: forming
+        Dissolve { reveal: root.arrival; from: root.origin }
+    }
+    Component {
+        id: lifted
+        MultiEffect {
+            shadowEnabled: true
+            shadowColor: Qt.rgba(0, 0, 0, [
+                0, Tokens.elev1ShadowAlpha, Tokens.elev2ShadowAlpha, Tokens.elev3ShadowAlpha
+            ][root.elevation])
+            shadowVerticalOffset: [
+                0, Tokens.elev1ShadowY, Tokens.elev2ShadowY, Tokens.elev3ShadowY
+            ][root.elevation]
+            shadowBlur: [
+                0, Tokens.elev1ShadowBlur, Tokens.elev2ShadowBlur, Tokens.elev3ShadowBlur
+            ][root.elevation] / 32.0
+        }
     }
 }

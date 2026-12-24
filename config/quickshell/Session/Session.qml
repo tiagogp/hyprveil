@@ -124,8 +124,8 @@ Scope {
             id: card
             progress: reveal.value
 
-            implicitWidth: Math.max(0, Math.min(600, parent.width - Tokens.spacing4 * 2))
-            implicitHeight: column.implicitHeight + Tokens.spacing5 * 2
+            implicitWidth: Math.max(0, Math.min(720, parent.width - Tokens.spacing4 * 2))
+            implicitHeight: column.implicitHeight + Tokens.spacing6 * 2
 
             focus: true
             Keys.onEscapePressed: root.back()
@@ -145,26 +145,26 @@ Scope {
             ColumnLayout {
                 id: column
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing5
-                spacing: Tokens.spacing5
+                anchors.margins: Tokens.spacing6
+                spacing: Tokens.spacing6
 
                 // The header stays put between the two steps, so confirming
                 // reads as the same dialog narrowing down.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing3
+                    spacing: Tokens.spacing4
 
                     Avatar {
                         visible: root.confirming < 0
-                        size: 48
+                        size: 56
                         photo: User.photo
                         name: User.name
                         revision: User.revision
                     }
                     Rectangle {
                         visible: root.confirming >= 0
-                        implicitWidth: 48
-                        implicitHeight: 48
+                        implicitWidth: 56
+                        implicitHeight: 56
                         radius: Tokens.radiusMd
                         color: Accent.accentSoft
                         Glyph {
@@ -184,8 +184,9 @@ Scope {
                             text: root.actions[root.confirming]?.ask ?? User.name
                             elide: Text.ElideRight
                             font.family: Tokens.fontTitle
-                            font.pixelSize: Tokens.textXl
-                            font.weight: Tokens.weightSemibold
+                            font.pixelSize: Tokens.text2xl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.8
                             color: Tokens.text
                         }
                         Text {
@@ -220,7 +221,7 @@ Scope {
                             required property int index
                             readonly property bool current: root.selected === index
                             Layout.fillWidth: true
-                            implicitHeight: 104
+                            implicitHeight: 132
                             radius: Tokens.radiusMd
                             activeFocusOnTab: true
                             onActiveFocusChanged: if (activeFocus) root.selected = index
@@ -233,7 +234,7 @@ Scope {
                             transform: Translate { y: reveal.cascade.offset(tile.index + 1) }
                             scale: actionMouse.pressed ? 0.94 : 1
                             Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur1); easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
+                            Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur2h) } }
 
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.label
@@ -243,11 +244,11 @@ Scope {
 
                             Column {
                                 anchors.centerIn: parent
-                                spacing: Tokens.spacing3
+                                spacing: Tokens.spacing4
                                 Glyph {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: tile.modelData.glyph
-                                    size: 28
+                                    size: Tokens.iconXl
                                     color: tile.current ? Accent.accentOnChrome : Tokens.text
                                 }
                                 Text {
@@ -261,8 +262,8 @@ Scope {
                                         const l = tile.modelData.label;
                                         return l.slice(0, at) + "<u>" + l[at] + "</u>" + l.slice(at + 1);
                                     }
-                                    font.family: Tokens.fontUi
-                                    font.pixelSize: Tokens.textSm
+                                    font.family: Tokens.fontTitle
+                                    font.pixelSize: Tokens.textLg
                                     font.weight: Tokens.weightMedium
                                     color: Tokens.text
                                 }

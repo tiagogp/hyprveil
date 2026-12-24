@@ -100,8 +100,8 @@ Scope {
         ModalCard {
             id: card
             progress: reveal.value
-            width: Math.max(0, Math.min(940, parent.width - Tokens.spacing4 * 2))
-            height: Math.max(0, Math.min(700, parent.height - Tokens.spacing8 * 2))
+            width: Math.max(0, Math.min(1000, parent.width - Tokens.spacing4 * 2))
+            height: Math.max(0, Math.min(740, parent.height - Tokens.spacing8 * 2))
             radius: Tokens.radiusLg
             readonly property bool narrow: width < 680
 
@@ -118,8 +118,8 @@ Scope {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.margins: Tokens.spacing3
-                spacing: Tokens.spacing4
+                anchors.margins: Tokens.spacing4
+                spacing: Tokens.spacing6
 
                 ColumnLayout {
                     id: sidebar
@@ -163,10 +163,13 @@ Scope {
                     Item { Layout.fillHeight: true }
                 }
 
+                Turn { id: turn }
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Tokens.spacing3
+                    spacing: Tokens.spacing4
+                    layer.enabled: turn.active
+                    layer.effect: Dissolve { reveal: turn.value; from: turn.origin }
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -177,8 +180,9 @@ Scope {
                             text: root.current.title
                             elide: Text.ElideRight
                             font.family: Tokens.fontTitle
-                            font.pixelSize: Tokens.textXl
-                            font.weight: Tokens.weightSemibold
+                            font.pixelSize: Tokens.text2xl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.8
                             color: Tokens.text
                         }
                         Button {
@@ -241,26 +245,10 @@ Scope {
                             }
                             onFileChanged: load()
                             onActiveChanged: load()
-                            onLoaded: if (reveal.value > 0) fade.restart()
+                            onLoaded: if (reveal.value > 0) turn.play(direction)
                             // The page comes from the side its sidebar entry is on.
                             property int lastIndex: 0
                             property int direction: 1
-                            transform: Translate { id: shift }
-                            ParallelAnimation {
-                                id: fade
-                                NumberAnimation {
-                                    target: body; property: "opacity"
-                                    from: 0; to: 1
-                                    duration: Motion.duration(Tokens.dur2h)
-                                }
-                                NumberAnimation {
-                                    target: shift; property: "y"
-                                    from: body.direction * Tokens.spacing2; to: 0
-                                    duration: Motion.duration(Tokens.dur3)
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Tokens.easeOut
-                                }
-                            }
                         }
                     }
                 }

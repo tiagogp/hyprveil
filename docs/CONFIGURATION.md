@@ -143,10 +143,10 @@ initramfs stage before login.
 
 The picker offers four veils (Terracota, Maré, Musgo, Orquídea): folds of light in
 ordered dots that move slowly and follow the pointer. Each is also a still picture in
-`~/.config/hypr/wallpapers`, which is what shows without a GPU, on the login screen and
-with movement off. **Movimento** in the picker (`wallpaper.live`) keeps a veil still. It
+`~/.config/hypr/wallpapers`, which is what shows without a GPU. **Movimento** in the
+picker (`wallpaper.live`) keeps a veil still. It
 also stops on battery, in calm mode, with reduced motion and under a fullscreen window.
-The lock and the resting screen show the same veil, darkened.
+The lock, the resting screen and the login show the same veil, darkened.
 
 In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
 The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.

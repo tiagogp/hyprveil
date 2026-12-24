@@ -118,9 +118,9 @@ FocusScope {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Tokens.text
-                        font.family: Tokens.fontUi
-                        font.pixelSize: control.compact ? Tokens.textSm : Tokens.textMd
-                        font.weight: Tokens.weightSemibold
+                        font.family: Tokens.fontTitle
+                        font.pixelSize: control.compact ? Tokens.textMd : Tokens.textLg
+                        font.weight: Tokens.weightMedium
                     }
                     Text {
                         Layout.fillWidth: true

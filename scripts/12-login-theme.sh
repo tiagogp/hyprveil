@@ -127,7 +127,7 @@ ecosystem {
 }
 layerrule = no_anim on, match:namespace hyprveil-login
 exec-once = for i in 1 2 3 4 5 6 7 8; do hyprctl dismissnotify; sleep 0.15; done
-exec-once = /usr/share/hyprveil-login/scale.py; quickshell -p /usr/share/hyprveil-login/quickshell/greeter.qml 2>&1 | systemd-cat -t hyprveil-login; hyprctl dispatch exit
+exec-once = /usr/share/hyprveil-login/scale.py; env $HYPRVEIL_LOGIN_SHELL quickshell -p /usr/share/hyprveil-login/quickshell/greeter.qml 2>&1 | systemd-cat -t hyprveil-login; hyprctl dispatch exit
 CONF
     } > "$tmp/hyprland.conf"
     chmod -R u=rwX,go=rX "$tmp"

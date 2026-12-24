@@ -15,6 +15,8 @@ Surface 1.0 Surface.qml
 Glyph 1.0 Glyph.qml
 BrandMark 1.0 BrandMark.qml
 Reveal 1.0 Reveal.qml
+Dissolve 1.0 Dissolve.qml
+Turn 1.0 Turn.qml
 Cascade 1.0 Cascade.qml
 Glide 1.0 Glide.qml
 ModalCard 1.0 ModalCard.qml
