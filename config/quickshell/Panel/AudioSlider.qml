@@ -90,6 +90,18 @@ Item {
         }
 
         Rectangle {
+            // Past this mark the volume is amplified, so the end of the bar is
+            // not "full" but "louder than full".
+            visible: slider.maximum > 1
+            x: groove.width / slider.maximum - width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
+            height: Tokens.spacing3
+            radius: 1
+            color: Qt.alpha(Tokens.text, 0.35)
+        }
+
+        Rectangle {
             width: Tokens.spacing4
             height: Tokens.spacing4
             radius: Tokens.radiusPill

@@ -20,8 +20,8 @@ Rectangle {
     signal clicked()
 
     readonly property bool iconOnly: glyph !== "" && text === ""
-    implicitWidth: iconOnly ? 38 : content.implicitWidth + Tokens.spacing3 * 2
-    implicitHeight: Math.max(38, content.implicitHeight + Tokens.spacing2h * 2)
+    implicitWidth: iconOnly ? Tokens.controlHeight : content.implicitWidth + Tokens.spacing3 * 2
+    implicitHeight: Math.max(Tokens.controlHeight, content.implicitHeight + Tokens.spacing2 * 2)
     radius: Tokens.radiusSm
     antialiasing: true
     activeFocusOnTab: true
@@ -37,8 +37,10 @@ Rectangle {
 
     color: root.primary
         ? (mouse.pressed ? Accent.accentSoft : Accent.accent)
-        : mouse.pressed || mouse.containsMouse ? Tokens.stateHoverSurface
-            : quiet ? "transparent" : Tokens.elevated
+        : mouse.pressed || mouse.containsMouse ? Tokens.controlHover
+            : quiet ? "transparent" : Tokens.control
+    scale: mouse.pressed ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur1); easing.type: Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: if (root.enabled) root.clicked()
@@ -60,7 +62,7 @@ Rectangle {
             id: label
             Layout.fillWidth: true
             visible: root.text !== ""
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             textFormat: Text.PlainText
             text: root.text
             elide: Text.ElideRight

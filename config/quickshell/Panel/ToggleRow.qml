@@ -13,9 +13,9 @@ Rectangle {
     property bool interactive: true
     signal toggled(bool value)
 
-    radius: Tokens.radiusLg
+    radius: Tokens.radiusMd
     antialiasing: true
-    color: checked ? Qt.tint(Tokens.surface, Qt.alpha(Accent.accent, 0.17)) : Tokens.surface
+    color: checked ? Qt.alpha(Accent.accent, 0.17) : Tokens.card
     Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur2) } }
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + Tokens.spacing3 * 2
@@ -29,8 +29,8 @@ Rectangle {
         Rectangle {
             implicitWidth: 40
             implicitHeight: 40
-            radius: control.checked ? Tokens.radiusMd : Tokens.radiusPill
-            color: control.checked ? Accent.accent : Tokens.elevated
+            radius: Tokens.radiusSm
+            color: control.checked ? Accent.accent : Tokens.control
             antialiasing: true
 
             Glyph {
@@ -44,7 +44,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Tokens.spacingHair
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 text: control.label
                 color: Tokens.text
@@ -54,7 +54,7 @@ Rectangle {
                 elide: Text.ElideRight
             }
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 text: control.status
                 textFormat: Text.PlainText

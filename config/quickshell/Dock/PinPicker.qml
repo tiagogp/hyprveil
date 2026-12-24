@@ -101,7 +101,7 @@ Scope {
                     root.status = "";
                 } catch (e) {
                     root.entries = [];
-                    root.status = "Could not read the application list";
+                    root.status = "Não foi possível ler a lista de aplicativos";
                 }
                 // Staging waits on the catalogue: a pin is only stageable once
                 // there is an entry to resolve it against, and `unresolved`
@@ -170,7 +170,7 @@ Scope {
     // should read as unavailable rather than as something to keep working in.
     PanelWindow {
         screen: Displays.popupScreen
-        visible: root.open
+        visible: reveal.shown
         anchors { top: true; bottom: true; left: true; right: true }
         // Covering the screen must not push the bar and dock out of their own
         // space — the modal is transient, the reserved layout is not.
@@ -182,44 +182,27 @@ Scope {
         // Exclusive: the search field is the primary control, so the modal has
         // to hold the keyboard from the moment it opens rather than once it has
         // been clicked.
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A window on its way out must not swallow the next click.
+        mask: root.open ? null : closing
+        Region { id: closing }
 
-        Rectangle {
+        Reveal {
+            id: reveal
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.5)
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.open = false
-            }
+            open: root.open
+            dim: 0.3
+            card: dialog
+            onDismissed: root.open = false
         }
 
-        Surface {
-            anchors.centerIn: parent
-            elevation: 3
-            radius: Tokens.radiusLg
-
-            // Matches the wallpaper picker's entrance; see Panel/Wallpapers.qml
-            // for why the motion is on the dialog and not on the layer.
-            transform: Translate {
-                y: root.open ? 0 : -Tokens.spacing6
-
-                Behavior on y {
-                    NumberAnimation {
-                        duration: Motion.duration(Tokens.dur2h)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Tokens.easeOut
-                    }
-                }
-            }
+        ModalCard {
+            id: dialog
+            progress: reveal.value
 
             implicitWidth: Math.max(0, Math.min(560, parent.width - Tokens.spacing4 * 2))
             implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
                                      parent.height - Tokens.spacing8 * 2)
-
-            // Stops a click inside the dialog reaching the scrim and dismissing
-            // the thing the user is aiming at.
-            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 id: column
@@ -231,9 +214,9 @@ Scope {
                     Layout.fillWidth: true
 
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
-                        text: "Dock pins"
+                        text: "Fixados no dock"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
@@ -250,7 +233,7 @@ Scope {
                         border.width: activeFocus ? 1 : 0
                         border.color: Accent.accent
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Close dock pins"
+                        Accessible.name: "Fechar fixados no dock"
 
                         Keys.onReturnPressed: root.open = false
                         Keys.onSpacePressed: root.open = false
@@ -290,11 +273,11 @@ Scope {
                             height: 36
                             radius: Tokens.radiusSm
                             activeFocusOnTab: true
-                            color: chipMouse.containsMouse || activeFocus ? Tokens.stateHoverSurface : Tokens.elevated
+                            color: chipMouse.containsMouse || activeFocus ? Tokens.controlHover : Tokens.control
                             border.width: activeFocus ? 1 : 0
                             border.color: Accent.accent
                             Accessible.role: Accessible.Button
-                            Accessible.name: "Unpin " + modelData.name
+                            Accessible.name: "Desafixar " + modelData.name
 
                             Keys.onReturnPressed: root.toggle(modelData.desktop_id)
                             Keys.onSpacePressed: root.toggle(modelData.desktop_id)
@@ -335,13 +318,13 @@ Scope {
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.fillWidth: true
                     visible: root.stagedEntries.length > 1
-                    text: "Drag a tile on the dock to reorder it."
+                    text: "Arraste um ícone no dock para mudar a ordem."
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.text2xs
-                    color: Tokens.dim
+                    color: Tokens.muted
                 }
 
                 Rectangle {
@@ -361,16 +344,16 @@ Scope {
                         Glyph {
                             text: "\u{f0349}"
                             size: Tokens.iconSm
-                            color: Tokens.dim
+                            color: Tokens.muted
                         }
 
                         TextInput {
                             id: search
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             focus: true
                             Accessible.role: Accessible.EditableText
-                            Accessible.name: "Search applications to pin"
+                            Accessible.name: "Buscar aplicativos para fixar"
                             color: Tokens.text
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textSm
@@ -395,12 +378,12 @@ Scope {
                             }
 
                             Text {
-                                renderType: Text.NativeRendering
+                                renderType: Text.CurveRendering
                                 anchors.fill: parent
                                 visible: search.text === ""
-                                text: "Search applications"
+                                text: "Buscar aplicativos"
                                 font: search.font
-                                color: Tokens.dim
+                                color: Tokens.muted
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
@@ -427,16 +410,16 @@ Scope {
                         readonly property bool available: pinned || !root.full
 
                         width: ListView.view.width
-                        height: 44
+                        height: Tokens.rowHeight
                         radius: Tokens.radiusSm
                         activeFocusOnTab: available
                         color: (rowMouse.containsMouse || activeFocus) && available
-                             ? Tokens.stateHoverSurface : "transparent"
+                             ? Tokens.controlHover : "transparent"
                         border.width: activeFocus ? 1 : 0
                         border.color: Accent.accent
                         opacity: available ? 1.0 : 0.4
                         Accessible.role: Accessible.Button
-                        Accessible.name: (pinned ? "Unpin " : "Pin ") + modelData.name
+                        Accessible.name: (pinned ? "Desafixar " : "Fixar ") + modelData.name
 
                         Keys.onReturnPressed: if (available) root.toggle(modelData.desktop_id)
                         Keys.onSpacePressed: if (available) root.toggle(modelData.desktop_id)
@@ -454,7 +437,7 @@ Scope {
                             }
 
                             Text {
-                                renderType: Text.NativeRendering
+                                renderType: Text.CurveRendering
                                 Layout.fillWidth: true
                                 text: modelData.name
                                 font.family: Tokens.fontUi
@@ -477,7 +460,7 @@ Scope {
                                     anchors.centerIn: parent
                                     text: appRow.pinned ? "\u{f012c}" : "\u{f0415}"
                                     size: Tokens.iconSm
-                                    color: appRow.pinned ? Tokens.base : Tokens.dim
+                                    color: appRow.pinned ? Tokens.base : Tokens.muted
                                 }
                             }
                         }
@@ -494,15 +477,15 @@ Scope {
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.fillWidth: true
                     visible: root.visibleEntries.length === 0
                     text: root.entries.length === 0
-                        ? "No installed applications were found"
-                        : "No application matches “" + root.query + "”"
+                        ? "Nenhum aplicativo instalado foi encontrado"
+                        : "Nenhum aplicativo com “" + root.query + "”"
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
+                    color: Tokens.muted
                 }
 
                 RowLayout {
@@ -512,27 +495,27 @@ Scope {
                     // One status line in the footer, so the dialog does not
                     // change height as a message appears and clears.
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
                         text: root.status !== "" ? root.status
                             : root.unresolved > 0
-                                ? root.unresolved + " pin(s) have no desktop entry and will be dropped"
-                            : root.full ? "Dock is full (" + root.limit + " pins)"
-                            : root.staged.length + " of " + root.limit + " pinned"
+                                ? root.unresolved + " item(ns) sem aplicativo instalado serão removidos"
+                            : root.full ? "Dock cheio (" + root.limit + " itens)"
+                            : root.staged.length + " de " + root.limit + " fixados"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: root.status !== "" || root.unresolved > 0
-                             ? Tokens.warning : Tokens.dim
+                             ? Tokens.warning : Tokens.muted
                         elide: Text.ElideRight
                     }
 
                     Button {
-                        text: "Cancel"
+                        text: "Cancelar"
                         onClicked: root.open = false
                     }
 
                     Button {
-                        text: "Apply"
+                        text: "Aplicar"
                         primary: true
                         onClicked: root.apply()
                     }

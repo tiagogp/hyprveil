@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
 import ".."
+import "../Services"
 
 Surface {
     id: card
@@ -25,7 +26,15 @@ Surface {
     readonly property bool critical: urgency === NotificationUrgency.Critical
     readonly property bool low: urgency === NotificationUrgency.Low
 
+    // Live notifications say `appName`, the stored history says `app`.
+    readonly property string appName: notif?.appName || notif?.app || ""
+    readonly property string iconSource: Icons.resolve(notif?.appIcon ?? "",
+        notif?.desktopEntry ?? "", card.appName.toLowerCase(), false)
+
+    // History only: a dot beside the time and a button to mark it read.
+    property bool unread: false
     signal dismissed()
+    signal read()
 
     implicitWidth: 340
     readonly property int padding: popup ? Tokens.spacing4 : Tokens.spacing3
@@ -35,6 +44,7 @@ Surface {
     // MediaCard.qml. History cards stay at tier 1: they sit inside a panel
     // that already carries its own elevation.
     elevation: popup ? 2 : 1
+    glass: popup && !critical
     radius: Tokens.radiusMd
     border.width: popup || critical ? 1 : 0
     // Critical borrows the accent border rather than inventing a red: the
@@ -42,7 +52,7 @@ Surface {
     border.color: critical ? Accent.accent : Qt.rgba(1, 1, 1, _border)
     color: critical
         ? Qt.rgba(Accent.accent.r, Accent.accent.g, Accent.accent.b, 0.12)
-        : !popup ? Tokens.surface : Qt.rgba(tint.r, tint.g, tint.b, low ? _alpha * 0.8 : _alpha)
+        : !popup ? Tokens.card : Qt.alpha(Tokens.glass, Tokens.glassAlpha)
 
     RowLayout {
         id: layout
@@ -58,18 +68,20 @@ Surface {
             implicitWidth: 36
             implicitHeight: 36
             radius: Tokens.radiusSm
-            color: card.critical || card.popup ? Accent.accentSoft : Tokens.elevated
-            border.width: card.critical || card.popup ? 1 : 0
+            // The tint frames the fallback bell; an app's own icon needs none.
+            color: appIcon.visible ? "transparent"
+                : card.critical || card.popup ? Accent.accentSoft : Tokens.control
+            border.width: !appIcon.visible && (card.critical || card.popup) ? 1 : 0
             border.color: Accent.accent
 
             IconImage {
                 id: appIcon
                 anchors.centerIn: parent
-                implicitSize: Tokens.iconMd
+                implicitSize: Tokens.iconXl
                 // Same as the dock: an app icon arrives as a theme name, and an
                 // unresolvable one has to fall through to the glyph below rather
                 // than warn on every repaint.
-                source: Quickshell.iconPath(card.notif?.appIcon ?? "", true)
+                source: card.iconSource
                 visible: String(source) !== ""
             }
 
@@ -90,35 +102,57 @@ Surface {
                 Layout.fillWidth: true
                 spacing: Tokens.spacing2
 
+                Rectangle {
+                    visible: card.unread
+                    implicitWidth: 7
+                    implicitHeight: 7
+                    radius: Tokens.radiusPill
+                    color: Accent.accentOnChrome
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: "Não lida"
+                }
+
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.fillWidth: true
-                    text: card.notif?.summary ?? ""
+                    text: card.appName
                     textFormat: Text.PlainText
                     font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textSm
-                    font.weight: Tokens.weightSemibold
-                    color: card.critical ? Accent.accent : Tokens.text
-                    wrapMode: card.popup ? Text.NoWrap : Text.Wrap
-                    maximumLineCount: card.popup ? 1 : 2
+                    font.pixelSize: Tokens.text2xs
+                    font.weight: Tokens.weightMedium
+                    color: Tokens.muted
                     elide: Text.ElideRight
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.alignment: Qt.AlignTop
                     text: Time.ago(card.received)
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.text2xs
-                    color: Tokens.dim
+                    color: Tokens.muted
                 }
+            }
+
+            Text {
+                renderType: Text.CurveRendering
+                Layout.fillWidth: true
+                text: card.notif?.summary ?? ""
+                textFormat: Text.PlainText
+                font.family: Tokens.fontUi
+                font.pixelSize: Tokens.textSm
+                font.weight: Tokens.weightSemibold
+                color: card.critical ? Accent.accent : Tokens.text
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
             }
 
             // Notification bodies carry Pango markup by spec. StyledText is the
             // closest Qt equivalent — deliberately not RichText, which would
             // accept full HTML including remote <img> from any app on the bus.
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: card.notif?.body ?? ""
@@ -161,7 +195,7 @@ Surface {
                         Keys.onSpacePressed: modelData.invoke()
 
                         Text {
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             anchors.fill: parent
                             anchors.leftMargin: Tokens.spacing2
                             anchors.rightMargin: Tokens.spacing2
@@ -183,6 +217,37 @@ Surface {
                         }
                     }
                 }
+            }
+        }
+
+        Rectangle {
+            visible: card.unread
+            Layout.alignment: Qt.AlignTop
+            Layout.rightMargin: -Tokens.spacing1h
+            implicitWidth: Tokens.spacing6
+            implicitHeight: Tokens.spacing6
+            radius: Tokens.radiusPill
+            activeFocusOnTab: true
+            color: readMouse.containsMouse ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
+            border.width: activeFocus ? 2 : 0
+            border.color: Tokens.text
+            Accessible.role: Accessible.Button
+            Accessible.name: "Marcar como lida"
+            Accessible.onPressAction: card.read()
+            Keys.onReturnPressed: card.read()
+            Keys.onSpacePressed: card.read()
+            Glyph {
+                anchors.centerIn: parent
+                text: "\u{f012c}"
+                size: Tokens.iconSm
+                color: readMouse.containsMouse ? Accent.accent : Tokens.muted
+            }
+            MouseArea {
+                id: readMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.read()
             }
         }
 

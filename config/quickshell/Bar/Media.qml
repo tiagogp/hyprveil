@@ -1,9 +1,7 @@
 // Compact bar presentation for the active MPRIS player.
 //
-// The chip sits at divider height rather than the bar's full row height, and
-// carries its own previous/play/next transport plus a marquee title inline —
-// no need to open MediaCard just to skip a track. MediaCard still owns the
-// anchored artwork/seek detail on hover.
+// Cover, title, play and next; no need to open anything to skip a track.
+// Hover shows the full card and a click keeps it open.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Mpris
@@ -15,40 +13,35 @@ Item {
 
     property string displayMode: "full" // full | icon
     property real labelMaximumWidth: 140
-    readonly property var player: {
-        const all = Mpris.players.values;
-        return all.find(p => p.playbackState === MprisPlaybackState.Playing)
-            ?? all.find(p => p.playbackState === MprisPlaybackState.Paused)
-            ?? null;
-    }
+    readonly property var player: Players.current
     readonly property bool active: player !== null
     readonly property bool playing:
         player?.playbackState === MprisPlaybackState.Playing
     readonly property bool hovered: chromeHover.hovered || card.hovered
     property bool previewOpen: false
-
-    function playerText(fallback) {
-        if (!root.player) return fallback;
-        const artist = root.player.trackArtist ?? "";
-        const title = root.player.trackTitle ?? "";
-        if (artist && title) return artist + " — " + title;
-        return title || artist || fallback;
-    }
+    property bool pinned: false
 
     implicitWidth: surface.implicitWidth
-    implicitHeight: Tokens.spacing5
+    implicitHeight: Tokens.iconHit
     visible: active
 
     onHoveredChanged: {
         if (hovered) {
             hidePreview.stop();
-            previewOpen = true;
+            showPreview.restart();
         } else {
-            hidePreview.restart();
+            showPreview.stop();
+            if (!pinned) hidePreview.restart();
         }
     }
     onActiveChanged: if (!active) previewOpen = false
 
+    // A pointer crossing the bar is not a request to see the card.
+    Timer {
+        id: showPreview
+        interval: 250
+        onTriggered: root.previewOpen = true
+    }
     Timer {
         id: hidePreview
         interval: 180
@@ -58,73 +51,84 @@ Item {
     Rectangle {
         id: surface
         anchors.verticalCenter: parent.verticalCenter
-        readonly property real pad: root.hovered ? Tokens.spacing2h : Tokens.spacing1
-
-        implicitWidth: row.implicitWidth + pad * 2
-        implicitHeight: Tokens.spacing5
-        radius: root.hovered ? Tokens.radiusXs : Tokens.radiusSm
-        color: root.playing ? Accent.accentSoft
-            : root.hovered ? Tokens.stateHoverSurface : "transparent"
-        border.width: root.playing ? 1 : 0
-        border.color: Accent.accentOnChrome
-
-        Behavior on implicitWidth {
-            NumberAnimation {
-                duration: Motion.duration(Tokens.dur2h)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeOut
-            }
-        }
-        Behavior on radius {
-            NumberAnimation {
-                duration: Motion.duration(Tokens.dur1)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeStandard
-            }
-        }
-        Behavior on color {
-            ColorAnimation {
-                duration: Motion.duration(Tokens.dur1)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Tokens.easeStandard
-            }
-        }
+        implicitWidth: row.implicitWidth + Tokens.spacing1h + Tokens.spacing1
+        implicitHeight: 32
+        radius: Tokens.radiusSm
+        color: root.previewOpen || root.hovered ? Tokens.controlHover : "transparent"
+        Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
         HoverHandler { id: chromeHover }
+        // The buttons inside take their own clicks; the rest of the chip opens
+        // the card and the wheel sets the player's volume.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: event => {
+                if (event.button === Qt.MiddleButton) { Players.next(); return; }
+                root.pinned = !root.pinned;
+                root.previewOpen = root.pinned;
+            }
+            onWheel: wheel => {
+                if (root.player?.volumeSupported && root.player.canControl)
+                    root.player.volume = Math.max(0, Math.min(1, root.player.volume + Math.sign(wheel.angleDelta.y) * 0.05));
+            }
+        }
 
         RowLayout {
             id: row
-            anchors.centerIn: parent
-            spacing: Tokens.spacing1h
+            anchors.verticalCenter: parent.verticalCenter
+            x: Tokens.spacing1h
+            spacing: Tokens.spacing2
 
-            MediaButton {
-                glyph: "\u{f04ae}"
-                accessibleName: "Previous track"
-                enabled: root.player?.canGoPrevious ?? false
-                onClicked: root.player?.previous()
+            Clip {
+                implicitWidth: 22
+                implicitHeight: 22
+                radius: Tokens.radiusXs
+                color: Tokens.control
+                Glyph {
+                    anchors.centerIn: parent
+                    visible: art.status !== Image.Ready
+                    text: "\u{f075a}"
+                    size: Tokens.iconSm
+                    color: root.playing ? Accent.accentOnChrome : Tokens.muted
+                }
+                Image {
+                    id: art
+                    anchors.fill: parent
+                    source: root.player?.trackArtUrl ?? ""
+                    sourceSize: Qt.size(44, 44)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    opacity: root.playing ? 1 : 0.5
+                }
             }
-
-            MediaButton {
-                glyph: root.playing ? "\u{f03e4}" : "\u{f040a}"
-                accessibleName: root.playing ? "Pause media" : "Play media"
-                active: root.playing
-                enabled: root.player?.canTogglePlaying ?? false
-                onClicked: root.player?.togglePlaying()
-            }
-
-            MediaButton {
-                glyph: "\u{f04ad}"
-                accessibleName: "Next track"
-                enabled: root.player?.canGoNext ?? false
-                onClicked: root.player?.next()
-            }
-
-            MediaMarquee {
-                Layout.leftMargin: Tokens.spacing1
+            Text {
                 visible: root.displayMode === "full"
-                text: root.playerText("Media")
-                maximumWidth: root.labelMaximumWidth
-                color: root.playing ? Accent.accentOnChrome : Tokens.muted
+                Layout.maximumWidth: root.labelMaximumWidth
+                text: root.player?.trackTitle || root.player?.identity || "Mídia"
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.family: Tokens.fontUi
+                font.pixelSize: Tokens.textXs
+                font.weight: Tokens.weightMedium
+                color: root.playing ? Tokens.text : Tokens.muted
+                renderType: Text.CurveRendering
+            }
+            RowLayout {
+                spacing: 0
+                MediaButton {
+                    glyph: root.playing ? "\u{f03e4}" : "\u{f040a}"
+                    accessibleName: root.playing ? "Pausar" : "Tocar"
+                    enabled: root.player?.canTogglePlaying ?? false
+                    onClicked: root.player?.togglePlaying()
+                }
+                MediaButton {
+                    glyph: "\u{f04ad}"
+                    accessibleName: "Próxima faixa"
+                    enabled: root.player?.canGoNext ?? false
+                    onClicked: root.player?.next()
+                }
             }
         }
     }
@@ -132,7 +136,8 @@ Item {
     MediaCard {
         id: card
         anchorItem: surface
-        player: root.player
         open: root.previewOpen
+        pinned: root.pinned
+        onDismissed: { root.pinned = false; root.previewOpen = false; }
     }
 }

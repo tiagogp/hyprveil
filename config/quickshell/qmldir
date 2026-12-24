@@ -14,3 +14,10 @@ singleton Time 1.0 Time.qml
 Surface 1.0 Surface.qml
 Glyph 1.0 Glyph.qml
 BrandMark 1.0 BrandMark.qml
+Reveal 1.0 Reveal.qml
+ModalCard 1.0 ModalCard.qml
+Clip 1.0 Clip.qml
+Avatar 1.0 Avatar.qml
+Backdrop 1.0 Backdrop.qml
+BigClock 1.0 BigClock.qml
+PasswordField 1.0 PasswordField.qml

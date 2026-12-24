@@ -137,6 +137,11 @@ if [ "$MODE" = "Full install" ]; then
     elif confirm_action "Include the Hyprveil boot animation? This changes Plymouth and rebuilds the current initramfs with a recovery backup." no strict; then
         COMPONENTS+=("Hyprveil boot animation")
     fi
+    if [ "${HYPRVEIL_ASSUME_YES:-0}" = 1 ]; then
+        hv_note "The login screen stays separate in automatic mode; use ./hyprveil login to preview it."
+    elif confirm_action "Include the Hyprveil login screen? This replaces the current one from the next boot; sudo ./hyprveil login --restore undoes it." no strict; then
+        COMPONENTS+=("Hyprveil login screen")
+    fi
 fi
 
 hv_section "Summary"
@@ -221,6 +226,8 @@ if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
         "$REPO/scripts/06-select-profile.sh" --ensure
         "$REPO/scripts/07-select-notification-backend.sh" --ensure
         "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure
+        "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure || true
+        "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure || true
         if [ -x "$HV_CONFIG_HOME/hypr/scripts/accent.sh" ]; then
             "$HV_CONFIG_HOME/hypr/scripts/accent.sh" render || true
         fi
@@ -243,6 +250,17 @@ if selected_contains "Hyprveil boot animation" "${COMPONENTS[@]}"; then
         else
             sudo -- "$REPO/scripts/11-boot-theme.sh" --install || PACKAGE_STAGE_FAIL=1
         fi
+    else
+        PACKAGE_STAGE_FAIL=1
+    fi
+fi
+
+if selected_contains "Hyprveil login screen" "${COMPONENTS[@]}"; then
+    CURRENT=$((CURRENT + 1))
+    show_progress "$CURRENT" "$TOTAL" "Hyprveil login screen"
+    hv_step "$CURRENT" "Hyprveil login screen"
+    if hv_install_group required "Login screen" - greetd greetd-selinux; then
+        sudo -- "$REPO/scripts/12-login-theme.sh" --install || PACKAGE_STAGE_FAIL=1
     else
         PACKAGE_STAGE_FAIL=1
     fi

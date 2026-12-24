@@ -199,8 +199,14 @@ swaybg_mode() {
 # the background process recorded for this Hyprland instance.
 apply_swaybg() (
     local binary instance_dir pid_file previous monitor path fit runtime pid
-    local -a options=()
+    local -a options=() launch=()
     binary=$(command -v swaybg) || return 1
+    # systemd gives a login session CAP_WAKE_ALARM, and everything Hyprland starts
+    # inherits it. The sandbox that decodes images refuses to run with it, and the
+    # wallpaper comes out black.
+    if command -v setpriv >/dev/null 2>&1; then
+        launch=(setpriv --ambient-caps=-all --inh-caps=-all)
+    fi
     instance_dir="${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}"
     [ -d "$instance_dir" ] || return 1
     pid_file="$instance_dir/hyprveil-swaybg.pid"
@@ -220,7 +226,7 @@ apply_swaybg() (
     done < <(connected_monitors || true)
 
     previous=$(cat "$pid_file" 2>/dev/null) || previous=
-    "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    "${launch[@]}" "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
     pid=$!
     sleep 0.15
     kill -0 "$pid" 2>/dev/null || return 1
@@ -287,6 +293,8 @@ derive_accent() {
         "$ACCENT_HELPER" chrome "$image" >/dev/null \
             || warn "the bar opacity could not be derived from $image"
     fi
+    # The login screen follows the desktop, where it is installed.
+    [ ! -x "$SCRIPT_DIR/login-sync.sh" ] || "$SCRIPT_DIR/login-sync.sh" || true
 }
 
 apply_command() {

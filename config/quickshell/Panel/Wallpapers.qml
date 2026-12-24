@@ -23,15 +23,6 @@ Scope {
     id: root
 
     property bool open: false
-    property real reveal: open ? 1 : 0
-
-    Behavior on reveal {
-        NumberAnimation {
-            duration: Motion.duration(root.open ? Tokens.dur3 : Tokens.dur2h)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.open ? Tokens.easePanelEnter : Tokens.easePanelExit
-        }
-    }
 
     property var images: []
     property var outputs: []
@@ -52,6 +43,11 @@ Scope {
         ? (Settings.lock.wallpaperPath || fallback.path || "")
         : (monitorWallpapers[target]?.path ?? fallback.path ?? "")
     readonly property string previewPath: selected || activePath
+    readonly property string activeFit: monitorWallpapers[target]?.fit ?? fallback.fit ?? "cover"
+    readonly property bool lockFollows: (Settings.data.lock?.wallpaperPath ?? "") === ""
+    // Something to apply: another image, or the same one framed differently.
+    readonly property bool changed: selected !== ""
+        || (purpose === "desktop" && previewPath !== "" && fit !== activeFit)
     readonly property string wallpaperHelper:
         Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper.sh"
 
@@ -60,7 +56,7 @@ Scope {
     }
 
     function imageName(path: string): string {
-        return path === root.bundled ? "Padrão do Hyprveil" : path.split("/").pop();
+        return path === root.bundled ? "Padrão do Hyprveil" : path.split("/").pop().replace(/\.[^.]+$/, "");
     }
 
     Process {
@@ -101,7 +97,7 @@ Scope {
                     if (root.target !== "" && !root.outputs.includes(root.target))
                         root.target = "";
                     if (root.selected === "")
-                        root.fit = root.monitorWallpapers[root.target]?.fit ?? root.fallback.fit ?? "cover";
+                        root.fit = root.activeFit;
                     root.status = "";
                 } catch (e) {
                     root.images = [];
@@ -140,17 +136,19 @@ Scope {
     // reports a wedged Hyprpaper by warning to stderr and returning 0, so a
     // non-zero code only ever meant a bad argument or a file that vanished
     // between listing and clicking. The modal closes on Apply either way.
+    function addImage() { if (!importer.running) imagePicker.open(); }
+
     function apply() {
-        if (root.selected === "")
+        if (root.previewPath === "")
             return;
         if (root.purpose === "lock") {
-            Settings.set({lock: {wallpaperPath: root.selected}});
+            Settings.set({lock: {wallpaperPath: root.previewPath}});
             root.open = false;
             return;
         }
         Quickshell.execDetached([
             root.wallpaperHelper,
-            "apply", root.selected, root.target, root.fit
+            "apply", root.previewPath, root.target, root.fit
         ]);
         root.open = false;
     }
@@ -160,8 +158,11 @@ Scope {
             // Each opening starts with nothing staged, so Apply is never armed
             // with a choice the user made in some earlier session.
             root.selected = "";
+            root.purpose = "desktop";
+            root.fit = root.activeFit;
+            imageGrid.currentIndex = Math.max(0, root.images.indexOf(root.activePath) + 1);
             lister.running = true;
-            Qt.callLater(() => { if (root.open) card.forceActiveFocus(); });
+            Qt.callLater(() => { if (root.open) imageGrid.forceActiveFocus(); });
         }
     }
 
@@ -171,7 +172,7 @@ Scope {
     // rather than as something you could keep working in.
     PanelWindow {
         screen: Displays.popupScreen
-        visible: root.open || root.reveal > 0
+        visible: motion.shown
         anchors { top: true; bottom: true; left: true; right: true }
         // Covering the screen must not push the bar and dock out of their own
         // space — the modal is transient, the reserved layout is not.
@@ -231,375 +232,402 @@ Scope {
             }
         }
 
-        Rectangle {
-            id: scrim
+        mask: root.open ? null : closing
+        Region { id: closing }
+
+        Reveal {
+            id: motion
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.5)
-
-            opacity: root.reveal
-
-            // Click-outside-to-dismiss. Sits under the dialog, so the dialog's
-            // own MouseArea below swallows clicks that land on it.
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.open = false
-            }
+            open: root.open
+            dim: 0.3
+            card: card
+            onDismissed: root.open = false
         }
 
-        Surface {
+        ModalCard {
             id: card
+            progress: motion.value
+            focus: true
             Keys.onEscapePressed: root.open = false
-            readonly property bool compactHeight: parent.height < 520
-            readonly property int innerMargin: compactHeight ? Tokens.spacing2h : Tokens.spacing4
-            anchors.centerIn: parent
-            elevation: 3
-            radius: Tokens.radiusLg
-
-            // Integral translation keeps the thumbnail and text at their original scale.
-            opacity: root.reveal
-            transform: Translate { y: Math.round(12 * (1 - root.reveal)) }
-
-            implicitWidth: Math.max(0, Math.min(root.images.length <= 1 ? 690 : 850,
-                parent.width - Tokens.spacing4 * 2))
-            implicitHeight: Math.max(0, Math.min(column.implicitHeight + innerMargin * 2,
-                                                 parent.height - Tokens.spacing3 * 2))
-
-            // Stops a click inside the dialog from reaching the scrim and
-            // dismissing the thing the user is aiming at.
-            MouseArea { anchors.fill: parent }
+            readonly property bool compactHeight: parent.height < 620
+            readonly property bool narrow: width < 720
+            width: Math.max(0, Math.min(940, parent.width - Tokens.spacing4 * 2))
+            height: Math.max(0, Math.min(column.implicitHeight + Tokens.spacing4 * 2,
+                                         parent.height - Tokens.spacing4 * 2))
 
             ColumnLayout {
                 id: column
                 anchors.fill: parent
-                anchors.margins: card.innerMargin
-                spacing: card.compactHeight ? Tokens.spacing2 : Tokens.spacing3
+                anchors.margins: Tokens.spacing4
+                spacing: Tokens.spacing4
 
                 RowLayout {
                     Layout.fillWidth: true
-
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: "Papéis de parede"
                         font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textLg
+                        font.pixelSize: Tokens.textXl
                         font.weight: Tokens.weightBold
                         color: Tokens.text
                     }
-
                     Button {
-                        text: card.width >= 440 ? "Adicionar imagem…" : card.width >= 365 ? "Adicionar" : ""
-                        glyph: "\u{f0415}"
-                        accessibleName: "Adicionar imagem à biblioteca"
-                        enabled: !importer.running
-                        onClicked: imagePicker.open()
-                    }
-
-                    Rectangle {
-                        implicitWidth: Tokens.spacing6
-                        implicitHeight: Tokens.spacing6
-                        radius: Tokens.radiusPill
-                        activeFocusOnTab: true
-                        color: closeMouse.containsMouse
-                            ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: activeFocus ? 1 : 0
-                        border.color: Accent.accent
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Fechar seletor de papel de parede"
-
-                        Keys.onReturnPressed: root.open = false
-                        Keys.onSpacePressed: root.open = false
-
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: "\u{f0156}"
-                            size: Tokens.iconSm
-                            color: closeMouse.containsMouse ? Accent.accent : Tokens.muted
-                        }
-
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.open = false
-                        }
+                        quiet: true
+                        glyph: "\u{f0156}"
+                        accessibleName: "Fechar papéis de parede"
+                        onClicked: root.open = false
                     }
                 }
 
-                Segmented {
-                    Layout.maximumWidth: column.width
-                    accessibleName: "Destino do papel de parede"
-                    options: ["Área de trabalho", "Tela de bloqueio"]
-                    values: ["desktop", "lock"]
-                    current: root.purpose
-                    onPicked: v => root.purpose = v
-                }
-
-                // Only the empty state; errors and progress belong to the
-                // footer status line, which is on screen either way.
-                Text {
-                    renderType: Text.NativeRendering
-                    Layout.fillWidth: true
-                    visible: root.images.length === 0
-                    text: "Adicione uma imagem para começar"
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
-                }
-
+                // The result first: a small copy of the screen, then what to
+                // change about it.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Tokens.spacing3
-                    visible: root.images.length > 0
+                    spacing: Tokens.spacing4
 
-                    GridView {
-                        id: imageGrid
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 530
-                        Layout.preferredHeight: Math.min(380, Math.ceil(count / columns) * preferredCellHeight)
-                        clip: true
-                        readonly property int columns: count <= 1 ? 1 : Math.max(1, Math.floor(width / 176))
-                        readonly property int preferredCellHeight: card.compactHeight ? 112 : count <= 1 ? 210 : 146
-                        cellWidth: width / columns
-                        cellHeight: count === 1 && height > 0 ? Math.min(height, preferredCellHeight) : preferredCellHeight
-                        model: root.images
+                    Clip {
+                        id: preview
+                        readonly property real ratio: (Displays.popupScreen?.height ?? 9) / (Displays.popupScreen?.width ?? 16)
+                        visible: !card.compactHeight && !card.narrow
+                        Layout.preferredWidth: 400
+                        Layout.preferredHeight: Math.round(400 * Math.min(0.7, ratio))
+                        Layout.alignment: Qt.AlignTop
+                        radius: Tokens.radiusMd
+                        color: Tokens.base
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, Tokens.elev1Border)
+                        Accessible.role: Accessible.Graphic
+                        Accessible.name: "Prévia: " + root.imageName(root.previewPath)
 
-                        delegate: Item {
-                            id: tile
-                            required property string modelData
-                            required property int index
-                            readonly property bool chosen: root.selected === modelData
-                            readonly property bool applied: root.activePath === modelData
-                            width: imageGrid.cellWidth
-                            height: imageGrid.cellHeight
-
-                            Rectangle {
-                                id: tileFrame
-
-                                anchors.fill: parent
-                                anchors.margins: imageGrid.columns > 1 ? Tokens.spacing1 : 0
-                                radius: Tokens.radiusSm
-                                activeFocusOnTab: true
-                                color: Tokens.elevated
-                                antialiasing: true
-                                property int imageInset: Tokens.spacing1
-                                // The staged tile carries a heavier border than a
-                                // hovered one, so the choice stays legible once the
-                                // pointer has moved on to Apply.
-                                border.width: tile.chosen || activeFocus ? 2
-                                            : tileMouse.containsMouse ? 1 : 0
-                                border.color: Accent.accent
-                                Accessible.role: Accessible.Button
-                                Accessible.name: "Selecionar " + root.imageName(modelData)
-                                Accessible.selected: tile.chosen
-                                Accessible.description: tile.applied ? "Em uso" : ""
-                                Accessible.onPressAction: root.selected = modelData
-                                onActiveFocusChanged: if (activeFocus)
-                                    imageGrid.positionViewAtIndex(tile.index, GridView.Contain)
-
-                                Keys.onReturnPressed: root.selected = modelData
-                                Keys.onSpacePressed: root.selected = modelData
-
-                                // sourceSize decodes at thumbnail resolution rather
-                                // than loading a 5120x2880 original and scaling it,
-                                // asynchronous keeps the decode off the render
-                                // thread, and cache keeps it across reopenings.
-                                Image {
-                                    anchors.fill: parent
-                                    anchors.margins: tileFrame.imageInset
-                                    source: root.imageUrl(modelData)
-                                    sourceSize.width: Math.min(385, Math.ceil(tile.width))
-                                    sourceSize.height: Math.ceil(tile.height)
-                                    asynchronous: true
-                                    cache: true
-                                    fillMode: Image.PreserveAspectCrop
-                                }
-
-                                Rectangle {
-                                    anchors.bottom: parent.bottom
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.margins: tileFrame.imageInset
-                                    height: 40
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: "transparent" }
-                                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.90) }
-                                    }
-                                    Text {
-                                        renderType: Text.NativeRendering
-                                        anchors.bottom: parent.bottom
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.margins: Tokens.spacing2
-                                        text: root.imageName(modelData)
-                                        textFormat: Text.PlainText
-                                        font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.textXs
-                                        color: "white"
-                                        elide: Text.ElideMiddle
+                        Image {
+                            anchors.fill: parent
+                            source: root.imageUrl(root.previewPath)
+                            sourceSize.width: 800
+                            asynchronous: true
+                            retainWhileLoading: true
+                            fillMode: root.purpose === "desktop" && root.fit === "contain"
+                                ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                        }
+                        // Bar and dock, so the image is judged with what covers it.
+                        Rectangle {
+                            visible: root.purpose === "desktop"
+                            anchors { top: parent.top; left: parent.left; right: parent.right; margins: Tokens.spacing1 }
+                            height: 9
+                            radius: 2
+                            color: Qt.alpha(Tokens.glass, Tokens.glassAlpha)
+                        }
+                        Rectangle {
+                            visible: root.purpose === "desktop"
+                            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: Tokens.spacing1 }
+                            width: 108
+                            height: 14
+                            radius: Tokens.radiusXs
+                            color: Qt.alpha(Tokens.glass, Tokens.glassAlpha)
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: Tokens.spacing1
+                                Repeater {
+                                    model: 7
+                                    Rectangle {
+                                        required property int index
+                                        width: 8; height: 8; radius: 2
+                                        color: index === 1 ? Accent.accent : Qt.rgba(1, 1, 1, 0.35)
                                     }
                                 }
-
-                                Rectangle {
-                                    visible: tile.applied
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
-                                    anchors.margins: Tokens.spacing2
-                                    radius: Tokens.radiusSm
-                                    color: Tokens.surface
-                                    width: badge.implicitWidth + Tokens.spacing2 * 2
-                                    height: badge.implicitHeight + Tokens.spacingHair * 4
-                                    Text {
-                                        id: badge
-                                        anchors.centerIn: parent
-                                        text: "Em uso"
-                                        color: Tokens.text
-                                        font.family: Tokens.fontUi
-                                        font.pixelSize: Tokens.text2xs
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: tileMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.selected = modelData
-                                    // Double-click is the shortcut for people who
-                                    // already know which one they want.
-                                    onDoubleClicked: {
-                                        root.selected = modelData;
-                                        root.apply();
-                                    }
-                                }
+                            }
+                        }
+                        Rectangle {
+                            visible: root.purpose === "lock"
+                            anchors.fill: parent
+                            color: Qt.rgba(0, 0, 0, 0.25)
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: parent.height * 0.18
+                                renderType: Text.CurveRendering
+                                text: Qt.formatTime(new Date(), "HH:mm")
+                                font.family: Tokens.fontUi
+                                font.pixelSize: 44
+                                font.weight: Tokens.weightBold
+                                color: Tokens.text
                             }
                         }
                     }
 
                     ColumnLayout {
-                        visible: !card.compactHeight && card.width >= 630
-                            && root.images.length > 1 && root.previewPath !== ""
-                        Layout.fillWidth: false
-                        Layout.preferredWidth: 260
+                        Layout.fillWidth: true
                         Layout.alignment: Qt.AlignTop
-                        spacing: Tokens.spacing2
+                        spacing: Tokens.spacing3
 
-                        Text {
-                            text: "Prévia"
-                            color: Tokens.text
-                            font.family: Tokens.fontUi
-                            font.pixelSize: Tokens.textXs
-                        }
-                        Rectangle {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 146
-                            color: Tokens.elevated
-                            clip: true
-                            Image {
+                            spacing: Tokens.spacingHair
+                            Text {
+                                renderType: Text.CurveRendering
+                                Layout.fillWidth: true
+                                text: root.imageName(root.previewPath) || "Nenhuma imagem"
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                font.family: Tokens.fontUi
+                                font.pixelSize: Tokens.textLg
+                                font.weight: Tokens.weightSemibold
+                                color: Tokens.text
+                            }
+                            Text {
+                                renderType: Text.CurveRendering
+                                Layout.fillWidth: true
+                                text: root.previewPath === root.activePath ? "Em uso agora" : "Prévia, ainda não aplicada"
+                                elide: Text.ElideRight
+                                font.family: Tokens.fontUi
+                                font.pixelSize: Tokens.textXs
+                                color: root.previewPath === root.activePath ? Tokens.muted : Accent.accentOnChrome
+                            }
+                        }
+
+                        SettingCard {
+                            SettingRow {
+                                label: "Usar em"
+                                Segmented {
+                                    accessibleName: "Destino do papel de parede"
+                                    options: ["Área de trabalho", "Bloqueio"]
+                                    values: ["desktop", "lock"]
+                                    current: root.purpose
+                                    onPicked: v => root.purpose = v
+                                }
+                            }
+                            SettingRow {
+                                // With one monitor there is nothing to choose.
+                                visible: root.purpose === "desktop" && root.outputs.length > 1
+                                label: "Monitor"
+                                Dropdown {
+                                    accessibleName: "Monitor de destino"
+                                    options: ["Todos"].concat(root.outputs)
+                                    values: [""].concat(root.outputs)
+                                    current: root.target
+                                    onPicked: v => {
+                                        root.target = v;
+                                        root.fit = root.activeFit;
+                                    }
+                                }
+                            }
+                            SettingRow {
+                                visible: root.purpose === "desktop"
+                                label: "Enquadramento"
+                                Segmented {
+                                    accessibleName: "Enquadramento do papel de parede"
+                                    options: ["Preencher", "Ajustar"]
+                                    values: ["cover", "contain"]
+                                    current: root.fit
+                                    onPicked: v => root.fit = v
+                                }
+                            }
+                            SettingRow {
+                                visible: root.purpose === "desktop"
+                                label: "Cor de destaque"
+                                description: root.accentAuto ? "Muda junto com a imagem" : "Fixa. Troque em Ajustes › Aparência"
+                            }
+                            SettingRow {
+                                visible: root.purpose === "lock"
+                                label: "Seguir a área de trabalho"
+                                description: root.lockFollows ? "Usa sempre a mesma imagem" : "Usando uma imagem própria"
+                                Toggle {
+                                    accessibleName: "Usar no bloqueio a imagem da área de trabalho"
+                                    checked: root.lockFollows
+                                    enabled: !root.lockFollows
+                                    onToggled: Settings.set({lock: {wallpaperPath: ""}})
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Tokens.spacing2
+
+                    SectionLabel {
+                        Layout.topMargin: 0
+                        text: "Biblioteca"
+                        color: Tokens.text
+                        font.pixelSize: Tokens.textSm
+                    }
+
+                    GridView {
+                        id: imageGrid
+                        Layout.fillWidth: true
+                        // The images line up with the preview; the ring hangs out.
+                        Layout.leftMargin: -Tokens.spacing1
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 80
+                        Layout.preferredHeight: Math.min(cellHeight * 2.4, Math.ceil(count / columns) * cellHeight)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        activeFocusOnTab: true
+                        readonly property int columns: Math.max(2, Math.floor(width / 176))
+                        cellWidth: Math.floor(width / columns)
+                        cellHeight: Math.round((cellWidth - Tokens.spacing2) * 0.6) + Tokens.spacing6 + Tokens.spacing1
+                        // The first tile adds an image; "" stands for it.
+                        model: [""].concat(root.images)
+                        // A new list starts from its first tile; go back to the image.
+                        onModelChanged: currentIndex = Math.max(0, root.images.indexOf(root.previewPath) + 1)
+                        keyNavigationEnabled: false
+                        Accessible.role: Accessible.List
+                        Accessible.name: "Biblioteca de papéis de parede"
+
+                        function pick(index) {
+                            currentIndex = index;
+                            if (index > 0) root.selected = model[index];
+                        }
+                        // Arrows preview, Enter applies.
+                        Keys.onPressed: event => {
+                            const step = ({ [Qt.Key_Left]: -1, [Qt.Key_Right]: 1,
+                                            [Qt.Key_Up]: -columns, [Qt.Key_Down]: columns })[event.key];
+                            if (step !== undefined) {
+                                const next = currentIndex + step;
+                                if (next >= 0 && next < count) pick(next);
+                                positionViewAtIndex(currentIndex, GridView.Contain);
+                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                                if (currentIndex === 0) root.addImage();
+                                else if (root.changed) root.apply();
+                            } else return;
+                            event.accepted = true;
+                        }
+
+                        Controls.ScrollBar.vertical: Controls.ScrollBar {
+                            id: bar
+                            policy: imageGrid.contentHeight > imageGrid.height + 1 ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+                            width: 6
+                            padding: 1
+                            background: Item {}
+                            contentItem: Rectangle { radius: 2; color: Qt.alpha(Tokens.text, bar.active ? 0.55 : 0.25) }
+                        }
+
+                        delegate: Item {
+                            id: tile
+                            required property string modelData
+                            required property int index
+                            readonly property bool adds: modelData === ""
+                            readonly property bool chosen: !adds && root.previewPath === modelData
+                            readonly property bool applied: !adds && root.activePath === modelData
+                            readonly property bool focused: imageGrid.activeFocus && imageGrid.currentIndex === index
+                            width: imageGrid.cellWidth
+                            height: imageGrid.cellHeight
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: adds ? "Adicionar imagem" : root.imageName(modelData)
+                            Accessible.selected: chosen
+                            Accessible.description: applied ? "Em uso" : ""
+                            Accessible.onPressAction: adds ? root.addImage() : imageGrid.pick(index)
+
+                            Rectangle {
+                                id: ring
+                                width: parent.width - Tokens.spacing2
+                                height: parent.height - Tokens.spacing6 - Tokens.spacing1
+                                radius: Tokens.radiusMd
+                                antialiasing: true
+                                color: "transparent"
+                                border.width: tile.chosen || tile.focused ? 2 : 0
+                                border.color: tile.chosen ? Accent.accent : Tokens.text
+
+                                Clip {
+                                    id: thumb
+                                    // Room for the ring, so choosing never moves the image.
+                                    readonly property int gap: Tokens.spacing1
+                                    anchors.fill: parent
+                                    anchors.margins: gap
+                                    radius: Tokens.inner(ring.radius, gap)
+                                    color: tile.adds && tileMouse.containsMouse ? Tokens.controlHover : Tokens.control
+
+                                    Image {
+                                        anchors.fill: parent
+                                        visible: !tile.adds
+                                        source: root.imageUrl(tile.modelData)
+                                        // Decoded at thumbnail size, off the render
+                                        // thread, and kept across reopenings.
+                                        sourceSize.width: 400
+                                        asynchronous: true
+                                        cache: true
+                                        fillMode: Image.PreserveAspectCrop
+                                        scale: tileMouse.containsMouse ? 1.04 : 1
+                                        Behavior on scale {
+                                            NumberAnimation { duration: Motion.duration(Tokens.dur2); easing.type: Easing.OutCubic }
+                                        }
+                                    }
+                                    Glyph {
+                                        visible: tile.adds
+                                        anchors.centerIn: parent
+                                        text: "\u{f0415}"
+                                        size: Tokens.iconLg
+                                        color: Tokens.muted
+                                    }
+                                    Rectangle {
+                                        visible: tile.applied
+                                        anchors { right: parent.right; bottom: parent.bottom; margins: Tokens.spacing1h }
+                                        width: 20
+                                        height: 20
+                                        radius: Tokens.radiusPill
+                                        color: Accent.accent
+                                        Glyph {
+                                            anchors.centerIn: parent
+                                            text: "\u{f012c}"
+                                            size: 13
+                                            color: Accent.accentFg
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                anchors { top: ring.bottom; left: ring.left; right: ring.right; margins: Tokens.spacing1 }
+                                renderType: Text.CurveRendering
+                                horizontalAlignment: Text.AlignHCenter
+                                text: tile.adds ? "Adicionar…" : root.imageName(tile.modelData)
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                font.family: Tokens.fontUi
+                                font.pixelSize: Tokens.textXs
+                                font.weight: tile.chosen ? Tokens.weightSemibold : Tokens.weightMedium
+                                color: tile.chosen ? Tokens.text : Tokens.muted
+                            }
+                            MouseArea {
+                                id: tileMouse
                                 anchors.fill: parent
-                                source: root.imageUrl(root.previewPath)
-                                sourceSize.width: 500
-                                sourceSize.height: 300
-                                asynchronous: true
-                                retainWhileLoading: true
-                                fillMode: root.purpose === "desktop" && root.fit === "contain"
-                                    ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    imageGrid.forceActiveFocus();
+                                    if (tile.adds) root.addImage();
+                                    else imageGrid.pick(tile.index);
+                                }
+                                // For people who already know which one they want.
+                                onDoubleClicked: if (!tile.adds) root.apply()
                             }
                         }
                     }
                 }
 
                 RowLayout {
-                    visible: root.purpose === "lock"
                     Layout.fillWidth: true
                     spacing: Tokens.spacing2
                     Text {
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
-                        text: (Settings.data.lock?.wallpaperPath ?? "") === ""
-                            ? "Segue a área de trabalho" : "Imagem de bloqueio personalizada"
+                        text: root.status
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
-                        color: Tokens.dim
-                        elide: Text.ElideRight
+                        color: Tokens.muted
                     }
                     Button {
-                        text: card.width >= 480 ? "Seguir área de trabalho" : "Restaurar"
-                        accessibleName: "Usar o wallpaper da área de trabalho na tela de bloqueio"
-                        enabled: (Settings.data.lock?.wallpaperPath ?? "") !== ""
-                        onClicked: {
-                            Settings.set({lock: {wallpaperPath: ""}});
-                            root.open = false;
-                        }
+                        text: "Cancelar"
+                        onClicked: root.open = false
                     }
-                }
-
-                GridLayout {
-                    visible: root.purpose === "desktop"
-                    Layout.fillWidth: true
-                    columns: card.width >= 610 && root.outputs.length <= 2 ? 2 : 1
-                    rowSpacing: Tokens.spacing2
-                    columnSpacing: Tokens.spacing2
-
-                    Segmented {
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        Layout.maximumWidth: column.width
-                        accessibleName: "Monitor de destino"
-                        options: [card.width < 365 ? "Todos" : "Todos os monitores"].concat(root.outputs)
-                        values: [""].concat(root.outputs)
-                        current: root.target
-                        onPicked: v => {
-                            root.target = v;
-                            root.fit = root.monitorWallpapers[v]?.fit ?? root.fallback.fit ?? "cover";
-                        }
-                    }
-
-                    Segmented {
-                        Layout.alignment: Qt.AlignLeft
-                        Layout.maximumWidth: column.width
-                        accessibleName: "Enquadramento do papel de parede"
-                        options: ["Preencher", "Ajustar"]
-                        values: ["cover", "contain"]
-                        current: root.fit
-                        onPicked: v => root.fit = v
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing2
-
-                    Text {
-                        renderType: Text.NativeRendering
-                        Layout.fillWidth: true
-                        text: root.status !== "" ? root.status
-                            : root.selected !== "" ? root.imageName(root.selected)
-                            : root.accentAuto ? "A cor de destaque segue o wallpaper" : "Cor de destaque fixa"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textXs
-                        color: Tokens.dim
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Tokens.spacing2
-                        Item { Layout.fillWidth: true }
-
-                        Button {
-                            text: "Cancelar"
-                            onClicked: root.open = false
-                        }
-                        Button {
-                            text: "Aplicar"
-                            primary: true
-                            enabled: root.selected !== ""
-                            onClicked: root.apply()
-                        }
+                    Button {
+                        text: "Aplicar"
+                        primary: true
+                        enabled: root.changed
+                        onClicked: root.apply()
                     }
                 }
             }

@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Widgets
 import ".."
 import "../Services"
+import "../Bar" as Bar
 
 Item {
     id: tile
@@ -51,7 +52,28 @@ Item {
     signal dragEnded()
     signal dragCanceled()
 
-    implicitWidth: 44
+    // A running app that is not pinned opens its own gap in the row and closes
+    // it again on the way out; pinned tiles are simply there.
+    property bool temporary: false
+    property bool present: true
+    property real room: temporary ? 0 : 1
+    Component.onCompleted: if (temporary) room = Qt.binding(() => present ? 1 : 0)
+    Behavior on room {
+        NumberAnimation {
+            duration: Motion.duration(Tokens.dur3)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easeOut
+        }
+    }
+    opacity: room
+    Layout.leftMargin: -Tokens.spacing2 * (1 - room)
+
+    // Set by a click that starts an app, until its first window shows up.
+    property bool launching: false
+    onRunningChanged: launching = false
+    Timer { running: tile.launching; interval: 6000; onTriggered: tile.launching = false }
+
+    implicitWidth: 44 * room
     implicitHeight: 44
 
     // Above its neighbours while lifted, so it passes over them rather than
@@ -78,7 +100,7 @@ Item {
     // exactly one case: a tile picked up for reordering has genuinely left the
     // row and is now attached to the pointer, which is a different signal than
     // hover and reads as "this is being dragged", not "this is magnified".
-    scale: tile.dragging ? 1.16 : 1.0
+    scale: tile.dragging ? 1.16 : mouse.pressed ? 0.94 : 0.6 + 0.4 * tile.room
 
     Behavior on scale {
         NumberAnimation {
@@ -96,11 +118,14 @@ Item {
         Icons.resolve(entry?.icon, desktopId, appId, glyph === "")
 
     Rectangle {
-        anchors.fill: parent
+        id: face
+        width: 44
+        height: 44
+        anchors.horizontalCenter: parent.horizontalCenter
         radius: Tokens.radiusSm
         color: tile.active ? Accent.accentSoft
-             : mouse.containsMouse ? Tokens.stateHoverSurface
-             : Qt.rgba(0, 0, 0, 0.4)
+             : mouse.containsMouse ? Tokens.controlHover
+             : "transparent"
         border.width: tile.active ? 1 : 0
         border.color: Accent.accentOnChrome
 
@@ -116,6 +141,18 @@ Item {
             id: icon
             anchors.centerIn: parent
             implicitSize: Tokens.iconLg
+            // Opening takes a second or two with nothing to show for the
+            // click, so the icon hops until the window arrives.
+            transform: Translate { id: hop }
+            SequentialAnimation {
+                running: tile.launching && Motion.duration(1) > 0
+                loops: Animation.Infinite
+                onStopped: settle.start()
+                NumberAnimation { target: hop; property: "y"; to: -7; duration: 260; easing.type: Easing.OutQuad }
+                NumberAnimation { target: hop; property: "y"; to: 0; duration: 260; easing.type: Easing.InQuad }
+                PauseAnimation { duration: 90 }
+            }
+            NumberAnimation { id: settle; target: hop; property: "y"; to: 0; duration: Tokens.dur1; easing.type: Easing.OutQuad }
             // Keyed on the resolved path, not on `entry`: an app whose desktop
             // entry is missing still has an icon, and hiding it because the
             // entry is null is what emptied the dock.
@@ -271,7 +308,7 @@ Item {
         border.color: Accent.accentOnChrome
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             anchors.centerIn: parent
             text: tile.windowCount > 9 ? "9+" : String(tile.windowCount)
             font.family: Tokens.fontUi
@@ -281,7 +318,10 @@ Item {
         }
     }
 
-    // The dock keeps its label property independent from the bar's anchored
-    // tooltip component; dock labels will use the same PopupWindow pattern when
-    // they are surfaced.
+    Bar.BarTooltip {
+        target: tile
+        above: true
+        text: tile.tooltip
+        requested: mouse.containsMouse && !mouse.pressed && !tile.dragging
+    }
 }

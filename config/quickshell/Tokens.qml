@@ -15,14 +15,14 @@ import Quickshell
 
 Singleton {
     // ---------------------------------------------------------------------
-    // Radius — a 4px ramp whose step equals spacing1, so nesting is concentric
-    // by construction: panel > card > control > chip.
-    // ---------------------------------------------------------------------
-    readonly property int radiusXs:   6
-    readonly property int radiusSm:   10
-    readonly property int radiusMd:   14
-    readonly property int radiusLg:   18
+    // Radius — one step per role: lg window, md card, sm control, xs detail.
+    // Anything 8px or less from its parent's edge uses inner() instead.
+    readonly property int radiusXs:   4
+    readonly property int radiusSm:   7
+    readonly property int radiusMd:   10
+    readonly property int radiusLg:   14
     readonly property int radiusPill: 999
+    function inner(outer: real, gap: real): real { return Math.max(2, outer - gap); }
 
     // ---------------------------------------------------------------------
     // Spacing — 4px grid with three half-steps. Half-steps are legal for
@@ -38,13 +38,15 @@ Singleton {
     readonly property int spacing5:    20
     readonly property int spacing6:    24
     readonly property int spacing8:    32
+    readonly property int controlHeight: 34
+    readonly property int rowHeight: 44
 
     // ---------------------------------------------------------------------
     // Type
     // ---------------------------------------------------------------------
     readonly property string fontUi:      "Geist"
     readonly property string fontUiIcons: "Symbols Nerd Font"
-    readonly property string fontMono:    "Fira Code"
+    readonly property string fontMono:    "JetBrains Mono"
 
     readonly property int text2xs: 11
     readonly property int textXs:  12
@@ -99,6 +101,9 @@ Singleton {
     readonly property int  elev3ShadowBlur:  32
     readonly property real elev3ShadowAlpha: 0.32
 
+    // Tokens.glass at this alpha is what the compositor dithers; see Surface.glass.
+    readonly property real glassAlpha: 0.8
+
     readonly property int blurSize:   8
     readonly property int blurPasses: 2
 
@@ -149,8 +154,15 @@ Singleton {
     // hypr/colors.conf, which QML cannot read.
     // ---------------------------------------------------------------------
     readonly property color base:     "#1d1e21"
+    readonly property color glass:    "#151619"
     readonly property color surface:  "#27282b"
     readonly property color elevated: "#303134"
+    // What sits ON the glass is a veil, not a paint: it lifts whatever color the
+    // wallpaper gives the glass, so a card never turns into a foreign gray.
+    // base, surface and elevated stay for things that must hide what is behind.
+    readonly property color card:         Qt.rgba(1, 1, 1, 0.045)
+    readonly property color control:      Qt.rgba(1, 1, 1, 0.075)
+    readonly property color controlHover: Qt.rgba(1, 1, 1, 0.125)
     readonly property color text:     "#f0efec"
     readonly property color muted:    "#d2cec8"
     // Decorative/lower-emphasis tier, never a substitute for body text.

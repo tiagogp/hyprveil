@@ -37,8 +37,8 @@ RowLayout {
         active: (root.quickSettings?.open ?? false)
             && root.quickSettings?.view === "bluetooth"
         tooltip: {
-            if (!adapter?.enabled) return "Bluetooth off";
-            if (connected.length === 0) return "Bluetooth on";
+            if (!adapter?.enabled) return "Bluetooth desligado";
+            if (connected.length === 0) return "Bluetooth ligado";
             return connected.map(d => d.batteryAvailable
                 ? `${Services.BluetoothService.label(d)} (${Math.round(d.battery * 100)}%)`
                 : Services.BluetoothService.label(d)).join("\n");
@@ -47,15 +47,21 @@ RowLayout {
         onClicked: root.toggleSection("bluetooth")
     }
 
+    // A working cable has nothing to say, so it takes no room in the bar. Wi-Fi
+    // stays, and any link without internet shows a warning.
     BarAction {
-        readonly property var wifiDevice:
-            Services.Network.device
-        readonly property bool wiredOnly: wifiDevice === null && Services.Network.wiredInterface !== ""
+        readonly property var wifi: Services.Network.device
+        readonly property bool wired: Services.Network.wiredInterface !== ""
+        readonly property bool wifiConnected: wifi?.connected ?? false
+        readonly property bool problem: Services.Network.offline && (wired || wifiConnected || wifi === null)
 
-        glyph: wiredOnly ? "\u{f0200}" : wifiDevice !== null && !Services.Network.enabled
-            ? "\u{f092f}" : "\u{f05a9}"
-        tooltip: wiredOnly ? "Ethernet conectada" : wifiDevice === null ? "Rede" :
-            Services.Network.enabled ? "Wi-Fi" : "Wi-Fi desativado"
+        visible: problem || (!wired && wifi !== null)
+        glyph: problem ? "\u{f0a8e}" : wifiConnected ? "\u{f05a9}" : "\u{f05aa}"
+        glyphColor: problem ? Tokens.warning : Tokens.muted
+        tooltip: problem ? Services.Network.offlineReason
+            : wifiConnected ? "Wi-Fi: " + (Services.Network.networks.find(n => n.connected)?.name ?? "conectado")
+            : Services.Network.enabled ? "Wi-Fi sem rede" : "Wi-Fi desativado"
+        accessibleName: tooltip
         active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "wifi"
         onClicked: root.toggleSection("wifi")
     }
@@ -69,7 +75,7 @@ RowLayout {
             : volume > 0 ? "\u{f0580}" : "\u{f0581}"
         tooltip: sink
             ? `${sink.description}: ${Math.round(volume * 100)}%`
-            : "No audio sink"
+            : "Nenhuma saída de som"
         active: (root.quickSettings?.open ?? false) && root.quickSettings?.view === "audio"
         onClicked: root.toggleSection("audio")
         onMiddleClicked: if (sink?.audio) sink.audio.muted = !sink.audio.muted
@@ -83,8 +89,8 @@ RowLayout {
         glyph: muted ? "\u{f036d}" : "\u{f036c}"
         glyphColor: muted ? Tokens.warning : Tokens.muted
         tooltip: source
-            ? `${source.description}: ${muted ? "Muted" : "Unmuted"}`
-            : "No audio source"
+            ? `${source.description}: ${muted ? "mudo" : "ligado"}`
+            : "Nenhum microfone"
         onClicked: if (source?.audio) source.audio.muted = !source.audio.muted
         onMiddleClicked: root.toggleSection("audio")
     }
@@ -112,7 +118,7 @@ RowLayout {
             label: Math.round(parent.percentage * 100) + "%"
             showLabel: !root.compact
             labelMaximumWidth: 44
-            tooltip: `${Math.round(parent.percentage * 100)}% battery`
+            tooltip: `${Math.round(parent.percentage * 100)}% de bateria`
             onClicked: root.quickSettings?.toggleSection("all")
         }
     }

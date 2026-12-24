@@ -32,7 +32,7 @@ required dependency blocks the copy; missing optional dependencies do not.
 Full install offers a separate boot-animation opt-in. The desktop's automatic
 `--yes` behavior does not select it. Its package group and privileged transaction
 are independent of user-config deployment. See [BOOT.md](BOOT.md) before applying;
-`./hyprveil boot` only previews, and `sudo ./hyprveil boot --install` applies it
+`sudo ./hyprveil boot` only previews, and `sudo ./hyprveil boot --install` applies it
 on supported conventional Fedora GRUB+BLS systems. This is the sole system boot
 exception to the managed-user-config scope.
 
@@ -44,7 +44,7 @@ Shell:
 - [x] **Bar**: is accent-tinted; active window border is the accent, inactive `#2A2D35`
 - [x] **Dock**: centered pill at the bottom; pinned icons launch apps; running apps
       appear right of the divider with a red-tinted ring on the focused one
-- [x] `SUPER+Return` opens a translucent blurred Kitty with Fira Code
+- [x] `SUPER+Return` opens a translucent blurred Kitty with JetBrains Mono
 - [x] **Launcher**: `SUPER+Space` opens the centered 480px rofi panel; selected row
       has the red-tinted background
 - [x] **Notification**: `notify-send "Build complete" "aurora compiled successfully"`
@@ -58,8 +58,8 @@ Application theming:
       blue, red folder icons, Geist as UI font
 - [x] Qt app (e.g. pavucontrol if Qt, or run `qt6ct` itself): dark Fusion palette
       with red highlight — open qt6ct and check the preview
-- [x] New Kitty window drops you in zsh with the Starship prompt: red directory,
-      accent-colored `$`, git branch shown inside a repo
+- [x] New Kitty window drops you in zsh with the two-line Starship prompt:
+      accent-colored directory and git branch, then `$` on the joined line
 - [x] Typing shows gray ghost autosuggestions; invalid commands render red
       (syntax highlighting)
 

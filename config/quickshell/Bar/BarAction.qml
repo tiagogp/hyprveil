@@ -39,11 +39,11 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.primary ? Tokens.radiusPill : Tokens.radiusSm
+        radius: Tokens.radiusSm
         color: root.primary
             ? (mouse.containsMouse ? Accent.accentHover : Accent.accent)
             : root.active ? Accent.accentSoft
-                : mouse.containsMouse ? Tokens.stateHoverSurface : "transparent"
+                : mouse.containsMouse ? Tokens.controlHover : "transparent"
         border.width: (!root.primary && root.active) ? 1 : 0
         border.color: Accent.accentOnChrome
 
@@ -95,7 +95,7 @@ Item {
             font.weight: Tokens.weightMedium
             color: root.active ? Accent.accentOnChrome : Tokens.muted
             elide: Text.ElideRight
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
         }
 
         Behavior on scale {

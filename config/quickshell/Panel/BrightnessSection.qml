@@ -11,7 +11,7 @@ import "../Services"
 Section {
     id: root
     glyph: "\u{f00e0}"
-    title: "Brightness"
+    title: "Brilho"
     visible: Brightness.available || Brightness.ddcAvailable
 
     Component.onCompleted: {
@@ -94,11 +94,11 @@ Section {
             }
 
             Accessible.role: Accessible.Slider
-            Accessible.name: "Brightness"
+            Accessible.name: "Brilho"
         }
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             text: `${Brightness.percent}%`
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
@@ -158,11 +158,11 @@ Section {
                 }
 
                 Accessible.role: Accessible.Slider
-                Accessible.name: "Monitor brightness, bus " + modelData.bus
+                Accessible.name: "Brilho do monitor, barramento " + modelData.bus
             }
 
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 text: `${modelData.percent}%`
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.textXs

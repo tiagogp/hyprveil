@@ -14,7 +14,7 @@ config = configparser.ConfigParser()
 config.read(folder / 'hyprveil-atelie.plymouth')
 assert config['Plymouth Theme']['ModuleName'] == 'two-step'
 assert config['two-step']['ImageDir'] == '/usr/share/plymouth/themes/hyprveil-atelie'
-assert config['two-step']['BackgroundStartColor'] == config['two-step']['BackgroundEndColor'] == '0x1d1e21'
+assert config['two-step']['BackgroundStartColor'] == config['two-step']['BackgroundEndColor'] == '0x151619'
 assert float(config['two-step']['WatermarkHorizontalAlignment']) == .5
 assert float(config['two-step']['DialogHorizontalAlignment']) == .5
 for mode in ['boot-up', 'shutdown', 'reboot', 'updates', 'system-upgrade', 'firmware-upgrade', 'system-reset']:
@@ -65,18 +65,31 @@ for path in sorted(folder.glob('*.png')):
     compressed += path.stat().st_size
     decoded += w * h * 4
     if path in frames:
-        assert (w, h) == (44, 8)
+        assert (w, h) == (288, 192)
         contents.append(data)
 assert len(set(contents)) > 20, 'animation frames must differ'
 assert contents[0] != contents[1], 'no duplicate pause at loop start'
-assert compressed < 32768 and decoded < 1024 * 1024
+def change(a, b): return sum(abs(x - y) for x, y in zip(a, b))
+steps = [change(contents[n], contents[(n + 1) % 60]) for n in range(60)]
+assert steps[-1] < 1.5 * max(steps[:-1]), 'the loop jumps when it starts over'
+# The frames ride in the initramfs and are decoded into memory during boot.
+assert compressed < 512 * 1024 and decoded < 16 * 1024 * 1024
 for name in ['watermark', 'entry', 'bullet', 'lock', 'capslock', 'keyboard']:
     assert (folder / (name + '.png')).is_file()
 # Stock two-step positions watermark within (screen-size minus asset-size).
 # Keep logo and native prompt clear of each other even at 640x480.
-logo_w, logo_h, _ = read_png(folder / 'watermark.png')
+logo_w, logo_h, word = read_png(folder / 'watermark.png')
+inked = [y for y in range(logo_h) if any(word[y*(logo_w*4+1)+1+x*4+3] for x in range(logo_w))]
+two_step = config['two-step']
+place, dialog = float(two_step['VerticalAlignment']), float(two_step['DialogVerticalAlignment'])
+assert place == float(two_step['WatermarkVerticalAlignment'])
 for w, h in [(640,480),(800,600),(1280,720),(1920,1080),(3840,2160)]:
     x = (w - logo_w) * .5
     assert abs((x + logo_w/2) - w/2) < .01
-    assert (h - logo_h)*.43 + logo_h < (h - 40)*.62
+    word_top = (h - logo_h)*place + inked[0]
+    word_bottom = (h - logo_h)*place + inked[-1]
+    frame_top = h*place - 192/2
+    assert frame_top >= 0
+    assert frame_top + 17*8 < word_top < word_bottom < frame_top + 192, 'the word left the animation'
+    assert word_bottom < (h - 40)*dialog, 'the password field covers the word'
 print(f'PASS: native theme configuration, 60-frame loop, PNG CRC/RGBA, deterministic assets and centered geometry; {compressed} bytes PNG, {decoded} bytes decoded')

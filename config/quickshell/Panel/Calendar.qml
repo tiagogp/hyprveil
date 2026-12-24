@@ -65,11 +65,11 @@ Scope {
         // DTSTART;VALUE=DATE has no time component (8 digits, no "T") — an
         // all-day event reads as a bare date rather than a false midnight.
         if (raw.length === 8)
-            return Qt.formatDate(new Date(Number(raw.slice(0, 4)), Number(raw.slice(4, 6)) - 1, Number(raw.slice(6, 8))), "MMM d");
+            return Qt.formatDate(new Date(Number(raw.slice(0, 4)), Number(raw.slice(4, 6)) - 1, Number(raw.slice(6, 8))), "d/MM");
         const y = Number(raw.slice(0, 4)), mo = Number(raw.slice(4, 6)) - 1, d = Number(raw.slice(6, 8));
         const hh = Number(raw.slice(9, 11)), mm = Number(raw.slice(11, 13));
         const dt = raw.endsWith("Z") ? new Date(Date.UTC(y, mo, d, hh, mm)) : new Date(y, mo, d, hh, mm);
-        return Qt.formatDateTime(dt, "MMM d, HH:mm");
+        return Qt.formatDateTime(dt, "d/MM, HH:mm");
     }
 
     function resetToToday(): void {
@@ -116,12 +116,13 @@ Scope {
     readonly property bool _viewIsThisMonth: viewYear === Time.today.getFullYear() && viewMonth === Time.today.getMonth()
     readonly property int _todayDate: Time.today.getDate()
 
-    readonly property string monthLabel: Qt.formatDate(new Date(viewYear, viewMonth, 1), "MMMM yyyy")
+    // The interface is in Portuguese whatever the session locale is, so the
+    // calendar names its months and days in Portuguese too.
+    readonly property var months: ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+        "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+    readonly property string monthLabel: months[viewMonth] + " de " + viewYear
 
-    // The UI is English throughout the shell (Quick Settings, Notifications,
-    // Wallpaper), so the headers are too rather than following the locale into a
-    // language the rest of the bar does not speak.
-    readonly property var weekdayLabels: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    readonly property var weekdayLabels: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]
 
     // Bar windows, one per monitor, registered by Bar.qml itself. Exempt from
     // the outside-click dismissal below — see QuickSettings.qml, which the
@@ -139,7 +140,7 @@ Scope {
     PanelWindow {
         id: win
         screen: Displays.popupScreen
-        visible: root.open
+        visible: motion.shown
         anchors {
             top: true
         }
@@ -169,8 +170,25 @@ Scope {
         }
         onVisibleChanged: focusGrab.active = visible
 
-        Surface {
+        Reveal {
+            id: motion
             anchors.fill: parent
+            open: root.open
+        }
+
+        Surface {
+            id: panel
+            anchors.fill: parent
+            glass: true
+            opacity: Math.min(1, motion.value * 2)
+            transform: [
+                Scale {
+                    origin.x: panel.width / 2
+                    xScale: 0.97 + 0.03 * motion.value
+                    yScale: xScale
+                },
+                Translate { y: -Tokens.spacing2 * (1 - motion.value) }
+            ]
             // Rev 02 draws the calendar dropdown with the same shadow as
             // every other floating widget (frame 2e) rather than sitting flat.
             elevation: 2
@@ -202,7 +220,7 @@ Scope {
                         spacing: Tokens.spacing2
 
                         Text {
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             text: root.monthLabel
                             font.family: Tokens.fontUi
@@ -238,9 +256,9 @@ Scope {
                         visible: root.upcomingEvents.length > 0
 
                         Text {
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
-                            text: "Upcoming"
+                            text: "Próximos eventos"
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.text2xs
                             font.weight: Tokens.weightSemibold
@@ -256,7 +274,7 @@ Scope {
                                 spacing: Tokens.spacing2
 
                                 Text {
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     text: root.eventTimeLabel(parent.modelData.raw)
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.text2xs
@@ -265,7 +283,7 @@ Scope {
                                 }
 
                                 Text {
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     Layout.fillWidth: true
                                     text: parent.modelData.summary
                                     font.family: Tokens.fontUi
@@ -299,7 +317,7 @@ Scope {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: Tokens.spacing6
-                                renderType: Text.NativeRendering
+                                renderType: Text.CurveRendering
                                 text: modelData
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -344,7 +362,7 @@ Scope {
 
                                 Text {
                                     anchors.centerIn: parent
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     visible: parent.isDay
                                     text: parent.isDay ? String(parent.modelData) : ""
                                     font.family: Tokens.fontUi

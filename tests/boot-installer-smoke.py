@@ -156,7 +156,7 @@ class Fixture:
         image = self.root / ("boot/initramfs-" + KERNEL + ".img")
         image.write_bytes(b"ORIGINAL_INITRAMFS\n")
         image.chmod(0o640)
-        (self.root / "boot/loader/entries/test.conf").write_text("title Test\nversion " + KERNEL + "\nlinux /vmlinuz-" + KERNEL + "\ninitrd /initramfs-" + KERNEL + ".img\noptions root=UUID=untouched rhgb quiet\n")
+        (self.root / "boot/loader/entries/test.conf").write_text("title Test\nversion " + KERNEL + "\nlinux /vmlinuz-" + KERNEL + "\ninitrd /initramfs-" + KERNEL + ".img $tuned_initrd\noptions root=UUID=untouched rhgb quiet\n")
         (self.root / "usr/share/plymouth/themes/spinner/spinner.plymouth").write_text("[Plymouth Theme]\nModuleName=two-step\n")
         for command in ["uname", "rpm", "fc-match", "bootctl", "grubby", "findmnt", "df", "plymouth-set-default-theme", "dracut", "lsinitrd", "restorecon", "sync"]:
             path = self.root / "bin" / command
@@ -223,6 +223,8 @@ def installed_roundtrip():
         need((state / "active").is_file() and not (state / "pending").exists(), "missing committed state")
         image = f.root / ("boot/initramfs-" + KERNEL + ".img")
         need(image.read_bytes() == b"BUILT_INITRAMFS\n" and stat.S_IMODE(image.stat().st_mode) == 0o640, "image or permissions incorrect")
+        builds = [args for name,args in f.calls() if name == "dracut" and "--force" in args]
+        need(len(builds) == 1 and "test " in builds[0] and builds[0][builds[0].index("test ") - 1] == "--add-drivers", "drivers of the previous image were not requested: %r" % builds)
         calls = len([1 for name,args in f.calls() if name == "dracut" and "--help" not in args])
         result = f.run()
         need(result.returncode == 0 and "no rebuild" in result.stdout, "rerun not idempotent: " + result.stderr)

@@ -15,14 +15,14 @@ import Quickshell
 
 Singleton {
     // ---------------------------------------------------------------------
-    // Radius — a 4px ramp whose step equals spacing1, so nesting is concentric
-    // by construction: panel > card > control > chip.
-    // ---------------------------------------------------------------------
+    // Radius — one step per role: lg window, md card, sm control, xs detail.
+    // Anything 8px or less from its parent's edge uses inner() instead.
     readonly property int radiusXs:   @radius-xs@
     readonly property int radiusSm:   @radius-sm@
     readonly property int radiusMd:   @radius-md@
     readonly property int radiusLg:   @radius-lg@
     readonly property int radiusPill: @radius-pill@
+    function inner(outer: real, gap: real): real { return Math.max(2, outer - gap); }
 
     // ---------------------------------------------------------------------
     // Spacing — 4px grid with three half-steps. Half-steps are legal for
@@ -38,6 +38,8 @@ Singleton {
     readonly property int spacing5:    @space-5@
     readonly property int spacing6:    @space-6@
     readonly property int spacing8:    @space-8@
+    readonly property int controlHeight: @control-height@
+    readonly property int rowHeight: @row-height@
 
     // ---------------------------------------------------------------------
     // Type
@@ -99,6 +101,9 @@ Singleton {
     readonly property int  elev3ShadowBlur:  @elev-3-shadow-blur@
     readonly property real elev3ShadowAlpha: @elev-3-shadow-alpha@
 
+    // Tokens.glass at this alpha is what the compositor dithers; see Surface.glass.
+    readonly property real glassAlpha: @glass-alpha@
+
     readonly property int blurSize:   @blur-size@
     readonly property int blurPasses: @blur-passes@
 
@@ -143,8 +148,15 @@ Singleton {
     // hypr/colors.conf, which QML cannot read.
     // ---------------------------------------------------------------------
     readonly property color base:     "#1d1e21"
+    readonly property color glass:    "#151619"
     readonly property color surface:  "#27282b"
     readonly property color elevated: "#303134"
+    // What sits ON the glass is a veil, not a paint: it lifts whatever color the
+    // wallpaper gives the glass, so a card never turns into a foreign gray.
+    // base, surface and elevated stay for things that must hide what is behind.
+    readonly property color card:         Qt.rgba(1, 1, 1, 0.045)
+    readonly property color control:      Qt.rgba(1, 1, 1, 0.075)
+    readonly property color controlHover: Qt.rgba(1, 1, 1, 0.125)
     readonly property color text:     "#f0efec"
     readonly property color muted:    "#d2cec8"
     // Decorative/lower-emphasis tier, never a substitute for body text.

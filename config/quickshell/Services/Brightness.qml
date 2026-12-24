@@ -49,12 +49,13 @@ Singleton {
         ddcDetect.running = true;
     }
 
+    // --class=backlight, or a desktop gets its Caps Lock LED as a "screen".
     // Same field brightnessctl reports and the same parse hardware-action.sh
     // already uses: device,class,current,percent%,max.
     Process {
         id: backlightProbe
         command: ["sh", "-c",
-            "command -v brightnessctl >/dev/null 2>&1 && brightnessctl -m 2>/dev/null | head -n1 || true"]
+            "command -v brightnessctl >/dev/null 2>&1 && brightnessctl -m --class=backlight 2>/dev/null | head -n1 || true"]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.probed = true;
@@ -72,7 +73,11 @@ Singleton {
     Process {
         id: backlightSet
         property int target: 0
-        command: ["sh", "-c", "command -v brightnessctl >/dev/null 2>&1 && brightnessctl set " + target + "% >/dev/null 2>&1 || true"]
+        property int sent: -1
+        command: ["brightnessctl", "--class=backlight", "set", target + "%"]
+        // A drag outruns the process; the last value must still land.
+        onStarted: sent = target
+        onExited: if (sent !== target) running = true
     }
 
     function setPercent(pct: int): void {
@@ -96,7 +101,8 @@ Singleton {
                 const buses = text.trim().split("\n").filter(b => b !== "");
                 root.ddcAvailable = buses.length > 0;
                 root.ddcMonitors = buses.map(b => ({ bus: b, percent: 50 }));
-                for (const b of buses) ddcGetter.query(b);
+                ddcGetter.queue = buses;
+                ddcGetter.next();
             }
         }
     }
@@ -108,16 +114,20 @@ Singleton {
     Process {
         id: ddcGetter
         property string bus: ""
-        function query(b) {
-            ddcGetter.bus = b;
-            ddcGetter.running = true;
+        property var queue: []
+        function next() {
+            if (queue.length === 0) return;
+            bus = queue[0];
+            queue = queue.slice(1);
+            running = true;
         }
+        onExited: next()
         command: ["sh", "-c",
             "ddcutil --bus " + bus + " getvcp 10 2>/dev/null | grep -oE 'current value = *[0-9]+' | grep -oE '[0-9]+$' || true"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const pct = Number(text.trim());
-                if (isNaN(pct)) return;
+                if (text.trim() === "" || isNaN(pct)) return;
                 root.ddcMonitors = root.ddcMonitors.map(m =>
                     m.bus === ddcGetter.bus ? { bus: m.bus, percent: pct } : m);
             }
@@ -128,16 +138,27 @@ Singleton {
         id: ddcSetter
         property string bus: ""
         property int target: 0
-        command: ["sh", "-c", "ddcutil --bus " + bus + " setvcp 10 " + target + " >/dev/null 2>&1 || true"]
+        property var pending: ({})
+        function next() {
+            const buses = Object.keys(pending);
+            if (running || buses.length === 0) return;
+            bus = buses[0];
+            target = pending[bus];
+            const rest = Object.assign({}, pending);
+            delete rest[bus];
+            pending = rest;
+            running = true;
+        }
+        command: ["ddcutil", "--bus", bus, "setvcp", "10", String(target)]
+        onExited: next()
     }
 
     function setDdcPercent(bus: string, pct: int): void {
         const clamped = Math.max(0, Math.min(100, Math.round(pct)));
         root.ddcMonitors = root.ddcMonitors.map(m =>
             m.bus === bus ? { bus: m.bus, percent: clamped } : m);
-        ddcSetter.bus = bus;
-        ddcSetter.target = clamped;
-        ddcSetter.running = true;
+        ddcSetter.pending = Object.assign({}, ddcSetter.pending, { [bus]: clamped });
+        ddcSetter.next();
     }
 
     Component.onCompleted: root.refresh()

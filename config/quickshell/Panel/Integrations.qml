@@ -23,35 +23,29 @@ Scope {
     PanelWindow {
         screen: Displays.popupScreen
         id: win
-        visible: root.open
+        visible: reveal.shown
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-integrations"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A window on its way out must not swallow the next click.
+        mask: root.open ? null : closing
+        Region { id: closing }
 
-        Rectangle {
+        Reveal {
+            id: reveal
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.5)
-            MouseArea { anchors.fill: parent; onClicked: root.open = false }
+            open: root.open
+            dim: 0.3
+            card: dialog
+            onDismissed: root.open = false
         }
 
-        Surface {
-            anchors.centerIn: parent
-            elevation: 3
-            radius: Tokens.radiusLg
-
-            transform: Translate {
-                y: root.open ? 0 : -Tokens.spacing6
-                Behavior on y {
-                    NumberAnimation {
-                        duration: Motion.duration(Tokens.durModal)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Tokens.easeModal
-                    }
-                }
-            }
+        ModalCard {
+            id: dialog
+            progress: reveal.value
 
             implicitWidth: Math.min(460, parent.width - Tokens.spacing8 * 2)
             implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
@@ -59,7 +53,6 @@ Scope {
 
             focus: true
             Keys.onEscapePressed: root.open = false
-            MouseArea { anchors.fill: parent }
 
             ColumnLayout {
                 id: column
@@ -72,9 +65,9 @@ Scope {
                     spacing: Tokens.spacing2
 
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
-                        text: "Integrations"
+                        text: "Integrações"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textLg
                         font.weight: Tokens.weightBold
@@ -82,12 +75,12 @@ Scope {
                     }
 
                     Text {
-                        renderType: Text.NativeRendering
-                        text: Capabilities.loading ? "Checking…"
-                            : `${Capabilities.availableCount} available · ${Capabilities.missingCount} missing`
+                        renderType: Text.CurveRendering
+                        text: Capabilities.loading ? "Verificando…"
+                            : `${Capabilities.availableCount} disponíveis · ${Capabilities.missingCount} ausentes`
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.text2xs
-                        color: Tokens.dim
+                        color: Tokens.muted
                     }
 
                     Rectangle {
@@ -97,7 +90,7 @@ Scope {
                         activeFocusOnTab: true
                         color: closeMouse.containsMouse ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Close integrations"
+                        Accessible.name: "Fechar integrações"
                         Keys.onReturnPressed: root.open = false
                         Keys.onSpacePressed: root.open = false
 
@@ -147,11 +140,11 @@ Scope {
                                         implicitHeight: Tokens.spacing2
                                         radius: Tokens.radiusPill
                                         color: modelData.available ? Tokens.success
-                                             : modelData.degraded ? Tokens.warning : Tokens.dim
+                                             : modelData.degraded ? Tokens.warning : Tokens.muted
                                     }
 
                                     Text {
-                                        renderType: Text.NativeRendering
+                                        renderType: Text.CurveRendering
                                         Layout.fillWidth: true
                                         text: modelData.label
                                         font.family: Tokens.fontUi
@@ -161,26 +154,26 @@ Scope {
                                     }
 
                                     Text {
-                                        renderType: Text.NativeRendering
-                                        text: modelData.available ? "Available"
-                                            : modelData.degraded ? "Degraded" : "Missing"
+                                        renderType: Text.CurveRendering
+                                        text: modelData.available ? "Disponível"
+                                            : modelData.degraded ? "Parcial" : "Ausente"
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.text2xs
                                         font.weight: Tokens.weightSemibold
                                         color: modelData.available ? Tokens.success
-                                             : modelData.degraded ? Tokens.warning : Tokens.dim
+                                             : modelData.degraded ? Tokens.warning : Tokens.muted
                                     }
                                 }
 
                                 Text {
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     Layout.fillWidth: true
                                     Layout.leftMargin: Tokens.spacing4
                                     visible: modelData.hint !== ""
                                     text: modelData.hint
                                     font.family: Tokens.fontMono
                                     font.pixelSize: Tokens.text2xs
-                                    color: Tokens.dim
+                                    color: Tokens.muted
                                     wrapMode: Text.WordWrap
                                 }
                             }
@@ -190,7 +183,7 @@ Scope {
 
                 LinkRow {
                     Layout.fillWidth: true
-                    text: "Refresh"
+                    text: "Verificar novamente"
                     onClicked: Capabilities.refresh()
                 }
             }

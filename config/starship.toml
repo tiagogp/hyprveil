@@ -3,14 +3,16 @@
 # state (the accent), so it tracks the wallpaper and any palette edit. Do not
 # edit the generated starship.toml; edit this template or neutrals.conf, then run
 # `~/.config/hypr/scripts/accent.sh render`. See docs/CONFIGURATION.md.
-# Two-line prompt with desktop accents and context for the current project.
+# Two lines joined by a thin rule: directory and git above, the command below.
+# $ turns red after a failure; user and host only show for root or over SSH.
 "$schema" = 'https://starship.rs/config-schema.json'
 
-format = "$os$username$directory$git_branch$git_status$python$nodejs$rust$cmd_duration$line_break$character"
-add_newline = true
+format = "[╭─](rule) $username$hostname$directory$git_branch$git_status$python$cmd_duration$line_break[╰─](rule) $character"
+add_newline = false
 palette = 'hyprveil'
 
 [palettes.hyprveil]
+rule = '#49494d'
 accent = '#ad7300'
 accent_hover = '#c78b2e'
 text = '#f0efec'
@@ -19,26 +21,22 @@ warning = '#c29a5e'
 error = '#c4574a'
 success = '#7fb89f'
 
-[os]
-disabled = false
-style = 'bold accent_hover'
-format = '[$symbol]($style) '
-
-[os.symbols]
-Fedora = ''
-Linux = ''
-
 [username]
-show_always = true
 style_user = 'muted'
 style_root = 'bold error'
 format = '[$user]($style) '
+
+[hostname]
+ssh_only = true
+style = 'muted'
+format = '[$hostname]($style) '
 
 [directory]
 style = 'bold accent_hover'
 truncation_length = 3
 truncate_to_repo = true
-format = '[ $path]($style)[$read_only](muted) '
+read_only = ''
+format = '[$path]($style) '
 
 [git_branch]
 symbol = ' '
@@ -50,25 +48,14 @@ style = 'warning'
 format = '([$all_status$ahead_behind]($style) )'
 
 [python]
-symbol = ' '
-format = '[$symbol$version( $virtualenv)]($style) '
 style = 'muted'
-
-[nodejs]
-symbol = ' '
-format = '[$symbol$version]($style) '
-style = 'muted'
-
-[rust]
-symbol = ' '
-format = '[$symbol$version]($style) '
-style = 'muted'
+format = '([$virtualenv]($style) )'
 
 [cmd_duration]
 min_time = 2000
 style = 'muted'
-format = 'took [$duration]($style) '
+format = '[$duration]($style) '
 
 [character]
-success_symbol = '[\$](bold accent)'
+success_symbol = '[\$](bold accent_hover)'
 error_symbol = '[\$](bold error)'

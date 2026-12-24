@@ -33,22 +33,24 @@ with tempfile.TemporaryDirectory(prefix='hyprveil-wifi-') as temporary:
             put(folder + '/' + cls + '.qml', ('pragma Singleton\n' if singleton else '') + source)
             lines.append(('singleton ' if singleton else '') + cls + ' 1.0 ' + cls + '.qml')
         put(folder + '/qmldir', '\n'.join(lines))
-    module('Quickshell', {'Singleton': ('import QtQml\nQtObject { default property list<QtObject> data }', False)})
+    module('Quickshell', {'Singleton': ('import QtQml\nQtObject { default property list<QtObject> data }', False),
+        'ScriptModel': ('import QtQml\nimport QtQml.Models\nListModel { property var values: []; property string objectProp: ""; function sync() { clear(); for (const v of values) append({modelData: v}); } onValuesChanged: sync(); Component.onCompleted: sync() }', False),
+        'Quickshell': ('import QtQml\nQtObject { function env(name) { return "/isolated"; } }', True)})
     module('Quickshell.Io', {
         'Process': ('''import QtQml
 QtObject { objectName: "mockEditor"; property var command; property bool running: false;
-property var environment; property QtObject stdout; signal exited(int code, int status) }''', False),
+property var environment; property QtObject stdout; property bool stdinEnabled: false; property string written: "";
+function write(text) { written += text; } signal exited(int code, int status) }''', False),
+        'SplitParser': ('import QtQml\nQtObject { signal read(string data) }', False),
         'StdioCollector': ('''import QtQml
 QtObject { property string text: ""; signal streamFinished() }''', False),
     })
     module('Quickshell.Networking', {
         'Networking': ('''import QtQml
 QtObject { property var devices: ({values:[]}); property bool wifiEnabled: true;
-property bool wifiHardwareEnabled: true; property int connectivity: 0; function checkConnectivity() {} }''', True),
+property bool wifiHardwareEnabled: true; }''', True),
         'DeviceType': ('import QtQml\nQtObject { enum Value { Wifi, Ethernet } }', False),
         'WifiSecurityType': ('import QtQml\nQtObject { enum Value { Open, WpaPsk, Wpa2Psk, Sae, Owe, WpaEap, Unknown } }', False),
-        'ConnectionFailReason': ('import QtQml\nQtObject { enum Value { NoSecrets, WifiAuthTimeout, WifiNetworkLost, Unknown } }', False),
-        'NetworkConnectivity': ('import QtQml\nQtObject { enum Value { Unknown, Portal, None, Full, Limited } }', False),
     })
     put('shell/Time.qml', 'pragma Singleton\nimport QtQml\nQtObject { readonly property date today: new Date() }')
     put('shell/Services/Motion.qml', 'pragma Singleton\nimport QtQml\nQtObject { function duration(ms) { return 0; } }')
@@ -72,14 +74,8 @@ QtObject {
     property bool stateChanging: false
     property real signalStrength: 0.8
     property int security: WifiSecurityType.Wpa2Psk
-    property int connectCalls: 0
-    property int pskCalls: 0
     property int disconnectCalls: 0
     property int forgetCalls: 0
-    property bool secretValid: false
-    signal connectionFailed(int reason)
-    function connect() { connectCalls++; stateChanging = true; }
-    function connectWithPsk(psk) { pskCalls++; secretValid = psk === "test-only-secret"; stateChanging = true; }
     function disconnect() { disconnectCalls++; stateChanging = false; connected = false; }
     function forget() { forgetCalls++; known = false; }
 }''')
@@ -105,8 +101,6 @@ Item {
         property var devices: ({values:[wifi, backup]})
         property bool wifiEnabled: true
         property bool wifiHardwareEnabled: true
-        property int connectivity: NetworkConnectivity.Full
-        function checkConnectivity() {}
     }
     MockDevice { id: wifi; networks: ({values:[first, second, hidden]}) }
     MockDevice { id: backup; name: "wlan1"; networks: ({values:[other]}) }
@@ -137,37 +131,50 @@ Item {
         check("switch moves scanner", !wifi.scannerEnabled && backup.scannerEnabled);
         n.selectDevice("wlan0");
         n.connectNetwork(first);
-        check("native connect no shell", first.connectCalls === 1 && n.busy);
-        first.connectionFailed(ConnectionFailReason.NoSecrets);
-        check("missing password opens prompt", n.passwordNetwork === first && !n.busy);
+        check("new protected network asks for its password first", n.passwordNetwork === first && !n.busy && n.joiner === null);
         n.submitPassword("test-only-secret");
-        check("PSK delivered without storing on service", first.pskCalls === 1 && first.secretValid && n.passwordNetwork === null && n.busy);
-        first.connectionFailed(ConnectionFailReason.NoSecrets);
-        check("bad password is retryable", n.passwordNetwork === first && n.error.length > 0);
+        check("password goes to the helper on stdin only", n.busy && n.passwordNetwork === null
+            && n.joiner.written === "test-only-secret\\n" && !n.joiner.command.join(" ").includes("test-only-secret"));
+        check("helper gets adapter, network and key type", n.joiner.command.slice(1).join(" ") === "join wlan0 Atelie wpa-psk");
+        answer("auth");
+        check("bad password is retryable", n.passwordNetwork === first && n.error.length > 0 && !n.busy);
         n.cancelPassword();
         check("password cancellation", n.passwordNetwork === null);
         n.connectNetwork(second);
-        second.connected = true;
+        check("saved network needs no password", n.busy && n.joiner.written === "\\n");
+        answer("connected"); second.connected = true;
         check("successful saved connection completes", !n.busy && n.message.includes("Saved"));
         n.disconnectNetwork(second);
         check("disconnect completes", second.disconnectCalls === 1 && !n.busy && !second.connected);
         n.forgetNetwork(second);
         check("forget saved profile completes", second.forgetCalls === 1 && !second.known && !n.busy);
-        n.connectNetwork(first); n.cancel();
-        first.connectionFailed(ConnectionFailReason.NoSecrets);
-        check("late failure after cancel ignored", !n.busy && n.passwordNetwork === null);
-        n.connectNetwork(first);
+        second.known = true; n.connectNetwork(second);
+        const late = n.joiner;
+        n.cancel();
+        check("cancel stops the helper", !late.running && n.joiner === null);
+        late.stdout.text = "auth"; late.exited(0, 0);
+        check("late failure after cancel ignored", !n.busy && n.passwordNetwork === null && n.error === "");
+        for (const [reason, words] of [["not-found", "não foi encontrada"], ["no-address", "endereço"], ["timeout", "não respondeu"], ["", "Não foi possível conectar"]]) {
+            n.connectNetwork(second); answer(reason);
+            check("reason explained: " + (reason || "crash"), !n.busy && n.error.includes(words));
+        }
+        n.joinHidden("Oculta", "curta");
+        check("short hidden password refused", !n.busy && n.error.includes("8 a 64"));
+        n.joinHidden(" Oculta ", "test-only-secret");
+        check("hidden network joins by name", n.joiningHidden && n.joiner.command.slice(3).join(" ") === "Oculta wpa-psk hidden");
+        answer("auth");
+        check("hidden bad password explained", !n.busy && n.error.includes("Oculta"));
+        n.connectNetwork(second);
         n.selectDevice("wlan1");
         check("adapter switch cancels pending connection", !n.busy && n.target === null && !wifi.scannerEnabled && backup.scannerEnabled);
         n.selectDevice("wlan0");
-        n.connectNetwork(first);
+        first.known = true; n.connectNetwork(first);
         wifi.networks = ({values:[second]});
         check("disappearing network fails clearly", !n.busy && n.error.length > 0);
         wifi.networks = ({values:[first,second]});
-        first.security = WifiSecurityType.WpaEap;
-        const calls = first.connectCalls;
+        first.known = false; first.security = WifiSecurityType.WpaEap;
         n.connectNetwork(first);
-        check("enterprise goes to advanced editor", !n.busy && first.connectCalls === calls && n.error.includes("avançada"));
+        check("enterprise goes to advanced editor", !n.busy && n.joiner === null && n.error.includes("avançada"));
         first.security = WifiSecurityType.Wpa2Psk;
         backend.wifiHardwareEnabled = false;
         check("hardware block releases scanner", !wifi.scannerEnabled);
@@ -180,27 +187,32 @@ Item {
         check("existing scanner consumer preserved", wifi.scannerEnabled);
         wifi.scannerEnabled = false;
         panel.active = true;
-        wifi.connected = true; backend.connectivity = NetworkConnectivity.Portal;
+        wifi.connected = true; n.connectivity = 2;
         check("captive portal visible", n.connectivityMessage.includes("portal"));
-        n.connectNetwork(first); first.connectionFailed(ConnectionFailReason.NoSecrets);
+        check("a warning waits for the link to settle", n.unreachable && !n.offline);
+        n.connectivity = 4;
+        check("full connectivity is quiet", !n.unreachable && n.connectivityMessage === "");
+        n.connectivity = 0;
+        check("unknown connectivity is quiet", !n.unreachable);
+        n.connectNetwork(first);
     }
+    function answer(result) { const j = service.joiner; j.stdout.text = result + "\\n"; j.exited(0, 0); }
     function closePrompt() { panel.active = false; }
     function requestPassword() {
         panel.active = true;
         service.connectNetwork(first);
-        first.connectionFailed(ConnectionFailReason.NoSecrets);
     }
     function submitUiPassword() { panel.submitPassword(); }
     function assertUiSubmission() {
-        check("UI submits password to native backend", first.pskCalls === 2 && first.secretValid && service.passwordNetwork === null);
+        check("UI submits password to the helper", service.joiner?.written === "test-only-secret\\n" && service.passwordNetwork === null);
         service.cancel();
     }
     function switchAdapter() { service.selectDevice("wlan1"); }
     function restoreAdapter() { service.selectDevice("wlan0"); }
     function radioOff() { service.setEnabled(false); }
     function radioOn() { service.setEnabled(true); }
-    function startTimeout() { panel.active = true; service.operationTimeout = 20; service.connectNetwork(first); }
-    function checkTimeout() { check("finite deadline cancels request", !service.busy && service.error.includes("demorou") && first.disconnectCalls > 0); }
+    function startTimeout() { panel.active = true; service.operationTimeout = 20; second.known = true; service.connectNetwork(second); }
+    function checkTimeout() { check("finite deadline cancels request", !service.busy && service.error.includes("demorou") && service.joiner === null); }
     function destroyPending(action) {
         service.operationTimeout = 45000;
         doomed = networkFactory.createObject(root, {device:wifi, known:true});

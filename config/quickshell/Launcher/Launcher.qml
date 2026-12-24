@@ -52,15 +52,15 @@ Scope {
     }
 
     readonly property var systemActions: [
-        { kind: "action", id: "lock", label: "Bloquear", searchTerms: "lock", glyph: "\u{f033e}",
+        { kind: "action", id: "lock", sub: "Sistema", label: "Bloquear", searchTerms: "lock", glyph: "\u{f033e}",
           run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/lock.sh"]) },
-        { kind: "action", id: "suspend", label: "Suspender", searchTerms: "suspend", glyph: "\u{f04b2}",
+        { kind: "action", id: "suspend", sub: "Sistema", label: "Suspender", searchTerms: "suspend", glyph: "\u{f04b2}",
           run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
-        { kind: "action", id: "reboot", label: "Reiniciar", searchTerms: "restart reboot", glyph: "\u{f0453}",
+        { kind: "action", id: "reboot", sub: "Sistema", label: "Reiniciar", searchTerms: "restart reboot", glyph: "\u{f0453}",
           run: () => Quickshell.execDetached(["systemctl", "reboot"]) },
-        { kind: "action", id: "shutdown", label: "Desligar", searchTerms: "shut down shutdown", glyph: "\u{f0425}",
+        { kind: "action", id: "shutdown", sub: "Sistema", label: "Desligar", searchTerms: "shut down shutdown", glyph: "\u{f0425}",
           run: () => Quickshell.execDetached(["systemctl", "poweroff"]) },
-        { kind: "action", id: "logout", label: "Sair da sessão", searchTerms: "end session log out logout", glyph: "\u{f0343}",
+        { kind: "action", id: "logout", sub: "Sistema", label: "Sair da sessão", searchTerms: "end session log out logout", glyph: "\u{f0343}",
           run: () => Hyprland.dispatch("exit") }
     ]
 
@@ -133,9 +133,6 @@ Scope {
             root.selected = 0;
             Hyprland.refreshToplevels();
             Qt.callLater(() => { if (root.open) search.forceActiveFocus(); });
-        } else {
-            root.query = "";
-            root.fileMode = false;
         }
     }
 
@@ -145,44 +142,53 @@ Scope {
     PanelWindow {
         screen: Displays.popupScreen
         id: win
-        visible: root.open
+        visible: reveal.shown
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         WlrLayershell.namespace: "hyprveil-launcher"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A window on its way out must not swallow the next click.
+        mask: root.open ? null : closing
+        Region { id: closing }
 
-        Rectangle {
+        Reveal {
+            id: reveal
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.5)
-            MouseArea { anchors.fill: parent; onClicked: root.open = false }
+            open: root.open
+            dim: 0.3
+            card: dialog
+            onDismissed: root.open = false
+            // Only once it is off screen, or the list would refill as it fades.
+            onShownChanged: if (!shown) { root.query = ""; root.fileMode = false; }
         }
 
-        Surface {
-            anchors.centerIn: parent
-            elevation: 3
-            radius: Tokens.radiusLg
-
-            transform: Translate {
-                y: root.open ? 0 : -Tokens.spacing6
-                Behavior on y {
-                    NumberAnimation {
-                        duration: Motion.duration(Tokens.durModal)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Tokens.easeModal
-                    }
-                }
-            }
+        ModalCard {
+            id: dialog
+            progress: reveal.value
 
             implicitWidth: Math.max(0, Math.min(560, parent.width - Tokens.spacing4 * 2))
             implicitHeight: column.implicitHeight + Tokens.spacing4 * 2
+            clip: true
 
-            MouseArea { anchors.fill: parent }
+            // Hung from a fixed line, so the field stays put under the eye
+            // while the list below it grows and shrinks.
+            anchors.centerIn: undefined
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(Tokens.spacing4, Math.min(parent.height * 0.2, parent.height - 480))
+            Behavior on implicitHeight {
+                enabled: reveal.value === 1
+                NumberAnimation {
+                    duration: Motion.duration(Tokens.dur2h)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Tokens.easeOut
+                }
+            }
 
             ColumnLayout {
                 id: column
-                anchors.fill: parent
+                anchors { left: parent.left; right: parent.right; top: parent.top }
                 anchors.margins: Tokens.spacing4
                 spacing: Tokens.spacing3
 
@@ -191,9 +197,9 @@ Scope {
                     Layout.fillWidth: true
                     implicitHeight: 44
                     radius: Tokens.radiusSm
-                    color: Qt.rgba(1, 1, 1, 0.06)
+                    color: Qt.rgba(0, 0, 0, 0.22)
                     border.width: search.activeFocus ? 2 : 0
-                    border.color: Tokens.text
+                    border.color: Accent.accent
 
                     RowLayout {
                         anchors.fill: parent
@@ -201,11 +207,11 @@ Scope {
                         anchors.rightMargin: Tokens.spacing3
                         spacing: Tokens.spacing2
 
-                        Glyph { text: "\u{f0349}"; size: Tokens.iconSm; color: Tokens.dim }
+                        Glyph { text: "\u{f0349}"; size: Tokens.iconSm; color: Tokens.muted }
 
                         TextInput {
                             id: search
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             focus: true
                             Accessible.role: Accessible.EditableText
@@ -237,13 +243,13 @@ Scope {
                             }
 
                             Text {
-                                renderType: Text.NativeRendering
+                                renderType: Text.CurveRendering
                                 anchors.fill: parent
                                 visible: search.text === ""
                                 text: root.fileMode ? "Buscar na pasta pessoal…" : "Buscar aplicativos, janelas e ações…"
                                 elide: Text.ElideRight
                                 font: search.font
-                                color: Tokens.dim
+                                color: Tokens.muted
                                 verticalAlignment: Text.AlignVCenter
                             }
                         }
@@ -251,94 +257,120 @@ Scope {
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.fillWidth: true
                     visible: root.results.length === 0
                     text: root.fileMode
                         ? (providers.filesPending ? "Buscando…" : "Nenhum arquivo encontrado") : "Nenhum resultado"
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textXs
-                    color: Tokens.dim
+                    color: Tokens.muted
                 }
 
-                ColumnLayout {
+                Item {
                     id: list
                     Layout.fillWidth: true
-                    spacing: Tokens.spacingHair
+                    implicitHeight: rows.implicitHeight
                     visible: root.results.length > 0
 
-                    Repeater {
-                        // Capped so the launcher never grows to hundreds of
-                        // rows on an unfiltered query. On short outputs the cap
-                        // also keeps selection inside the available screen.
-                        model: root.visibleResults
-
-                        Rectangle {
-                            required property var modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            implicitHeight: root.resultHeight
-                            radius: Tokens.radiusSm
-                            antialiasing: true
-                            color: root.selected === index
-                                ? Accent.accentSoft : "transparent"
-
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: modelData.label
-                            Accessible.description: modelData.sub ?? ""
-                            Accessible.selected: root.selected === index
-                            Accessible.onPressAction: root.activate(index)
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Tokens.spacing2
-                                anchors.rightMargin: Tokens.spacing2
-                                spacing: Tokens.spacing2h
-
-                                IconImage {
-                                    visible: modelData.kind !== "action" && modelData.icon
-                                    source: modelData.icon ?? ""
-                                    implicitSize: Tokens.iconMd
-                                }
-                                Glyph {
-                                    visible: modelData.kind === "action"
-                                    text: modelData.glyph ?? ""
-                                    size: Tokens.iconMd
-                                    color: Tokens.muted
-                                }
-
-                                Text {
-                                    renderType: Text.NativeRendering
-                                    Layout.fillWidth: true
-                                    textFormat: Text.PlainText
-                                    text: modelData.label
-                                    font.family: Tokens.fontUi
-                                    font.pixelSize: Tokens.textSm
-                                    font.weight: root.selected === index
-                                        ? Tokens.weightSemibold : Tokens.weightMedium
-                                    color: Tokens.text
-                                    elide: Text.ElideRight
-                                }
-
-                                Text {
-                                    renderType: Text.NativeRendering
-                                    visible: modelData.kind === "window" || (root.fileMode && !!modelData.sub)
-                                    Layout.maximumWidth: list.width * 0.47
-                                    textFormat: Text.PlainText
-                                    text: modelData.sub ?? ""
-                                    font.family: Tokens.fontUi
-                                    font.pixelSize: Tokens.text2xs
-                                    color: Tokens.dim
-                                    elide: Text.ElideRight
-                                }
+                    // One highlight that travels, instead of each row lighting up.
+                    Rectangle {
+                        width: parent.width
+                        height: root.resultHeight
+                        radius: Tokens.radiusSm
+                        antialiasing: true
+                        color: Accent.accentSoft
+                        y: root.selected * (root.resultHeight + Tokens.spacingHair)
+                        Behavior on y {
+                            enabled: reveal.value === 1
+                            NumberAnimation {
+                                duration: Motion.duration(Tokens.dur2)
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Tokens.easeOut
                             }
+                        }
+                    }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: root.selected = index
-                                onClicked: root.activate(index)
+                    ColumnLayout {
+                        id: rows
+                        width: parent.width
+                        spacing: Tokens.spacingHair
+
+                        Repeater {
+                            // Capped so the launcher never grows to hundreds of
+                            // rows on an unfiltered query. On short outputs the cap
+                            // also keeps selection inside the available screen.
+                            model: root.visibleResults
+
+                            Rectangle {
+                                required property var modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                implicitHeight: root.resultHeight
+                                radius: Tokens.radiusSm
+                                antialiasing: true
+                                color: "transparent"
+
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: modelData.label
+                                Accessible.description: modelData.sub ?? ""
+                                Accessible.selected: root.selected === index
+                                Accessible.onPressAction: root.activate(index)
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Tokens.spacing2
+                                    anchors.rightMargin: Tokens.spacing2
+                                    spacing: Tokens.spacing2h
+
+                                    IconImage {
+                                        visible: modelData.kind !== "action" && modelData.icon
+                                        source: modelData.icon ?? ""
+                                        implicitSize: Tokens.iconMd
+                                    }
+                                    Glyph {
+                                        visible: modelData.kind === "action"
+                                        text: modelData.glyph ?? ""
+                                        size: Tokens.iconMd
+                                        color: Tokens.muted
+                                    }
+
+                                    Text {
+                                        renderType: Text.CurveRendering
+                                        Layout.fillWidth: true
+                                        textFormat: Text.PlainText
+                                        text: modelData.label
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.textSm
+                                        font.weight: root.selected === index
+                                            ? Tokens.weightSemibold : Tokens.weightMedium
+                                        color: Tokens.text
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        renderType: Text.CurveRendering
+                                        visible: text !== ""
+                                        Layout.maximumWidth: list.width * 0.47
+                                        textFormat: Text.PlainText
+                                        text: modelData.kind === "window"
+                                            ? [modelData.sub.split(".").pop(), "Janela"].filter(s => s !== "").join(" · ") : modelData.sub ?? ""
+                                        font.family: Tokens.fontUi
+                                        font.pixelSize: Tokens.text2xs
+                                        color: Tokens.muted
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    // Not onEntered: a list that appears under a resting
+                                    // pointer must not steal the keyboard's selection.
+                                    onPositionChanged: root.selected = index
+                                    onClicked: root.activate(index)
+                                }
                             }
                         }
                     }

@@ -27,14 +27,15 @@ with tempfile.TemporaryDirectory(prefix="hyprveil-bt-qml-") as directory:
             put(folder + "/" + name + ".qml", ("pragma Singleton\n" if singleton else "") + content)
             lines.append(("singleton " if singleton else "") + name + " 1.0 " + name + ".qml")
         put(folder + "/qmldir", "\n".join(lines))
-    module("Quickshell", {"Singleton": ('import QtQml\nQtObject { default property list<QtObject> data }', False), "Quickshell": ('import QtQml\nQtObject { function env(name) {return "/isolated";} }', True)})
-    module("Quickshell.Io", {"Process": ('import QtQml\nQtObject { property var command: []; property bool running: false; signal exited(int exitCode, int exitStatus) }', False)})
+    module("Quickshell", {"Singleton": ('import QtQml\nQtObject { default property list<QtObject> data }', False), 'ScriptModel': ('import QtQml\nimport QtQml.Models\nListModel { property var values: []; property string objectProp: ""; function sync() { clear(); for (const v of values) append({modelData: v}); } onValuesChanged: sync(); Component.onCompleted: sync() }', False), "Quickshell": ('import QtQml\nQtObject { function env(name) {return "/isolated";} }', True)})
+    module("Quickshell.Io", {"Process": ('import QtQml\nQtObject { property var command: []; property bool running: false; property bool stdinEnabled: false; property QtObject stdout; property string written: ""; function write(text) { written += text; } signal exited(int exitCode, int exitStatus) }', False),
+        "SplitParser": ('import QtQml\nQtObject { signal read(string data) }', False)})
     module("Quickshell.Bluetooth", {
         "Bluetooth": ('import QtQml\nQtObject { property var adapters: ({values: []}); property var defaultAdapter: null }', True),
         "BluetoothDeviceState": ('import QtQml\nQtObject { enum Value { Disconnected, Connected, Connecting, Disconnecting } }', False),
     })
     service_source = (repo / "config/quickshell/Services/BluetoothService.qml").read_text().replace("pragma Singleton\n", "")
-    service_source = service_source.rsplit("}", 1)[0] + "function triggerScanStartForTest() { scanStart.triggered(); }\n}"
+    service_source = service_source.rsplit("}", 1)[0] + "function triggerScanStartForTest() { scanStart.triggered(); }\nproperty alias helper: pairer\n}"
     put("BluetoothUnderTest.qml", service_source)
     put("Harness.qml", '''import QtQuick
 import Quickshell.Bluetooth
@@ -70,6 +71,24 @@ Item {
    d.paired = false; service.begin(d, "connect"); expect(!service.busy && service.error.length > 0, "unpaired needs native authentication");
    d.paired = true; service.begin(d, "connect"); service.cancelConnection(); expect(!service.busy && d.calls === 4, "cancel pending connection");
    service.begin(d, "forget"); expect(!service.busy && !d.paired && service.devices.length === 1, "forget confirmed while discovered device remains");
+   service.pair(d);
+   expect(service.busy && service.helper.running && service.helper.command[1] === "/device", "pairing starts the helper");
+   service.handlePairing('{"event": "confirm", "code": "012345"}');
+   expect(service.prompt === "confirm" && service.promptCode === "012345", "code to compare is shown");
+   service.answerPrompt(true, ""); expect(service.helper.written === "yes\\n" && !service.prompt, "accepted code");
+   service.handlePairing('{"event": "pin"}'); service.answerPrompt(true, "0000");
+   expect(service.helper.written === "yes\\ncode 0000\\n", "typed PIN");
+   service.handlePairing('not json'); expect(service.busy, "garbage from the helper ignored");
+   service.handlePairing('{"event": "error", "reason": "AuthenticationFailed"}');
+   expect(!service.busy && service.error.includes("código"), "pairing failure explained");
+   service.helper.running = false; service.helper.exited(0, 0); service.pair(d); service.cancelConnection();
+   expect(!service.busy && !service.helper.stdinEnabled, "cancel closes the helper");
+   service.helper.running = false; service.helper.exited(0, 0); expect(service.helper.stdinEnabled, "helper reusable");
+   service.pair(d); service.handlePairing('{"event": "paired", "connected": true}');
+   expect(!service.busy && service.notice.includes("conectado"), "paired and connected");
+   service.helper.running = false; service.helper.exited(0, 0);
+   service.pair(d); service.helper.running = false; service.helper.exited(1, 0);
+   expect(!service.busy && service.error.length > 0, "helper crash releases the UI");
    d.paired = true; service.begin(d, "connect"); a.enabled = false;
    expect(!service.busy && service.error.length > 0, "radio off releases pending operation immediately");
    a.enabled = true; service.begin(d, "connect"); service.pendingDevice = null;
@@ -77,7 +96,7 @@ Item {
    a.devices = {values: []};
    service.begin(d, "connect"); expect(!service.busy, "removed target rejected");
    service.openManager(); expect(service.managerRunning, "tracked mature manager");
-   result = "PASS: 20 Bluetooth discovery, adapter, device and operation scenarios";
+   result = "PASS: 30 Bluetooth discovery, adapter, device, pairing and operation scenarios";
   } catch (error) { result = "FAIL: " + error; }
  }
 }''')
@@ -96,7 +115,7 @@ Item {
     for name in ["Tokens.qml", "Accent.qml", "Surface.qml", "Glyph.qml"]:
         put("shell/" + name, (repo / "config/quickshell" / name).read_text())
     put("shell/qmldir", "singleton Tokens 1.0 Tokens.qml\nsingleton Accent 1.0 Accent.qml\nSurface 1.0 Surface.qml\nGlyph 1.0 Glyph.qml")
-    for name in ["BluetoothSection.qml", "Section.qml", "Button.qml", "Toggle.qml", "ToggleRow.qml"]:
+    for name in ["BluetoothSection.qml", "Section.qml", "Button.qml", "Toggle.qml", "ToggleRow.qml", "SectionLabel.qml", "BusyBar.qml", "TextBox.qml", "EmptyState.qml"]:
         put("shell/Panel/" + name, (repo / "config/quickshell/Panel" / name).read_text())
     put("shell/Services/BluetoothService.qml", (repo / "config/quickshell/Services/BluetoothService.qml").read_text())
     put("shell/Services/Motion.qml", "pragma Singleton\nimport QtQml\nQtObject { function duration(ms) { return 0; } }")
@@ -108,7 +127,7 @@ Item {
  width: 320; height: 1000
  QtObject { id: adapter; property string adapterId: "hci0"; property string name: "Adaptador Bluetooth"; property bool enabled: true; property bool discovering: false; property var devices: ({values:[device]}) }
  QtObject { id: adapterB; property string adapterId: "hci1"; property string name: "USB adapter"; property bool enabled: true; property bool discovering: false; property var devices: ({values:[]}) }
- QtObject { id: device; property string dbusPath: "/device"; property string name: "A very long Bluetooth headset name that must elide"; property string address: "AA:BB:CC:DD:EE:FF"; property bool connected: false; property bool paired: true; property bool pairing: false; property bool blocked: false; property int state: 0; property bool batteryAvailable: true; property real battery: 0 }
+ QtObject { id: device; property string dbusPath: "/device"; property string name: "A very long Bluetooth headset name that must elide"; property string address: "AA:BB:CC:DD:EE:FF"; property bool connected: false; property bool paired: true; property bool pairing: false; property bool trusted: true; property string icon: "audio-headset"; property bool blocked: false; property int state: 0; property bool batteryAvailable: true; property real battery: 0 }
  BluetoothSection { id: panel; objectName: "panel"; width: parent.width; height: implicitHeight; active: true }
  function testPhase(mode: string) {
   BluetoothService.adaptersModel = {values: mode === "none" ? [] : mode === "multi" ? [adapter, adapterB] : [adapter]};

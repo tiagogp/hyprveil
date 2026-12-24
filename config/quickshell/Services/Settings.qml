@@ -50,6 +50,7 @@ Singleton {
         scenes: { profiles: {}, previous: null }
     })
     property bool loaded: false
+    property bool ensured: false
 
     // Convenience readers so a binding can write `Settings.dock.autohide`
     // without every call site repeating the `?? {}` guard for a key an older
@@ -168,8 +169,9 @@ Singleton {
         // No file yet on a brand-new install — `ensure` above creates it and
         // then explicitly reloads this FileView itself; see the Process
         // comment above for why that reload cannot be left to watchChanges.
-        onLoadFailed: ensure.running = true
+        // Once: where the script is missing (the login screen) it can never help.
+        onLoadFailed: if (!root.ensured) { root.ensured = true; ensure.running = true; }
     }
 
-    Component.onCompleted: ensure.running = true
+    Component.onCompleted: { root.ensured = true; ensure.running = true; }
 }

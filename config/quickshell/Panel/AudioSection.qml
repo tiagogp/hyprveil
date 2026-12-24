@@ -16,6 +16,8 @@ Section {
     }
 
     function nodeTitle(node) {
+        if (!node) return "";
+        if (node.isStream) return node.properties?.["application.name"] || node.description || node.name || "Aplicativo";
         return node.description || node.nickname || node.name || "Dispositivo de áudio";
     }
 
@@ -47,6 +49,7 @@ Section {
         spacing: Tokens.spacing2
 
         Text {
+            renderType: Text.CurveRendering
             Layout.fillWidth: true
             text: group.heading
             color: Tokens.text
@@ -56,6 +59,7 @@ Section {
         }
 
         Text {
+            renderType: Text.CurveRendering
             visible: group.nodes.length === 0
             Layout.fillWidth: true
             text: group.emptyText
@@ -66,7 +70,7 @@ Section {
         }
 
         Repeater {
-            model: group.nodes
+            model: ScriptModel { values: group.nodes }
 
             Rectangle {
                 id: device
@@ -76,15 +80,19 @@ Section {
                     || root.hasType(modelData, PwNodeType.AudioInStream)
                 readonly property bool current: selectable && modelData === (input
                     ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink)
-                readonly property bool muted: modelData.audio?.muted ?? false
+                readonly property bool muted: modelData?.audio?.muted ?? false
                 readonly property string name: root.nodeTitle(modelData)
+                readonly property string media: selectable ? "" : modelData?.properties?.["media.name"] ?? ""
+                readonly property string appIcon: selectable ? "" : Quickshell.iconPath(
+                    modelData?.properties?.["application.icon-name"]
+                    || (modelData?.properties?.["application.process.binary"] ?? "").toLowerCase(), true)
                 readonly property string muteAction: (muted ? "Reativar " : "Silenciar ") + name
 
                 Layout.fillWidth: true
                 implicitHeight: controls.implicitHeight + Tokens.spacing2h * 2
-                radius: Tokens.radiusLg
+                radius: Tokens.radiusMd
                 antialiasing: true
-                color: device.current ? Qt.tint(Tokens.surface, Qt.alpha(Accent.accent, 0.17)) : Tokens.surface
+                color: device.current ? Qt.alpha(Accent.accent, 0.17) : Tokens.card
 
                 function selectDefault() {
                     if (!selectable) return;
@@ -111,7 +119,7 @@ Section {
                             implicitHeight: 38
                             radius: Tokens.radiusSm
                             activeFocusOnTab: device.selectable
-                            color: selectMouse.containsMouse ? Tokens.stateHoverSurface : "transparent"
+                            color: selectMouse.containsMouse ? Tokens.controlHover : "transparent"
                             border.width: activeFocus ? 2 : 0
                             border.color: Tokens.text
 
@@ -132,7 +140,16 @@ Section {
                                 anchors.leftMargin: Tokens.spacing1
                                 anchors.rightMargin: Tokens.spacing1
                                 spacing: Tokens.spacing2
+                                Image {
+                                    visible: device.appIcon !== ""
+                                    source: device.appIcon
+                                    sourceSize { width: 22; height: 22 }
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    opacity: device.muted ? 0.4 : 1
+                                }
                                 Glyph {
+                                    visible: device.appIcon === ""
                                     text: device.input ? "\u{f036c}"
                                         : device.selectable ? "\u{f057e}" : "\u{f000c}"
                                     size: Tokens.iconSm
@@ -143,6 +160,7 @@ Section {
                                     spacing: 0
 
                                     Text {
+                                        renderType: Text.CurveRendering
                                         Layout.fillWidth: true
                                         text: device.name
                                         textFormat: Text.PlainText
@@ -153,8 +171,12 @@ Section {
                                         elide: Text.ElideRight
                                     }
                                     Text {
-                                        visible: device.current
-                                        text: "Em uso"
+                                        renderType: Text.CurveRendering
+                                        Layout.fillWidth: true
+                                        visible: text !== ""
+                                        text: device.current ? "Em uso" : device.media
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
                                         color: Tokens.muted
                                         font.family: Tokens.fontUi
                                         font.pixelSize: Tokens.text2xs
@@ -181,7 +203,7 @@ Section {
                                 ? (device.muted ? "\u{f036d}" : "\u{f036c}")
                                 : (device.muted ? "\u{f075f}" : "\u{f057e}")
                             accessibleName: device.muteAction
-                            enabled: !!device.modelData.audio
+                            enabled: !!device.modelData?.audio
                             onClicked: device.toggleMute()
                         }
                     }
@@ -197,9 +219,10 @@ Section {
                         }
 
                         Text {
+                            renderType: Text.CurveRendering
                             Layout.minimumWidth: 36
                             horizontalAlignment: Text.AlignRight
-                            text: Number.isFinite(device.modelData.audio?.volume) ? Math.round(slider.value) + "%" : "—"
+                            text: Number.isFinite(device.modelData?.audio?.volume) ? Math.round(slider.value) + "%" : "—"
                             color: Tokens.text
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textSm
@@ -212,6 +235,7 @@ Section {
     }
 
     Text {
+        renderType: Text.CurveRendering
         Layout.fillWidth: true
         visible: !Pipewire.ready
         text: "Serviço de áudio indisponível"
@@ -242,13 +266,6 @@ Section {
             heading: "Aplicativos"
             kind: "stream"
             nodes: root.streams
-        }
-        Button {
-            Layout.alignment: Qt.AlignRight
-            quiet: true
-            text: "Configurações de som"
-            onClicked: Quickshell.execDetached(
-                ["env", "XDG_CURRENT_DESKTOP=GNOME", "gnome-control-center", "sound"])
         }
     }
 }

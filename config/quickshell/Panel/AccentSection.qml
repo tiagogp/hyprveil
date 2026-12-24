@@ -13,7 +13,7 @@ Section {
     id: root
 
     glyph: "\u{f0598}"
-    title: "Accent"
+    title: "Cor de destaque"
 
     readonly property string scriptPath: Quickshell.env("HOME") + "/.config/hypr/scripts/accent.sh"
     property var presets: []
@@ -61,7 +61,7 @@ Section {
                 border.width: activeFocus || hoverArea.containsMouse ? 2 : 0
                 border.color: Tokens.text
                 Accessible.role: Accessible.Button
-                Accessible.name: "Apply " + modelData.name + " accent"
+                Accessible.name: "Aplicar cor " + modelData.name
 
                 Keys.onReturnPressed: root.apply(modelData.name)
                 Keys.onSpacePressed: root.apply(modelData.name)
@@ -77,10 +77,10 @@ Section {
         }
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             Layout.fillWidth: true
             visible: root.presets.length === 0
-            text: "No accent presets found"
+            text: "Nenhuma cor encontrada"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
             color: Tokens.dim

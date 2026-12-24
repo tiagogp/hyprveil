@@ -103,8 +103,7 @@ PanelWindow {
             anchors.fill: parent
             visible: !bar.islands
             elevation: 0
-            alphaOverride: Accent.chromeAlpha
-            tint: Tokens.chromeTint
+            glass: true
             radius: Tokens.radiusMd
         }
 
@@ -122,8 +121,7 @@ PanelWindow {
                 width: leftContent.width + bar.islandPadding * 2
                 height: bar.height
                 elevation: 0
-                alphaOverride: Accent.chromeAlpha
-                tint: Tokens.chromeTint
+                glass: true
             }
             Surface {
                 id: clockIsland
@@ -132,8 +130,7 @@ PanelWindow {
                 width: centerButton.width + bar.islandPadding * 2
                 height: bar.height
                 elevation: 0
-                alphaOverride: Accent.chromeAlpha
-                tint: Tokens.chromeTint
+                glass: true
             }
             Surface {
                 id: rightIsland
@@ -143,8 +140,7 @@ PanelWindow {
                 width: rightContent.width + bar.islandPadding * 2
                 height: bar.height
                 elevation: 0
-                alphaOverride: Accent.chromeAlpha
-                tint: Tokens.chromeTint
+                glass: true
             }
 
             RowLayout {
@@ -171,7 +167,7 @@ PanelWindow {
                     font.pixelSize: Tokens.textSm
                     font.weight: Tokens.weightMedium
                     color: Tokens.text
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.rightMargin: Tokens.spacing1
                 }
 
@@ -181,7 +177,7 @@ PanelWindow {
                         (bar.sideBudget
                             - (brandMark.visible ? brandMark.implicitWidth + leftContent.spacing : 0)
                             - (brand.visible ? brand.implicitWidth + Tokens.spacing1 + leftContent.spacing : 0)
-                            - (bar.full && bar.sideBudget >= 400 ? 140 : 0)) / 42))
+                            - (bar.full && bar.sideBudget >= 400 ? 140 : 0)) / 56))
                 }
 
                 BarDivider { visible: bar.full && bar.sideBudget >= 400 }
@@ -195,7 +191,7 @@ PanelWindow {
                     font.weight: Tokens.weightMedium
                     color: Tokens.muted
                     elide: Text.ElideRight
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                 }
             }
 
@@ -208,7 +204,7 @@ PanelWindow {
                 implicitHeight: Tokens.iconHit
                 width: implicitWidth
                 height: implicitHeight
-                radius: Tokens.radiusMd
+                radius: Tokens.radiusSm
                 color: active ? Accent.accentSoft : "transparent"
 
                 Behavior on color {
@@ -246,14 +242,13 @@ PanelWindow {
 
                     Text {
                         id: dateTime
-                        text: Qt.formatDateTime(Time.today,
-                            bar.compact ? "hh:mm" : "ddd, d MMM · hh:mm")
+                        text: bar.compact ? Time.clock : Time.shortDate + " · " + Time.clock
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textSm
                         font.weight: Tokens.weightSemibold
                         color: centerButton.active
                             ? Accent.accentOnChrome : Tokens.text
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
 
                         Behavior on color {
                             ColorAnimation {
@@ -274,7 +269,7 @@ PanelWindow {
                 }
 
                 Accessible.role: Accessible.Button
-                Accessible.name: "Open calendar, " + dateTime.text
+                Accessible.name: "Abrir calendário, " + dateTime.text
             }
 
             RowLayout {
@@ -290,7 +285,7 @@ PanelWindow {
                 BarAction {
                     visible: bar.minimal
                     glyph: "\u{f0493}"
-                    tooltip: "Quick settings"
+                    tooltip: "Central de controle"
                     active: bar.quickSettings?.open ?? false
                     onClicked: bar.quickSettings?.toggleSection("all")
                 }
@@ -303,7 +298,7 @@ PanelWindow {
                     // for "less room" and "less noise wanted" rather than two.
                     displayMode: (bar.showMediaLabel && !CalmMode.collapseMedia) ? "full" : "icon"
                     labelMaximumWidth: bar.full
-                        ? (bar.monitorWidth >= 2560 ? 180 : 100) : 84
+                        ? (bar.monitorWidth >= 2560 ? 200 : 120) : 84
                 }
 
                 BarDivider {
@@ -315,14 +310,13 @@ PanelWindow {
                 Tray {
                     id: tray
                     visible: count > 0 && !bar.minimal
-                    hostWindow: bar
                     // At 1600px one icon costs the same width as the drawer action;
                     // larger trays collapse until there is enough room to keep the
-                    // true center clock clear. Six-item trays are therefore safe.
+                    // true center clock clear.
                     // Calm Mode also collapses it regardless of width — "tray
                     // sob demanda" — since a visible tray is exactly the kind
                     // of ambient noise the mode exists to remove.
-                    collapsed: bar.sideBudget < 700 || !bar.full || count > (bar.monitorWidth >= 1920 ? 3 : 1)
+                    collapsed: bar.sideBudget < 700 || !bar.full || count > (bar.monitorWidth >= 1920 ? 5 : 2)
                         || CalmMode.trayOnDemand
                 }
 
@@ -358,7 +352,7 @@ PanelWindow {
                 BarAction {
                     visible: !bar.compact && bar.sideBudget >= 420
                     glyph: "\u{f0976}"
-                    tooltip: "Wallpaper"
+                    tooltip: "Papéis de parede"
                     active: bar.wallpapers?.open ?? false
                     onClicked: if (bar.wallpapers)
                         bar.wallpapers.open = !bar.wallpapers.open
@@ -369,13 +363,13 @@ PanelWindow {
                     visible: !bar.minimal
 
                     readonly property int count:
-                        bar.notifications?.notifications?.values?.length ?? 0
+                        bar.notifications?.unreadCount ?? 0
                     readonly property bool dnd:
                         bar.notifications?.dontDisturb ?? false
 
                     glyph: dnd ? "\u{f009b}" : "\u{f009a}"
-                    tooltip: dnd ? "Do not disturb"
-                        : count > 0 ? `${count} notifications` : "Notifications"
+                    tooltip: dnd ? "Não perturbe"
+                        : count === 1 ? "1 notificação não lida" : count > 1 ? `${count} notificações não lidas` : "Notificações"
                     glyphColor: dnd ? Accent.dimOnChrome
                         : count > 0 ? Accent.accentOnChrome : Tokens.muted
                     active: (bar.quickSettings?.open ?? false)
@@ -400,7 +394,7 @@ PanelWindow {
                         radius: Tokens.radiusPill
                         color: Accent.accentOnChrome
                         border.width: 1
-                        border.color: Tokens.chromeTint
+                        border.color: Tokens.glass
 
                         Text {
                             id: badgeText
@@ -410,20 +404,51 @@ PanelWindow {
                             font.pixelSize: 9
                             font.weight: Tokens.weightSemibold
                             color: Accent.accentFg
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                         }
                     }
                 }
 
-                BarAction {
+                // The corner: you, and behind it everything about the computer.
+                Rectangle {
+                    id: corner
+                    readonly property bool active: (bar.quickSettings?.open ?? false)
+                        && bar.quickSettings?.view === "all"
                     visible: !bar.minimal
-                    glyph: "\u{f0425}"
-                    tooltip: "Power"
-                    accentOnHover: true
-                    onClicked: Quickshell.execDetached([
-                        "sh", "-c",
-                        Quickshell.env("HOME") + "/.config/wlogout/power-menu.sh"
-                    ])
+                    implicitWidth: Tokens.iconHit
+                    implicitHeight: Tokens.iconHit
+                    radius: Tokens.radiusSm
+                    color: active ? Accent.accentSoft : cornerMouse.containsMouse ? Tokens.controlHover : "transparent"
+                    Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Central de controle"
+
+                    Avatar {
+                        anchors.centerIn: parent
+                        size: Tokens.iconLg
+                        photo: User.photo
+                        name: User.name
+                        revision: User.revision
+                        scale: cornerMouse.pressed ? 0.9 : 1
+                        Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur1) } }
+                    }
+                    MouseArea {
+                        id: cornerMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: event => {
+                            if (event.button === Qt.RightButton && bar.quickSettings?.session)
+                                bar.quickSettings.session.open = true;
+                            else bar.quickSettings?.toggleSection("all");
+                        }
+                    }
+                    BarTooltip {
+                        target: corner
+                        text: User.name
+                        requested: cornerMouse.containsMouse && !corner.active
+                    }
                 }
             }
         }

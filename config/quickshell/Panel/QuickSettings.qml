@@ -16,13 +16,12 @@ Scope {
     id: root
 
     property bool open: false
-    property real reveal: open ? 1 : 0
     property string view: "all"
     onViewChanged: {
         viewport.contentY = 0;
         if (open) switchView.restart();
     }
-    onOpenChanged: if (open) viewport.contentY = 0
+    onOpenChanged: if (open) { viewport.contentY = 0; nightLight.refresh(); }
     readonly property bool contextual: view !== "all"
     readonly property var wifiDevice: Services.Network.device
     readonly property var wifiNetwork: Services.Network.networks.find(network => network.connected)
@@ -31,8 +30,6 @@ Scope {
     readonly property int bluetoothConnected: BluetoothService.devices.filter(device => device.connected).length
     readonly property var volume: Pipewire.defaultAudioSink?.audio ?? null
     readonly property bool volumeReady: Number.isFinite(volume?.volume)
-    readonly property int notificationCount: notificationSection.items.length
-    readonly property bool dontDisturb: notifications?.dontDisturb ?? false
     readonly property string viewTitle: {
         switch (view) {
         case "wifi": return wiredOnly ? "Rede" : "Wi-Fi";
@@ -41,14 +38,6 @@ Scope {
         case "notifications": return "Notificações";
         case "tools": return "Mais controles";
         default: return "Configurações rápidas";
-        }
-    }
-
-    Behavior on reveal {
-        NumberAnimation {
-            duration: Motion.duration(root.open ? Tokens.dur3 : Tokens.dur2h)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.open ? Tokens.easePanelEnter : Tokens.easePanelExit
         }
     }
 
@@ -77,6 +66,12 @@ Scope {
         root.open = true;
     }
 
+    function openSettings(page: string): void {
+        root.open = false;
+        if (page !== "") root.preferences.openPage(page);
+        else root.preferences.open = true;
+    }
+
     // Supplied by shell.qml so the history list and the popup stack read the
     // same notification server — two servers would mean two histories.
     property var notifications: null
@@ -91,6 +86,8 @@ Scope {
     // Preferences, likewise.
     property var preferences: null
     property var appLauncher: null
+    // The session dialog, for the header's power button.
+    property var session: null
 
     // Bar windows, one per monitor, registered by Bar.qml itself. They are
     // exempt from the outside-click dismissal below — without that, the
@@ -113,7 +110,7 @@ Scope {
 
     PanelWindow {
         id: win
-        visible: root.open || root.reveal > 0
+        visible: motion.shown
         screen: Displays.popupScreen
         anchors { top: true; right: true }
         // Own the offsets explicitly: a transient panel must neither reserve
@@ -143,7 +140,7 @@ Scope {
         // steal the keyboard from the focused window while it is merely open.
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         Behavior on implicitHeight {
-            enabled: root.open && root.reveal === 1
+            enabled: root.open && motion.value === 1
             NumberAnimation {
                 duration: Motion.duration(Tokens.dur3)
                 easing.type: Easing.BezierSpline
@@ -161,24 +158,29 @@ Scope {
             onCleared: root.open = false
         }
 
+        Reveal {
+            id: motion
+            anchors.fill: parent
+            open: root.open
+        }
+
         Surface {
             id: panel
             anchors.fill: parent
             elevation: 2
-            radius: Tokens.spacing6
-            tint: Tokens.base
-            alphaOverride: 0.96
-            opacity: root.reveal
+            radius: Tokens.radiusLg
+            glass: true
+            opacity: Math.min(1, motion.value * 2)
             clip: true
             enabled: root.open
             transform: [
                 Scale {
                     origin.x: panel.width - Tokens.spacing6
                     origin.y: 0
-                    xScale: 0.97 + 0.03 * root.reveal
+                    xScale: 0.97 + 0.03 * motion.value
                     yScale: xScale
                 },
-                Translate { y: Math.round(-Tokens.spacing2 * (1 - root.reveal)) }
+                Translate { y: Math.round(-Tokens.spacing2 * (1 - motion.value)) }
             ]
 
             focus: true
@@ -197,7 +199,8 @@ Scope {
                     Layout.bottomMargin: Tokens.spacing2
 
                     Button {
-                        visible: root.contextual
+                        // Notifications are their own menu, opened by the bell.
+                        visible: root.contextual && root.view !== "notifications"
                         glyph: "\u{f0141}"
                         quiet: true
                         accessibleName: "Voltar às configurações rápidas"
@@ -205,7 +208,8 @@ Scope {
                     }
 
                     Text {
-                        renderType: Text.NativeRendering
+                        visible: root.contextual
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         text: root.viewTitle
@@ -216,10 +220,80 @@ Scope {
                         color: Tokens.text
                     }
 
+                    // The overview opens on the person, not on a title.
+                    Avatar {
+                        visible: !root.contextual
+                        size: 44
+                        photo: User.photo
+                        name: User.name
+                        revision: User.revision
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openSettings("about")
+                        }
+                    }
+                    ColumnLayout {
+                        visible: !root.contextual
+                        Layout.fillWidth: true
+                        Layout.leftMargin: Tokens.spacing1h
+                        spacing: 1
+                        Text {
+                            Layout.fillWidth: true
+                            renderType: Text.CurveRendering
+                            textFormat: Text.PlainText
+                            text: User.name
+                            elide: Text.ElideRight
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textLg
+                            font.weight: Tokens.weightSemibold
+                            color: Tokens.text
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            renderType: Text.CurveRendering
+                            textFormat: Text.PlainText
+                            text: SysInfo.uptime === "" ? User.host : "Ligado há " + SysInfo.uptime
+                            elide: Text.ElideRight
+                            font.family: Tokens.fontUi
+                            font.pixelSize: Tokens.textXs
+                            color: Tokens.muted
+                        }
+                    }
                     Button {
+                        visible: !root.contextual
+                        quiet: true
+                        glyph: "\u{f033e}"
+                        accessibleName: "Bloquear a tela"
+                        onClicked: { root.open = false; root.session?.runAction("lock"); }
+                    }
+                    Button {
+                        visible: !root.contextual
+                        quiet: true
+                        glyph: "\u{f04b2}"
+                        accessibleName: "Suspender"
+                        onClicked: { root.open = false; root.session?.runAction("suspend"); }
+                    }
+                    Button {
+                        visible: !root.contextual
+                        glyph: "\u{f0425}"
+                        accessibleName: "Desligar, reiniciar ou sair"
+                        onClicked: { root.open = false; if (root.session) root.session.open = true; }
+                    }
+
+                    Button {
+                        visible: root.contextual
+                        quiet: true
+                        glyph: "\u{f0493}"
+                        accessibleName: "Abrir " + root.viewTitle + " nas configurações"
+                        onClicked: root.openSettings(["wifi", "bluetooth", "audio", "notifications"].includes(root.view)
+                            ? root.view : "")
+                    }
+                    Button {
+                        visible: root.contextual
                         quiet: true
                         glyph: "\u{f0156}"
-                        accessibleName: "Fechar configurações rápidas"
+                        accessibleName: "Fechar"
                         onClicked: root.open = false
                     }
                 }
@@ -291,14 +365,14 @@ Scope {
 
                             QuickControl {
                                 Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
-                                label: root.wiredOnly ? "Ethernet" : "Wi-Fi"
-                                status: root.wiredOnly ? "Conectada"
+                                label: root.wiredOnly ? "Internet" : "Wi-Fi"
+                                status: root.wiredOnly ? (Services.Network.offline ? Services.Network.offlineReason : "Por cabo")
                                     : !root.wifiDevice ? "Sem adaptador"
                                     : !Services.Network.hardwareEnabled ? "Bloqueado"
                                     : !Services.Network.enabled ? "Desativado"
                                     : root.wifiNetwork?.name ?? "Disponível"
-                                glyph: root.wiredOnly ? "\u{f0200}" : selected ? "\u{f05a9}" : "\u{f05aa}"
-                                selected: root.wiredOnly || (!!root.wifiDevice
+                                glyph: root.wiredOnly ? (Services.Network.offline ? "\u{f0a8e}" : "\u{f059f}") : selected ? "\u{f05a9}" : "\u{f05aa}"
+                                selected: (root.wiredOnly && !Services.Network.offline) || (!!root.wifiDevice
                                     && Services.Network.enabled && Services.Network.hardwareEnabled)
                                 canToggle: !!root.wifiDevice && Services.Network.hardwareEnabled
                                     && !Services.Network.busy
@@ -320,9 +394,35 @@ Scope {
                                 onToggled: BluetoothService.setEnabled(!selected)
                                 onDetailsRequested: root.view = "bluetooth"
                             }
+
+                            QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
+                                visible: nightLight.available
+                                label: "Luz noturna"
+                                status: selected ? "Ligada" : "Desligada"
+                                glyph: "\u{f0594}"
+                                selected: nightLight.state === "on"
+                                canToggle: true
+                                onToggled: nightLight.toggle(!selected)
+                                onDetailsRequested: root.openSettings("appearance")
+                            }
+
+                            QuickControl {
+                                Layout.preferredHeight: win.implicitWidth < 390 ? 56 : implicitHeight
+                                // An odd tile takes the row instead of leaving a hole.
+                                Layout.columnSpan: nightLight.available || win.implicitWidth < 390 ? 1 : 2
+                                label: "Modo calmo"
+                                status: CalmMode.reason === "battery" ? "Bateria baixa" : selected ? "Ligado" : "Desligado"
+                                glyph: "\u{f032a}"
+                                selected: CalmMode.active
+                                canToggle: true
+                                onToggled: CalmMode.toggleManual()
+                                onDetailsRequested: root.openSettings("notifications")
+                            }
                         }
 
                         Text {
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             visible: root.view === "all" && text !== ""
                             text: Services.Network.error || BluetoothService.error
@@ -338,8 +438,8 @@ Scope {
                             Layout.topMargin: Tokens.spacing1
                             visible: root.view === "all"
                             implicitHeight: audioControls.implicitHeight + Tokens.spacing2
-                            radius: Tokens.radiusLg
-                            color: Tokens.surface
+                            radius: Tokens.radiusMd
+                            color: Tokens.card
 
                             ColumnLayout {
                                 id: audioControls
@@ -375,6 +475,7 @@ Scope {
                                         node: Pipewire.defaultAudioSink
                                     }
                                     Text {
+                                        renderType: Text.CurveRendering
                                         Layout.minimumWidth: 32
                                         horizontalAlignment: Text.AlignRight
                                         text: root.volumeReady ? Math.round(root.volume.volume * 100) + "%" : ""
@@ -387,22 +488,9 @@ Scope {
                             }
                         }
 
-                        QuickControl {
-                            compact: true
-                            Layout.topMargin: Tokens.spacing1
-                            visible: root.view === "all"
-                            label: "Notificações"
-                            status: root.dontDisturb ? "Modo Não perturbe ativo"
-                                : root.notificationCount === 1 ? "1 notificação"
-                                : root.notificationCount > 1 ? root.notificationCount + " notificações"
-                                : notificationSection.earlierGroups.length > 0 ? "Ver histórico"
-                                : ""
-                            glyph: root.dontDisturb ? "\u{f009b}" : "\u{f009a}"
-                            selected: root.dontDisturb
-                            toggleName: "Não perturbe"
-                            canToggle: root.notifications !== null
-                            onToggled: root.notifications.dontDisturb = !root.dontDisturb
-                            onDetailsRequested: root.view = "notifications"
+                        BrightnessSection {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" && (Brightness.available || Brightness.ddcAvailable)
                         }
 
                         WifiSection {
@@ -423,11 +511,8 @@ Scope {
                             visible: root.view === "audio"
                             showHeader: false
                         }
-                        BrightnessSection {
-                            Layout.fillWidth: true
-                            visible: root.view === "tools"
-                        }
                         NightLightSection {
+                            id: nightLight
                             Layout.fillWidth: true
                             visible: root.view === "tools"
                         }
@@ -440,7 +525,6 @@ Scope {
                             visible: root.view === "tools"
                         }
                         NotificationSection {
-                            id: notificationSection
                             Layout.fillWidth: true
                             notifications: root.notifications
                             visible: root.view === "notifications"
@@ -449,6 +533,30 @@ Scope {
                         AccentSection {
                             Layout.fillWidth: true
                             visible: root.view === "tools"
+                        }
+
+                        BatteryCard {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" && (battery?.isLaptopBattery ?? false)
+                        }
+                        SystemCard {
+                            Layout.fillWidth: true
+                            visible: root.view === "all"
+                            watching: root.open && root.view === "all"
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            visible: root.view === "all" && Players.current !== null
+                            implicitHeight: nowPlaying.implicitHeight + Tokens.spacing3 * 2
+                            radius: Tokens.radiusMd
+                            color: Tokens.card
+                            NowPlaying {
+                                id: nowPlaying
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                                anchors.margins: Tokens.spacing3
+                                watching: root.open && root.view === "all"
+                                onRaised: root.open = false
+                            }
                         }
 
                         Rectangle {
@@ -492,11 +600,9 @@ Scope {
                                 Layout.fillWidth: true
                                 quiet: true
                                 glyph: "\u{f0493}"
-                                text: "Preferências"
-                                onClicked: {
-                                    root.open = false;
-                                    root.preferences.open = true;
-                                }
+                                text: "Ajustes"
+                                accessibleName: "Abrir configurações"
+                                onClicked: root.openSettings("")
                             }
                             Button {
                                 Layout.fillWidth: true

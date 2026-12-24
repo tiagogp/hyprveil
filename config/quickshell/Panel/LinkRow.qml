@@ -26,7 +26,7 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: accessibleName
     Accessible.onPressAction: if (root.enabled) root.clicked()
-    color: mouse.containsMouse || activeFocus ? Tokens.stateHoverSurface : Tokens.surface
+    color: mouse.containsMouse || activeFocus ? Tokens.control : Tokens.card
     Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur1) } }
 
     Keys.onReturnPressed: root.clicked()
@@ -39,7 +39,7 @@ Rectangle {
         spacing: Tokens.spacing2
         Text {
             Layout.fillWidth: true
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             textFormat: Text.PlainText
             text: root.text
             elide: Text.ElideRight

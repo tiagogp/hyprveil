@@ -68,13 +68,31 @@ PanelWindow {
         return apps;
     }
 
+    // What the row draws: the running apps plus the ones still shrinking away.
+    property var drawnApps: []
+    onRunningAppsChanged: {
+        dock.drawnApps = dock.drawnApps.concat(dock.runningApps.filter(a => !dock.drawnApps.includes(a)));
+        prune.restart();
+    }
+    Timer {
+        id: prune
+        interval: Tokens.dur3 + 50
+        onTriggered: dock.drawnApps = dock.drawnApps.filter(a => dock.runningApps.includes(a))
+    }
+
     component AppTile: DockTile {
         id: appTile
         property int pinIndex: -1
         readonly property var windows: Compositor.toplevelsForClass(appId)
         readonly property var firstWindow: windows[0] ?? null
 
-        entry: DesktopEntries.byId(desktopId) ?? DesktopEntries.byId(appId)
+        entry: {
+            // byId() does not notify, and the dock is built before the entries
+            // finish loading; reading the list is what makes this run again.
+            DesktopEntries.applications.values.length;
+            return DesktopEntries.byId(desktopId.replace(/\.desktop$/, ""))
+                ?? DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
+        }
         tooltip: entry?.name ?? appId
         running: firstWindow !== null
         windowCount: windows.length
@@ -84,8 +102,11 @@ PanelWindow {
         onActivated: {
             if (windows.length > 1) picker.visible = !picker.visible;
             else if (firstWindow) Compositor.dispatchTo("focuswindow", firstWindow);
-            else if (entry) entry.execute();
-            else if (desktopId) Quickshell.execDetached(["gtk-launch", desktopId]);
+            else {
+                if (entry) entry.execute();
+                else if (desktopId) Quickshell.execDetached(["gtk-launch", desktopId]);
+                launching = true;
+            }
         }
         onClosed: Compositor.dispatchTo("closewindow", firstWindow)
         onUnpinned: if (pinIndex >= 0) Quickshell.execDetached([
@@ -190,8 +211,7 @@ PanelWindow {
             implicitWidth: row.implicitWidth + Tokens.spacing3 * 2
             implicitHeight: row.implicitHeight + Tokens.spacing2h * 2
             elevation: 2
-            alphaOverride: Accent.chromeAlpha
-            tint: Tokens.chromeTint
+            glass: true
             radius: Tokens.radiusLg
 
             RowLayout {
@@ -209,7 +229,7 @@ PanelWindow {
                 // nowhere but the dock.
                 DockTile {
                     glyph: "\u{f0493}"
-                    tooltip: "Configure dock pins"
+                    tooltip: "Escolher aplicativos fixados"
                     onActivated: if (dock.pinPicker) dock.pinPicker.open = true
                 }
 
@@ -235,12 +255,14 @@ PanelWindow {
                 }
 
                 Repeater {
-                    model: dock.runningApps
+                    model: ScriptModel { values: dock.drawnApps }
 
                     AppTile {
                         required property string modelData
                         appId: modelData
                         desktopId: Compositor.desktopIdForApp(appId)
+                        temporary: true
+                        present: dock.runningApps.includes(modelData)
                     }
                 }
 
@@ -265,7 +287,7 @@ PanelWindow {
                 // unregistered scheme by handing the URI to the default browser.
                 DockTile {
                     glyph: "\u{f0a79}"
-                    tooltip: "Trash"
+                    tooltip: "Lixeira"
                     onActivated: Quickshell.execDetached(
                         ["nautilus", "--new-window", "trash:///"])
                 }

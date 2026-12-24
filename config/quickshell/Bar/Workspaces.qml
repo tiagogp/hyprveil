@@ -51,33 +51,29 @@ RowLayout {
             readonly property bool showIcon: iconSource !== ""
             readonly property int iconSize: Tokens.iconSm
 
-            implicitWidth: active ? 36 : 28
-            implicitHeight: showIcon ? 34 : 28
-            radius: Tokens.radiusPill
+            implicitWidth: Math.max(active ? 36 : 28,
+                label.implicitWidth + (showIcon ? iconSize + Tokens.spacing1h : 0) + Tokens.spacing2h * 2)
+            implicitHeight: 28
+            radius: Tokens.radiusSm
             // Three states, not two: active carries the amber wash, an
             // occupied-but-inactive workspace gets a faint white fill so it
             // reads as "something is here" without competing with the active
-            // pill, and a genuinely empty one carries no fill at all.
-            color: active ? Accent.accentSoft
-                 : occupied ? Qt.rgba(1, 1, 1, 0.03) : "transparent"
-            // Width stays 1 and the COLOUR carries the state, because
-            // border.width is an int that snaps and would pop the outline in
-            // while the fill and the active pill's width were still moving.
-            // Rectangle draws the permanent border inside, so it costs no
-            // layout when the pill expands from 28 to 36px.
-            border.width: 1
-            border.color: active ? Accent.accentOnChrome : "transparent"
+            // pill, and a genuinely empty one carries no fill at all. Fill
+            // only: the software renderer (VMware) draws a 1px ring around a
+            // pill this small as visible steps.
+            color: active ? Qt.alpha(Accent.accent, 0.26)
+                 : occupied ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
-            ColumnLayout {
+            RowLayout {
                 anchors.centerIn: parent
-                spacing: -Tokens.spacingHair
+                spacing: Tokens.spacing1h
 
                 IconImage {
                     visible: pill.showIcon
                     source: pill.iconSource
                     implicitSize: pill.iconSize
-                    opacity: pill.active ? 1.0 : 0.34
-                    Layout.alignment: Qt.AlignHCenter
+                    opacity: pill.active ? 1.0 : 0.6
+                    Layout.alignment: Qt.AlignVCenter
 
                     Behavior on opacity {
                         NumberAnimation {
@@ -89,11 +85,12 @@ RowLayout {
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
-                    Layout.alignment: Qt.AlignHCenter
+                    id: label
+                    renderType: Text.CurveRendering
+                    Layout.alignment: Qt.AlignVCenter
                     text: pill.wsId
                     font.family: Tokens.fontUi
-                    font.pixelSize: pill.showIcon ? 10 : Tokens.text2xs
+                    font.pixelSize: Tokens.textXs
                     font.weight: pill.active ? Tokens.weightBold : Tokens.weightSemibold
                     color: pill.active ? Accent.accentOnChrome
                          : pill.occupied ? Tokens.muted
@@ -101,8 +98,8 @@ RowLayout {
 
                     // The label crosses three colours (dim -> muted -> accent)
                     // as a workspace fills and focuses. Left unanimated it was
-                    // the one part of the pill that snapped while the fill and
-                    // border faded.
+                    // the one part of the pill that snapped while the fill
+                    // faded.
                     Behavior on color {
                         ColorAnimation {
                             duration: Motion.duration(Tokens.dur1)
@@ -131,14 +128,6 @@ RowLayout {
             }
 
             Behavior on color {
-                ColorAnimation {
-                    duration: Motion.duration(Tokens.dur1)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeStandard
-                }
-            }
-
-            Behavior on border.color {
                 ColorAnimation {
                     duration: Motion.duration(Tokens.dur1)
                     easing.type: Easing.BezierSpline

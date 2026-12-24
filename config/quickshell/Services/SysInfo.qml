@@ -33,6 +33,13 @@ Singleton {
     property int memUsedMb: 0
     property int memTotalMb: 0
 
+    // 0..1 per core, in the kernel's order.
+    property var cores: []
+    property real disk: 0
+    property int diskFreeMb: 0
+    // "3 h 12 min" since boot.
+    property string uptime: ""
+
     // Rolling CPU samples for the bar's sparkline (rev 02, frame 2a/2b). Capped
     // at historyLength and reassigned rather than pushed-in-place: a `var`
     // array only notifies bindings on assignment, and the sparkline's Canvas
@@ -49,6 +56,7 @@ Singleton {
     // interval rather than since boot (which barely moves and would sit near
     // idle forever).
     property var _prevCpu: null
+    property var _prevCores: []
 
     // Resolved once at startup: the temp file of the first zone whose type looks
     // like a CPU sensor. Empty when none matches, which keeps temperature NaN.
@@ -57,6 +65,7 @@ Singleton {
     function watch(): void { root.watchers++; }
     function unwatch(): void { if (root.watchers > 0) root.watchers--; }
 
+    FileView { id: uptimeFile; path: "/proc/uptime"; blockLoading: true }
     FileView { id: statFile; path: "/proc/stat"; blockLoading: true }
     FileView { id: memFile; path: "/proc/meminfo"; blockLoading: true }
     FileView {
@@ -67,7 +76,9 @@ Singleton {
 
     function _readCpu(): void {
         statFile.reload();
-        const line = statFile.text().split("\n").find(l => l.startsWith("cpu "));
+        const lines = statFile.text().split("\n");
+        root._readCores(lines);
+        const line = lines.find(l => l.startsWith("cpu "));
         if (!line) return;
         // "cpu  user nice system idle iowait irq softirq steal guest guest_nice"
         const parts = line.split(/\s+/).slice(1).map(Number).filter(n => !isNaN(n));
@@ -81,6 +92,27 @@ Singleton {
             root.cpuHistory = root.cpuHistory.concat([root.cpu]).slice(-root.historyLength);
         }
         root._prevCpu = { total: total, idle: idle };
+    }
+
+    function _readCores(lines: var): void {
+        const now = lines.filter(l => /^cpu\d/.test(l)).map(l => {
+            const parts = l.split(/\s+/).slice(1).map(Number);
+            return { idle: parts[3] + (parts[4] ?? 0), total: parts.reduce((a, b) => a + b, 0) };
+        });
+        root.cores = now.map((c, i) => {
+            const before = root._prevCores[i];
+            const spent = before ? c.total - before.total : 0;
+            return spent > 0 ? Math.max(0, Math.min(1, 1 - (c.idle - before.idle) / spent)) : 0;
+        });
+        root._prevCores = now;
+    }
+
+    function _readUptime(): void {
+        uptimeFile.reload();
+        const minutes = Math.floor(parseFloat(uptimeFile.text()) / 60);
+        if (isNaN(minutes)) return;
+        const d = Math.floor(minutes / 1440), h = Math.floor(minutes / 60) % 24, m = minutes % 60;
+        root.uptime = d > 0 ? d + " d " + h + " h" : h > 0 ? h + " h " + m + " min" : m + " min";
     }
 
     function _readMem(): void {
@@ -115,6 +147,7 @@ Singleton {
         root._readCpu();
         root._readMem();
         root._readTemp();
+        root._readUptime();
     }
 
     Timer {
@@ -128,6 +161,28 @@ Singleton {
         onTriggered: root.poll()
     }
 
+    // Free space moves slowly; a statvfs a minute is plenty.
+    Timer {
+        interval: 60000
+        running: root.active
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: diskProbe.running = true
+    }
+    Process {
+        id: diskProbe
+        command: ["df", "-Pk", Quickshell.env("HOME") || "/"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const f = text.trim().split("\n").pop().split(/\s+/);
+                const used = Number(f[2]), free = Number(f[3]);
+                if (!(used + free > 0)) return;
+                root.disk = used / (used + free);
+                root.diskFreeMb = Math.round(free / 1024);
+            }
+        }
+    }
+
     // One spawn, at startup, to pick a CPU-ish thermal zone. Everything after is
     // FileView reads. If nothing matches, _thermalPath stays empty and the temp
     // simply never appears.
@@ -135,6 +190,10 @@ Singleton {
         id: thermalProbe
         running: true
         command: ["sh", "-c",
+            // The processor's own sensor first: acpitz is often the mainboard's.
+            "for h in /sys/class/hwmon/hwmon*; do " +
+            "case \"$(cat \"$h/name\" 2>/dev/null)\" in coretemp|k10temp|zenpower) " +
+            "[ -r \"$h/temp1_input\" ] && { printf '%s' \"$h/temp1_input\"; exit 0; };; esac; done; " +
             "for z in /sys/class/thermal/thermal_zone*; do " +
             "t=$(cat \"$z/type\" 2>/dev/null); " +
             "case \"$t\" in x86_pkg_temp|coretemp|*cpu*|*Cpu*|*CPU*|acpitz) " +

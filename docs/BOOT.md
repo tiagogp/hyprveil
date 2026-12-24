@@ -6,9 +6,10 @@ exception to the desktop template's normal user-config scope. It starts after
 the kernel enters the initramfs, before the login screen. It does not replace the
 firmware/vendor screen, the GRUB menu or the login greeter.
 
-The design uses a graphite background, the Hyprveil mark/wordmark and a two-second
-breathing loop. All 60 frames are 44×8 RGBA PNGs; all PNG assets together are under
-10 KiB compressed and 211 KiB decoded. There is no SVG interpreter, Python,
+The Hyprveil mark is drawn in dots, like the dither on the glass, and moves like
+cloth in the wind in a seamless two-second loop; it also plays on shutdown and
+restart. All 60 frames are 288×192 RGBA PNGs: about 280 KiB in the initramfs and
+13 MiB in memory while they play. `generate-assets.py` draws them. There is no SVG interpreter, Python,
 Quickshell, compositor blur, shader or network access in the boot theme. The
 native plugin owns scheduling and stops at boot completion without an enforced
 end animation or minimum splash duration. This is an asset budget, not a measured
@@ -25,7 +26,7 @@ For an existing installation:
 
 ```bash
 sudo dnf install plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts
-./hyprveil boot --preview
+sudo ./hyprveil boot --preview
 sudo ./hyprveil boot --install
 sudo ./hyprveil boot --status
 ```

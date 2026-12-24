@@ -64,7 +64,7 @@ Surface {
             }
 
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 text: root.title

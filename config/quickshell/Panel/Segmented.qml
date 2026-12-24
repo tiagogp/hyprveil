@@ -6,6 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 import ".."
+import "../Services"
 
 Rectangle {
     id: root
@@ -16,6 +17,12 @@ Rectangle {
     property string accessibleName: "Options"
 
     signal picked(string value)
+
+    // The delegate the thumb rests on, and whether it may travel yet: the
+    // first layout places it, only later changes glide.
+    property Item activeItem: null
+    property bool settled: false
+    Timer { running: true; interval: 200; onTriggered: root.settled = true }
 
     implicitWidth: row.implicitWidth + Tokens.spacing1
     implicitHeight: row.implicitHeight + Tokens.spacing1
@@ -80,9 +87,37 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.HorizontalFlick
 
+        Rectangle {
+            visible: root.activeItem !== null
+            x: row.x + (root.activeItem?.x ?? 0)
+            y: row.y + (root.activeItem?.y ?? 0)
+            width: root.activeItem?.width ?? 0
+            height: root.activeItem?.height ?? 0
+            radius: Tokens.inner(root.radius, Tokens.spacingHair)
+            antialiasing: true
+            color: Accent.accentSoft
+            Behavior on x {
+                enabled: root.settled
+                NumberAnimation {
+                    duration: Motion.duration(Tokens.dur2h)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Tokens.easeOut
+                }
+            }
+            Behavior on width {
+                enabled: root.settled
+                NumberAnimation {
+                    duration: Motion.duration(Tokens.dur2h)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Tokens.easeOut
+                }
+            }
+        }
+
         RowLayout {
             id: row
-            x: Math.max(0, (strip.width - implicitWidth) / 2)
+            // Segments share a wider track instead of huddling in its middle.
+            width: Math.max(implicitWidth, strip.width)
             anchors.verticalCenter: parent.verticalCenter
             spacing: Tokens.spacingHair
 
@@ -92,26 +127,28 @@ Rectangle {
                 onItemAdded: Qt.callLater(root.revealSelection)
 
                 Rectangle {
+                    id: segment
                     required property int index
+                    Layout.fillWidth: true
                     readonly property string value: root.values[index] ?? ""
                     readonly property bool active: root.current === value
+                    onActiveChanged: if (active) root.activeItem = segment
+                    Component.onCompleted: if (active) root.activeItem = segment
 
                     implicitWidth: label.implicitWidth + Tokens.spacing2h * 2
-                    implicitHeight: Math.max(34, label.implicitHeight + Tokens.spacing1h * 2)
-                    radius: Tokens.radiusXs
+                    implicitHeight: Math.max(Tokens.controlHeight - Tokens.spacing1, label.implicitHeight + Tokens.spacing1h * 2)
+                    radius: Tokens.inner(root.radius, Tokens.spacingHair)
                     antialiasing: true
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: label.text
                     Accessible.checkable: true
                     Accessible.checked: active
                     Accessible.onPressAction: root.picked(value)
-                    color: active ? Accent.accentSoft
-                         : segMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06)
-                         : "transparent"
+                    color: !active && segMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
 
                     Text {
                         id: label
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         anchors.centerIn: parent
                         text: root.options[parent.index] ?? ""
                         textFormat: Text.PlainText

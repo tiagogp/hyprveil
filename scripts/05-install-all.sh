@@ -42,6 +42,8 @@ if [[ "$ans2" == "y" || "$ans2" == "Y" ]]; then
     "$REPO/scripts/06-select-profile.sh" --ensure
     "$REPO/scripts/07-select-notification-backend.sh" --ensure
     "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure
+    "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure || true
+    "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure || true
     if [ -x "$HV_CONFIG_HOME/hypr/scripts/accent.sh" ]; then
         "$HV_CONFIG_HOME/hypr/scripts/accent.sh" render || true
     fi

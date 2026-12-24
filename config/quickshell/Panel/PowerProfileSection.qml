@@ -13,11 +13,11 @@ Section {
     id: root
 
     glyph: "\u{f0241}"
-    title: "Power"
+    title: "Perfil de energia"
 
     property string current: ""
     property var profiles: []
-    property string status: "Checking power profiles..."
+    property string status: "Verificando perfis…"
 
     readonly property var orderedProfiles: {
         const preferred = ["performance", "balanced", "power-saver"];
@@ -27,9 +27,9 @@ Section {
     }
 
     readonly property var labels: root.orderedProfiles.map(profile => {
-        if (profile === "performance") return "Performance";
-        if (profile === "balanced") return "Balanced";
-        if (profile === "power-saver") return "Saver";
+        if (profile === "performance") return "Desempenho";
+        if (profile === "balanced") return "Equilibrado";
+        if (profile === "power-saver") return "Economia";
         return profile.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     })
 
@@ -59,7 +59,7 @@ Section {
                 const listed = root.parseProfiles(lines.join("\n"));
                 root.current = active.trim();
                 root.profiles = listed;
-                root.status = listed.length > 0 ? "" : "Power profiles unavailable";
+                root.status = listed.length > 0 ? "" : "Perfis de energia indisponíveis neste computador";
             }
         }
     }
@@ -74,13 +74,13 @@ Section {
     Component.onCompleted: root.refresh()
 
     Text {
-        renderType: Text.NativeRendering
+        renderType: Text.CurveRendering
         Layout.fillWidth: true
         visible: !root.available
         text: root.status
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
-        color: Tokens.dim
+        color: Tokens.muted
     }
 
     Segmented {
@@ -89,7 +89,7 @@ Section {
         options: root.labels
         values: root.orderedProfiles
         current: root.current
-        accessibleName: "Power profile"
+        accessibleName: "Perfil de energia"
         onPicked: value => {
             if (value === root.current || setter.running)
                 return;

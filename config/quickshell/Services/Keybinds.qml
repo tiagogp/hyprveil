@@ -5,10 +5,9 @@
 // the README does — rebinding a key changes what the modal shows, with no
 // second place to remember to edit.
 //
-// The file's own comment conventions carry the structure: `##!` opens a
-// section (the end-4 convention this scheme was ported from), and a plain `#`
-// comment introduces the group of binds beneath it. Both were already there as
-// authoring aids; this reads them as the outline they always were.
+// `##!` opens a section (the end-4 convention this scheme was ported from). Binds
+// that say the same thing, once per digit, per arrow or per spare key, become one
+// row.
 pragma Singleton
 
 import QtQuick
@@ -20,15 +19,9 @@ Singleton {
 
     readonly property string path: Quickshell.env("HOME") + "/.config/hypr/keybindings.conf"
 
-    // [ { title, groups: [ { label, binds: [ { keys: [...], desc, search } ] } ] } ]
+    // [ { title, binds: [ { combos: [ [key, ...], ... ], desc, search } ] } ]
     property var sections: []
     property bool failed: false
-
-    // Binds in the file, not rows on screen: _collapse turns ten per-digit
-    // workspace binds into one row, and counting rows would report a scheme a
-    // third smaller than the one the file defines. Set by _parse, which is the
-    // only place both numbers exist at once.
-    property int count: 0
 
     // Forces a re-read. The modal calls this on opening: the file is edited by
     // hand between openings, and watchChanges only covers the case where the
@@ -52,6 +45,9 @@ Singleton {
         }
     }
 
+    // Accent-insensitive, so "audio" finds "áudio".
+    function fold(text) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
     // ------------------------------------------------------------------
     // Parsing
     // ------------------------------------------------------------------
@@ -60,33 +56,17 @@ Singleton {
         const vars = {};
         const sections = [];
         let section = null;
-        let group = null;
-        // The label a plain comment has staged for the next group of binds.
-        let pending = "";
 
         for (const raw of text.split("\n")) {
             const line = raw.trim();
 
-            // A blank line ends a group, which is what makes the plain comments
-            // above each cluster read as headings rather than as stray notes.
-            if (line === "") {
-                pending = "";
-                group = null;
-                continue;
-            }
-
             if (line.startsWith("##!")) {
-                section = { title: _sectionTitle(line.slice(3)), groups: [] };
+                section = { title: _sectionTitle(line.slice(3)), binds: [] };
                 sections.push(section);
-                group = null;
-                pending = "";
                 continue;
             }
-
-            if (line.startsWith("#")) {
-                pending = _label(line.replace(/^#+\s*/, ""));
+            if (line === "" || line.startsWith("#"))
                 continue;
-            }
 
             const eq = line.indexOf("=");
             if (eq === -1)
@@ -108,7 +88,7 @@ Singleton {
                 continue;
 
             if (section === null) {
-                section = { title: "Other", groups: [] };
+                section = { title: "Outros", binds: [] };
                 sections.push(section);
             }
 
@@ -120,36 +100,23 @@ Singleton {
             const dispatcher = (parts[2] || "").trim();
             const args = parts.slice(3).join(",").trim();
 
-            if (group === null || pending !== "") {
-                group = { label: pending, binds: [] };
-                section.groups.push(group);
-                pending = "";
-            }
-
-            group.binds.push({
+            section.binds.push({
                 mods: mods,
                 dispatcher: dispatcher,
                 digit: /^[0-9]$/.test(key),
+                arrow: /^(left|right|up|down)$/.test(key),
                 keys: _combo(mods, key),
                 desc: _describe(dispatcher, args, vars)
             });
         }
 
-        let total = 0;
         for (const s of sections) {
-            for (const g of s.groups) {
-                total += g.binds.length;
-                g.binds = _collapse(g.binds);
-                for (const b of g.binds)
-                    b.search = (b.keys.join(" ") + " " + b.desc).toLowerCase();
-            }
-            // A section whose binds were all comments and no binds is a heading
-            // with nothing under it.
-            s.groups = s.groups.filter(g => g.binds.length > 0);
+            s.binds = _collapse(s.binds);
+            for (const b of s.binds)
+                b.search = fold(s.title + " " + b.combos.map(keys => keys.join(" ")).join(" ") + " " + b.desc);
         }
 
-        root.count = total;
-        return sections.filter(s => s.groups.length > 0);
+        return sections.filter(s => s.binds.length > 0);
     }
 
     // "Utilities (end-4 cluster: screenshot / OCR / …)" is a note to whoever
@@ -166,11 +133,6 @@ Singleton {
         return t.slice(0, cut);
     }
 
-    function _label(raw) {
-        const t = raw.replace(/\s*\([^)]*\)/g, "").trim();
-        return t === "" ? "" : t.charAt(0).toUpperCase() + t.slice(1);
-    }
-
     // ------------------------------------------------------------------
     // Keys
     // ------------------------------------------------------------------
@@ -181,18 +143,18 @@ Singleton {
     })
 
     readonly property var _keyNames: ({
-        "Return": "Enter", "Escape": "Esc", "Print": "PrtSc", "Delete": "Del",
+        "Return": "Enter", "Space": "Espaço", "Escape": "Esc", "Print": "PrtSc", "Delete": "Del",
         "SUPER_L": "Super", "GRAVE": "`",
         "minus": "-", "equal": "=", "slash": "/", "Period": ".",
         "semicolon": ";", "apostrophe": "'",
         "bracketleft": "[", "bracketright": "]",
         "left": "←", "right": "→", "up": "↑", "down": "↓",
-        "mouse:272": "Left click", "mouse:273": "Right click",
-        "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑",
-        "XF86AudioPlay": "Play/Pause", "XF86AudioNext": "Next track",
-        "XF86AudioPrev": "Prev track", "XF86AudioMute": "Mute",
+        "mouse:272": "Clique esquerdo", "mouse:273": "Clique direito",
+        "mouse_down": "Roda ↓", "mouse_up": "Roda ↑",
+        "XF86AudioPlay": "Tocar/Pausar", "XF86AudioNext": "Próxima faixa",
+        "XF86AudioPrev": "Faixa anterior", "XF86AudioMute": "Mudo",
         "XF86AudioRaiseVolume": "Vol +", "XF86AudioLowerVolume": "Vol −",
-        "XF86MonBrightnessUp": "Bright +", "XF86MonBrightnessDown": "Bright −"
+        "XF86MonBrightnessUp": "Brilho +", "XF86MonBrightnessDown": "Brilho −"
     })
 
     function _combo(mods, key) {
@@ -211,40 +173,48 @@ Singleton {
         return out;
     }
 
-    // Runs of per-digit binds are one idea written ten times. Collapsing them
-    // is not cosmetic: ten near-identical rows bury the binds around them, and
-    // the workspace section is otherwise thirty rows of noise.
+    // Runs of per-digit binds are one idea written ten times, the four arrows one
+    // idea written four times, and a spare key for an action is not another
+    // action. One row each keeps them from burying the binds around them.
     function _collapse(binds) {
         const out = [];
+        const add = (keys, desc) => {
+            const row = out.find(b => b.desc === desc);
+            if (row) row.combos.push(keys);
+            else out.push({ combos: [keys], desc: desc });
+        };
         let i = 0;
         while (i < binds.length) {
+            const first = binds[i];
             let j = i;
-            if (binds[i].digit) {
-                while (j + 1 < binds.length && binds[j + 1].digit
-                       && binds[j + 1].mods === binds[i].mods
-                       && binds[j + 1].dispatcher === binds[i].dispatcher)
-                    j++;
-            }
+            while (j + 1 < binds.length && (first.digit && binds[j + 1].digit || first.arrow && binds[j + 1].arrow)
+                   && binds[j + 1].mods === first.mods
+                   && binds[j + 1].dispatcher === first.dispatcher)
+                j++;
 
-            if (j - i >= 2) {
-                const keys = binds[i].keys.slice(0, -1);
-                keys.push(binds[i].keys[binds[i].keys.length - 1] + " – "
-                          + binds[j].keys[binds[j].keys.length - 1]);
-                out.push({ keys: keys, desc: _rangeDesc(binds[i].dispatcher) });
-                i = j + 1;
+            const run = binds.slice(i, j + 1);
+            const keys = first.keys.slice(0, -1);
+            const lasts = run.map(b => b.keys[b.keys.length - 1]);
+            if (first.digit && run.length > 2) {
+                keys.push(lasts[0] + " – " + lasts[lasts.length - 1]);
+                add(keys, _rangeDesc(first.dispatcher));
+            } else if (first.arrow && run.length === 4) {
+                add(keys.concat(lasts), first.dispatcher === "movefocus"
+                    ? "Focar a janela ao lado" : "Mover a janela no encaixe");
             } else {
-                out.push(binds[i]);
-                i++;
+                for (const b of run)
+                    add(b.keys, b.desc);
             }
+            i = j + 1;
         }
         return out;
     }
 
     function _rangeDesc(dispatcher) {
         switch (dispatcher) {
-        case "workspace":             return "Switch to workspace 1–10";
-        case "movetoworkspace":       return "Move the window to workspace 1–10";
-        case "movetoworkspacesilent": return "Send the window to workspace 1–10 and stay put";
+        case "workspace":             return "Ir para a área 1–10";
+        case "movetoworkspace":       return "Levar a janela para a área 1–10";
+        case "movetoworkspacesilent": return "Mandar a janela para a área 1–10 sem sair daqui";
         }
         return dispatcher + " 1–10";
     }
@@ -253,7 +223,7 @@ Singleton {
     // Actions
     // ------------------------------------------------------------------
 
-    readonly property var _dirs: ({ l: "left", r: "right", u: "up", d: "down" })
+    readonly property var _dirs: ({ l: "à esquerda", r: "à direita", u: "acima", d: "abaixo" })
 
     function _describe(dispatcher, args, vars) {
         if (dispatcher === "exec")
@@ -268,31 +238,32 @@ Singleton {
         }
 
         switch (dispatcher) {
-        case "killactive":     return "Close the focused window";
-        case "exit":           return "Exit Hyprland";
-        case "togglefloating": return "Float / unfloat the window";
-        case "fullscreen":     return args === "1" ? "Maximize, keeping the bar and gaps"
-                                                   : "Fullscreen";
-        case "pin":            return "Keep the window on every workspace";
-        case "pseudo":         return "Pseudo-tile the window";
-        case "togglesplit":    return "Flip the split direction";
-        case "splitratio":     return "Resize the split (" + args + ")";
-        case "movefocus":      return "Focus the window " + (root._dirs[args] || args);
+        case "killactive":     return "Fechar a janela em foco";
+        case "exit":           return "Sair do Hyprland";
+        case "togglefloating": return "Soltar ou encaixar a janela";
+        case "fullscreen":     return args === "1" ? "Maximizar, mantendo a barra"
+                                                   : "Tela cheia";
+        case "pin":            return "Manter a janela em todas as áreas";
+        case "pseudo":         return "Encaixar mantendo o tamanho da janela";
+        case "togglesplit":    return "Virar a divisão";
+        case "splitratio":     return args.startsWith("-") ? "Mover a divisão para a esquerda ou para cima"
+                                                           : "Mover a divisão para a direita ou para baixo";
+        case "movefocus":      return "Focar a janela " + (root._dirs[args] || args);
         case "movewindow":     return root._dirs[args]
-                                    ? "Move the window " + root._dirs[args]
-                                    : "Drag to move a floating window";
-        case "resizewindow":   return "Drag to resize a floating window";
+                                    ? "Mover a janela " + root._dirs[args]
+                                    : "Arrastar para mover janela solta";
+        case "resizewindow":   return "Arrastar para redimensionar janela solta";
         case "workspace":      return _workspace(args);
         case "movetoworkspace":
-            return "Move the window to " + _target(args);
+            return "Levar a janela para " + _target(args);
         case "movetoworkspacesilent":
-            return "Send the window to " + _target(args) + " and stay put";
+            return "Mandar a janela para " + _target(args) + " sem sair daqui";
         case "togglespecialworkspace":
-            return "Toggle the " + args + " workspace";
+            return "Mostrar ou esconder a área " + args;
         case "focusmonitor":
-            return args === "+1" ? "Focus the next monitor"
-                 : args === "-1" ? "Focus the previous monitor"
-                 : "Focus monitor " + args;
+            return args === "+1" ? "Ir para o próximo monitor"
+                 : args === "-1" ? "Ir para o monitor anterior"
+                 : "Ir para o monitor " + args;
         }
 
         return args === "" ? dispatcher : dispatcher + " " + args;
@@ -302,16 +273,16 @@ Singleton {
         const rel = args.match(/^([re])([+-])(\d+)$/);
         if (rel) {
             const forward = rel[2] === "+";
-            return (forward ? "Next" : "Previous") + " workspace"
-                 + (rel[1] === "e" ? ", creating it if empty" : "");
+            return (forward ? "Próxima área" : "Área anterior")
+                 + (rel[1] === "e" ? ", criando se não existir" : "");
         }
-        return "Switch to " + _target(args);
+        return "Ir para " + _target(args);
     }
 
     function _target(args) {
         if (args.startsWith("special:"))
-            return "the " + args.slice(8) + " workspace";
-        return "workspace " + args;
+            return "a área " + args.slice(8);
+        return "a área " + args;
     }
 
     // $terminal, $fileManager, $browser, and $editor are defined in apps.conf,
@@ -322,13 +293,13 @@ Singleton {
     function _execDescribe(args, vars) {
         const term = args.match(/^\$terminal(?:\s+-e\s+(.+))?$/);
         if (term)
-            return term[1] ? "Open " + term[1] + " in a terminal" : "Open terminal";
-        if (args === "$fileManager") return "Open file manager";
-        if (args === "$browser")     return "Open browser";
-        if (args === "$editor")      return "Open editor";
-        if (args === "$launcher")    return "Open app launcher";
-        if (args === "$locker")      return "Lock the screen";
-        if (args === "$powermenu")   return "Open power menu";
+            return term[1] ? "Abrir " + term[1] + " no terminal" : "Abrir terminal";
+        if (args === "$fileManager") return "Abrir arquivos";
+        if (args === "$browser")     return "Abrir navegador";
+        if (args === "$editor")      return "Abrir editor";
+        if (args === "$launcher")    return "Buscar aplicativos, janelas e ações";
+        if (args === "$locker")      return "Bloquear a tela";
+        if (args === "$powermenu")   return "Abrir menu de energia";
 
         const cmd = root._command(args, vars);
         for (const rule of root._execRules)
@@ -348,32 +319,36 @@ Singleton {
     // command (see _execDescribe), so this list can lag without breaking
     // anything.
     readonly property var _execRules: [
-        { re: /tesseract/,               desc: "Screenshot a region and copy its text (OCR)" },
-        { re: /grim -g.*slurp/,          desc: "Screenshot a selected region to clipboard" },
-        { re: /Screenshots.*grim/,       desc: "Screenshot the full screen to a file and clipboard" },
-        { re: /^grim - \| wl-copy$/,     desc: "Screenshot the full screen to clipboard" },
-        { re: /rofi -show window/,       desc: "Open window switcher" },
-        { re: /overview toggle/,         desc: "Toggle window overview" },
-        { re: /cheatsheet toggle/,       desc: "Toggle this shortcuts window" },
-        { re: /hyprpicker/,              desc: "Pick a color from the screen" },
-        { re: /record\.sh/,              desc: "Start / stop screen recording" },
-        { re: /cliphist list/,           desc: "Open clipboard history" },
-        { re: /rofimoji/,                desc: "Open emoji picker" },
-        { re: /notification-daemon\.sh toggle/, desc: "Toggle do-not-disturb" },
-        { re: /wallpaper\.sh pick/,      desc: "Pick a wallpaper" },
-        { re: /zoom\.sh -/,              desc: "Zoom out" },
-        { re: /zoom\.sh/,                desc: "Zoom in" },
-        { re: /playerctl play-pause/,    desc: "Play / pause media" },
-        { re: /playerctl next/,          desc: "Next track" },
-        { re: /playerctl previous/,      desc: "Previous track" },
-        { re: /osd-action\.sh microphone-mute/, desc: "Mute / unmute microphone" },
-        { re: /osd-action\.sh volume-mute/,     desc: "Mute / unmute volume" },
-        { re: /osd-action\.sh volume-up/,       desc: "Volume up" },
-        { re: /osd-action\.sh volume-down/,     desc: "Volume down" },
-        { re: /osd-action\.sh brightness-up/,   desc: "Brightness up" },
-        { re: /osd-action\.sh brightness-down/, desc: "Brightness down" },
-        { re: /hyprctl kill/,            desc: "Force-kill the focused window" },
-        { re: /systemctl suspend/,       desc: "Suspend the system" }
+        { re: /tesseract/,               desc: "Selecionar uma região e copiar o texto (OCR)" },
+        { re: /grim -g.*slurp/,          desc: "Copiar imagem de uma região" },
+        { re: /Screenshots.*grim/,       desc: "Salvar e copiar imagem da tela inteira" },
+        { re: /^grim - \| wl-copy$/,     desc: "Copiar imagem da tela inteira" },
+        { re: /rofi -show drun/,         desc: "Abrir aplicativos pelo Rofi" },
+        { re: /rofi -show window/,       desc: "Trocar de janela" },
+        { re: /overview toggle/,         desc: "Visão geral das janelas" },
+        { re: /preferences toggle/,      desc: "Abrir os ajustes" },
+        { re: /session toggle/,          desc: "Menu de sessão: bloquear, sair, desligar" },
+        { re: /launcher toggle/,         desc: "Buscar aplicativos, janelas e ações" },
+        { re: /cheatsheet toggle/,       desc: "Mostrar estes atalhos" },
+        { re: /hyprpicker/,              desc: "Capturar uma cor da tela" },
+        { re: /record\.sh/,              desc: "Iniciar ou parar gravação da tela" },
+        { re: /cliphist list/,           desc: "Histórico da área de transferência" },
+        { re: /rofimoji/,                desc: "Escolher emoji" },
+        { re: /notification-daemon\.sh toggle/, desc: "Abrir as configurações rápidas" },
+        { re: /wallpaper\.sh pick/,      desc: "Escolher papel de parede" },
+        { re: /zoom\.sh -/,              desc: "Diminuir zoom" },
+        { re: /zoom\.sh/,                desc: "Aumentar zoom" },
+        { re: /playerctl play-pause/,    desc: "Tocar ou pausar" },
+        { re: /playerctl next/,          desc: "Próxima faixa" },
+        { re: /playerctl previous/,      desc: "Faixa anterior" },
+        { re: /osd-action\.sh microphone-mute/, desc: "Ligar ou desligar microfone" },
+        { re: /osd-action\.sh volume-mute/,     desc: "Ligar ou desligar som" },
+        { re: /osd-action\.sh volume-up/,       desc: "Aumentar volume" },
+        { re: /osd-action\.sh volume-down/,     desc: "Diminuir volume" },
+        { re: /osd-action\.sh brightness-up/,   desc: "Aumentar brilho" },
+        { re: /osd-action\.sh brightness-down/, desc: "Diminuir brilho" },
+        { re: /hyprctl kill/,            desc: "Forçar o fechamento de uma janela" },
+        { re: /systemctl suspend/,       desc: "Suspender" }
     ]
 
     // The command as it will actually run, not a label invented for it. A

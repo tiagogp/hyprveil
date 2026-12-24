@@ -14,6 +14,8 @@ Scope {
     property Item target: null
     property string text: ""
     property bool requested: false
+    // The dock's labels sit over it, the bar's hang under it.
+    property bool above: false
 
     onRequestedChanged: {
         if (requested && text !== "") showDelay.restart();
@@ -41,10 +43,11 @@ Scope {
         id: popup
 
         anchor.item: root.target
-        anchor.edges: Edges.Bottom
-        anchor.gravity: Edges.Bottom
+        anchor.edges: root.above ? Edges.Top : Edges.Bottom
+        anchor.gravity: root.above ? Edges.Top : Edges.Bottom
         anchor.adjustment: PopupAdjustment.SlideX
-        anchor.margins.bottom: Tokens.spacing2
+        anchor.margins.bottom: root.above ? 0 : Tokens.spacing2
+        anchor.margins.top: root.above ? -Tokens.spacing3 : 0
         implicitWidth: Math.min(320, metrics.width + Tokens.spacing2 * 2)
         implicitHeight: Math.max(Tokens.spacing8,
             label.contentHeight + Tokens.spacing2 * 2)
@@ -55,6 +58,7 @@ Scope {
         Surface {
             anchors.fill: parent
             elevation: 2
+            glass: true
             radius: Tokens.radiusSm
 
             Text {
@@ -68,7 +72,7 @@ Scope {
                 color: Tokens.text
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
             }
         }
     }

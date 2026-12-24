@@ -36,7 +36,8 @@ PopupWindow {
     Surface {
         anchors.fill: parent
         elevation: 2
-        radius: Tokens.radiusSm
+        glass: true
+        radius: Tokens.radiusMd
 
         focus: true
         Keys.onEscapePressed: popup.visible = false
@@ -54,19 +55,19 @@ PopupWindow {
                     required property var modelData
                     Layout.fillWidth: true
                     implicitHeight: Tokens.spacing8
-                    radius: Tokens.radiusXs
+                    radius: Tokens.inner(Tokens.radiusMd, Tokens.spacing2)
                     color: rowMouse.containsMouse ? Accent.accentSoft : "transparent"
 
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: modelData.title || "Untitled window"
+                    Accessible.name: modelData.title || "Janela sem título"
 
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         anchors.fill: parent
                         anchors.leftMargin: Tokens.spacing2
                         anchors.rightMargin: Tokens.spacing2
                         verticalAlignment: Text.AlignVCenter
-                        text: modelData.title || "Untitled window"
+                        text: modelData.title || "Janela sem título"
                         font.family: Tokens.fontUi
                         font.pixelSize: Tokens.textXs
                         color: Tokens.text

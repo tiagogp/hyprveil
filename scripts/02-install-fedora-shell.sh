@@ -13,7 +13,7 @@ hv_show_enabled_repos
 
 STAGE_FAIL=0
 hv_install_group required "Fedora desktop shell" - \
-    waybar rofi wlogout gnome-control-center fira-code-fonts papirus-icon-theme || STAGE_FAIL=1
+    waybar rofi wlogout gnome-control-center jetbrains-mono-fonts papirus-icon-theme || STAGE_FAIL=1
 
 hv_section "Notification + quick-settings backend"
 # Quickshell is the default: it draws the bar, dock, and quick-settings panel and
@@ -83,7 +83,7 @@ hv_install_group optional "color picker shortcut" "$HV_HYPRLAND_COPR" hyprpicker
 # Install the supported backends and on-demand editors. Do not switch network
 # managers or enable radios/services here: report their readiness in doctor.sh.
 hv_install_group required "Wi-Fi and Bluetooth integration" - \
-    NetworkManager nm-connection-editor bluez blueman || STAGE_FAIL=1
+    NetworkManager nm-connection-editor bluez blueman python3-gobject || STAGE_FAIL=1
 
 hv_install_group required "Waybar helper and desktop-entry dock runtime" - jq util-linux glib2
 

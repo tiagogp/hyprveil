@@ -14,6 +14,8 @@
 set -uo pipefail
 
 have() { command -v "$1" >/dev/null 2>&1; }
+# The pairing agent and network-tools.py talk to D-Bus through PyGObject.
+have_gi() { have python3 && python3 -c "from gi.repository import Gio" >/dev/null 2>&1; }
 
 # Never wait indefinitely for a driver or D-Bus service. NameHasOwner is a
 # read-only lookup and does not start an absent system service.
@@ -37,107 +39,107 @@ if have brightnessctl; then
     shopt -s nullglob
     backlights=("${HYPRVEIL_SYSFS_ROOT:-/sys}"/class/backlight/*)
     if [ "${#backlights[@]}" -gt 0 ]; then
-        add backlight "Backlight brightness" 1 0 ""
+        add backlight "Brilho da tela interna" 1 0 ""
     else
-        add backlight "Backlight brightness" 0 0 "No /sys/class/backlight device — expected on desktops without an eDP panel"
+        add backlight "Brilho da tela interna" 0 0 "Nenhuma tela interna com brilho ajustável — normal em computador de mesa"
     fi
 else
-    add backlight "Backlight brightness" 0 0 "sudo dnf install brightnessctl"
+    add backlight "Brilho da tela interna" 0 0 "sudo dnf install brightnessctl"
 fi
 
 # --- DDC (external monitor brightness) -------------------------------------
 if have ddcutil; then
     if bounded ddcutil detect --brief >/dev/null 2>&1; then
-        add ddc "External monitor brightness (DDC)" 1 0 ""
+        add ddc "Brilho do monitor externo (DDC)" 1 0 ""
     else
-        add ddc "External monitor brightness (DDC)" 0 0 "ddcutil installed but no display answered — check the i2c-dev kernel module is loaded"
+        add ddc "Brilho do monitor externo (DDC)" 0 0 "Nenhum monitor respondeu — confira se o módulo i2c-dev está carregado"
     fi
 else
-    add ddc "External monitor brightness (DDC)" 0 0 "sudo dnf install ddcutil (and load the i2c-dev module)"
+    add ddc "Brilho do monitor externo (DDC)" 0 0 "sudo dnf install ddcutil (e carregue o módulo i2c-dev)"
 fi
 
 # --- Connectivity ----------------------------------------------------------
 if ! have nmcli; then
-    add wifi "Wi-Fi" 0 0 "sudo dnf install NetworkManager nm-connection-editor"
+    add wifi "Wi-Fi" 0 0 "sudo dnf install NetworkManager"
 elif ! bus_owned org.freedesktop.NetworkManager; then
-    add wifi "Wi-Fi" 0 1 "NetworkManager is not running or system D-Bus is unavailable; check your network manager before starting it"
+    add wifi "Wi-Fi" 0 1 "O NetworkManager não está rodando; confira qual gerenciador de rede você usa antes de iniciá-lo"
 elif ! bounded nmcli -t -f TYPE device status 2>/dev/null | grep -Fx wifi >/dev/null; then
-    add wifi "Wi-Fi" 0 0 "No Wi-Fi adapter detected; check driver, rfkill and hardware"
-elif ! have nm-connection-editor; then
-    add wifi "Wi-Fi" 1 1 "sudo dnf install nm-connection-editor for hidden and enterprise networks"
+    add wifi "Wi-Fi" 0 0 "Nenhum adaptador Wi-Fi encontrado; confira driver, rfkill e hardware"
+elif ! have_gi; then
+    add wifi "Wi-Fi" 1 1 "sudo dnf install python3-gobject para redes ocultas e detalhes da conexão"
 else
     add wifi "Wi-Fi" 1 0 ""
 fi
 
 if ! have bluetoothctl; then
-    add bluetooth "Bluetooth" 0 0 "sudo dnf install bluez blueman"
+    add bluetooth "Bluetooth" 0 0 "sudo dnf install bluez"
 elif ! bus_owned org.bluez; then
-    add bluetooth "Bluetooth" 0 1 "BlueZ is not running or system D-Bus is unavailable; check bluetooth.service"
+    add bluetooth "Bluetooth" 0 1 "O serviço de Bluetooth não está rodando; confira o bluetooth.service"
 elif [ -z "$(bounded bluetoothctl list 2>/dev/null)" ]; then
-    add bluetooth "Bluetooth" 0 0 "No Bluetooth controller detected; check driver, rfkill and hardware"
-elif ! have blueman-manager; then
-    add bluetooth "Bluetooth" 1 1 "sudo dnf install blueman for authenticated pairing"
+    add bluetooth "Bluetooth" 0 0 "Nenhum adaptador Bluetooth encontrado; confira driver, rfkill e hardware"
+elif ! have_gi; then
+    add bluetooth "Bluetooth" 1 1 "sudo dnf install python3-gobject para parear com código"
 else
     add bluetooth "Bluetooth" 1 0 ""
 fi
 
 # --- Night light -------------------------------------------------------------
 if have hyprsunset; then
-    add nightlight "Night light" 1 0 ""
+    add nightlight "Luz noturna" 1 0 ""
 else
-    add nightlight "Night light" 0 0 "sudo dnf install hyprsunset"
+    add nightlight "Luz noturna" 0 0 "sudo dnf install hyprsunset"
 fi
 
 # --- Power profiles ------------------------------------------------------
 if have powerprofilesctl; then
-    add powerprofiles "Power profiles" 1 0 ""
+    add powerprofiles "Perfis de energia" 1 0 ""
 else
-    add powerprofiles "Power profiles" 0 0 "sudo dnf install power-profiles-daemon"
+    add powerprofiles "Perfis de energia" 0 0 "sudo dnf install power-profiles-daemon"
 fi
 
 # --- Clipboard -----------------------------------------------------------
 if have cliphist && have wl-copy; then
-    add clipboard "Clipboard history" 1 0 ""
+    add clipboard "Histórico da área de transferência" 1 0 ""
 elif have wl-copy; then
-    add clipboard "Clipboard history" 0 1 "sudo dnf install cliphist (wl-clipboard is already present)"
+    add clipboard "Histórico da área de transferência" 0 1 "sudo dnf install cliphist (o wl-clipboard já está instalado)"
 else
-    add clipboard "Clipboard history" 0 0 "sudo dnf install cliphist wl-clipboard"
+    add clipboard "Histórico da área de transferência" 0 0 "sudo dnf install cliphist wl-clipboard"
 fi
 
 # --- Screenshot / OCR ------------------------------------------------------
 if have grim && have slurp; then
-    add screenshot "Screenshot / region capture" 1 0 ""
+    add screenshot "Captura de tela" 1 0 ""
 else
-    add screenshot "Screenshot / region capture" 0 0 "sudo dnf install grim slurp"
+    add screenshot "Captura de tela" 0 0 "sudo dnf install grim slurp"
 fi
 if have tesseract; then
-    add ocr "Screenshot OCR" 1 0 ""
+    add ocr "Texto a partir da captura (OCR)" 1 0 ""
 else
-    add ocr "Screenshot OCR" 0 0 "sudo dnf install tesseract"
+    add ocr "Texto a partir da captura (OCR)" 0 0 "sudo dnf install tesseract"
 fi
 
 # --- Wallpaper-derived accent (Matugen, optional alternative provider) -----
 if have matugen; then
-    add matugen "Matugen (optional accent provider)" 1 0 ""
+    add matugen "Matugen (cor alternativa)" 1 0 ""
 else
-    add matugen "Matugen (optional accent provider)" 0 0 "cargo install matugen — optional; Hyprveil's own accent algorithm is the default and needs nothing"
+    add matugen "Matugen (cor alternativa)" 0 0 "cargo install matugen — opcional; o cálculo de cor do Hyprveil já funciona sozinho"
 fi
 
-# --- Calendar events (EDS) --------------------------------------------------
+# --- Eventos do calendário (EDS) --------------------------------------------------
 if have gdbus && bounded gdbus call --session \
         --dest org.gnome.evolution.dataserver.Calendar8 \
         --object-path /org/gnome/evolution/dataserver/CalendarFactory \
         --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1; then
-    add calendar-events "Calendar events (EDS)" 1 0 ""
+    add calendar-events "Eventos do calendário (EDS)" 1 0 ""
 else
-    add calendar-events "Calendar events (EDS)" 0 0 "sudo dnf install evolution-data-server; add an account in gnome-online-accounts"
+    add calendar-events "Eventos do calendário (EDS)" 0 0 "sudo dnf install evolution-data-server e adicione uma conta no gnome-online-accounts"
 fi
 
 # --- Notification backend ---------------------------------------------------
 if pgrep -x quickshell >/dev/null 2>&1 || pgrep -x qs >/dev/null 2>&1; then
-    add notifications "Notification backend" 1 0 ""
+    add notifications "Notificações" 1 0 ""
 else
-    add notifications "Notification backend" 0 0 "$HOME/.config/hypr/scripts/notification-daemon.sh start"
+    add notifications "Notificações" 0 0 "$HOME/.config/hypr/scripts/notification-daemon.sh start"
 fi
 
 emit_text() {

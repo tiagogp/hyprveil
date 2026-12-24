@@ -77,12 +77,17 @@ state=$(QS_CONFIG_PATH="$QS_CONFIG" timeout 5 env -u QS_CONFIG_NAME -u QS_MANIFE
 # Setting `locked` requests the protocol; only `secure` confirms that the
 # compositor accepted it. Give that asynchronous acknowledgement a bounded wait.
 if [ "$state" = locking ]; then
-    deadline=$((SECONDS + 5))
+    deadline=$((SECONDS + 8))
     while [ "$SECONDS" -lt "$deadline" ]; do
         sleep 0.1
         state=$(QS_CONFIG_PATH="$QS_CONFIG" timeout 1 env -u QS_CONFIG_NAME -u QS_MANIFEST \
             "$QS_BIN" ipc call lock isLocked 2>/dev/null) \
-            || fallback "the shell stopped answering while locking"
+            || {
+                # 124 is timeout's: busy drawing the lock, on a slow machine, is
+                # not gone. The deadline still bounds the wait.
+                [ "$?" -eq 124 ] || fallback "the shell stopped answering while locking"
+                state=locking
+            }
         [ "$state" != locking ] || continue
         break
     done

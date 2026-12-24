@@ -15,7 +15,11 @@ Singleton {
     // SystemClock also aligns its update to the real minute boundary instead of
     // polling every second and checking whether the minute changed.
     readonly property string clock: Qt.formatDateTime(systemClock.date, "hh:mm")
-    readonly property string date: Qt.formatDateTime(systemClock.date, "dddd, MMMM d")
+    readonly property string date: Qt.locale("pt_BR").toString(systemClock.date, "dddd, d 'de' MMMM")
+
+    // "qui, 24 dez": the bar's short form, without the locale's full stops.
+    readonly property string shortDate:
+        Qt.locale("pt_BR").toString(systemClock.date, "ddd, d MMM").replace(/\./g, "")
 
     // The current date, exposed so the calendar can highlight today reactively.
     // Minute precision includes midnight, so the highlight rolls over without a
@@ -27,7 +31,7 @@ Singleton {
         precision: SystemClock.Minutes
     }
 
-    // Relative timestamps for notification cards ("now", "4m", "2h").
+    // Relative timestamps for notification cards ("agora", "4 min", "2 h").
     //
     // Guards the input rather than trusting it: every comparison against NaN is
     // false, so a missing or invalid date used to fall all the way through to
@@ -36,10 +40,10 @@ Singleton {
         const ms = when instanceof Date ? when.getTime() : NaN;
         if (isNaN(ms)) return "";
         const mins = Math.floor((systemClock.date.getTime() - ms) / 60000);
-        if (mins < 1) return "now";
-        if (mins < 60) return mins + "m";
+        if (mins < 1) return "agora";
+        if (mins < 60) return mins + " min";
         const hours = Math.floor(mins / 60);
-        if (hours < 24) return hours + "h";
-        return Math.floor(hours / 24) + "d";
+        if (hours < 24) return hours + " h";
+        return Math.floor(hours / 24) + " d";
     }
 }

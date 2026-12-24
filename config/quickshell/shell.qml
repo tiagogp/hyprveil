@@ -20,6 +20,7 @@ import "Osd"
 import "Overview"
 import "Launcher"
 import "Session"
+import "Screensaver"
 import "Welcome"
 
 ShellRoot {
@@ -50,11 +51,11 @@ ShellRoot {
         delegate: Dock {
             required property var modelData
             screen: modelData
-            pinPicker: dockPins
+            pinPicker: pinPanel
         }
     }
 
-    PinPicker { id: dockPins }
+    PinPicker { id: pinPanel }
 
     // Popups are deliberately NOT per-monitor. The design stacks them top-right
     // on the focused output; drawing the same toast on every screen is noise,
@@ -80,6 +81,7 @@ ShellRoot {
         integrations: integrationsPanel
         preferences: preferencesPanel
         appLauncher: launcher
+        session: sessionPanel
     }
 
     // "Sistema > Integrações" — the capability doctor, reachable from Quick
@@ -87,10 +89,17 @@ ShellRoot {
     // other modals.
     Integrations { id: integrationsPanel }
 
-    // Preferences — bar/dock/accent/Calm Mode/launcher providers/monitors/
-    // scenes, all through settings-store.sh. Reachable from Quick Settings or
-    // `qs ipc call preferences toggle`.
-    Preferences { id: preferencesPanel }
+    // The Settings window: network, Bluetooth, sound, displays, input, power and
+    // the shell's own preferences. Reachable from Quick Settings, SUPER+I or
+    // `qs ipc call preferences page <id>`.
+    Preferences {
+        id: preferencesPanel
+        wallpapers: wallpaperPicker
+        cheatsheet: keybindSheet
+        dockPins: pinPanel
+        session: sessionPanel
+        notifications: notifs
+    }
 
     // The wallpaper picker. wallpaper.sh owns the state and the Hyprpaper IPC;
     // this only renders `list` and calls `apply`.
@@ -126,7 +135,16 @@ ShellRoot {
     // Reads the same notification scope the bar and panel do, so the lock can
     // report how many arrived while away. It shows the count only — never the
     // contents.
-    Lock { notifications: notifs }
+    Lock {
+        id: lockScreen
+        notifications: notifs
+    }
+
+    // The resting screen hypridle shows a while before locking.
+    Screensaver {
+        wallpaper: lockScreen.wallpaperPath
+        blocked: lockScreen.secure
+    }
 
     // Bluetooth connect/disconnect and low-battery notifications. Sends through
     // notify-send so they land in the same history and honour the same DND as
