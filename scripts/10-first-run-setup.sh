@@ -16,7 +16,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
 . "$REPO/scripts/lib/install-common.sh"
-# shellcheck source=../config/hypr/scripts/lib/local-conf.sh
+# shellcheck source=config/hypr/scripts/lib/local-conf.sh
 . "$REPO/config/hypr/scripts/lib/local-conf.sh"
 
 SETUP_STATE="$HV_STATE_HOME/setup.conf"

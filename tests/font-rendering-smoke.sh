@@ -16,6 +16,7 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 has() { grep -qF -- "$1" "$2" || fail "$3"; }
 
 for name in gsettings flatpak dbus-update-activation-environment; do
+    # shellcheck disable=SC2016 # expands in the fake program, not here
     printf '#!/usr/bin/env bash\nprintf "%%s %%s\\n" "%s" "$*" >> "$CALLS"\n' "$name" > "$TMP/bin/$name"
 done
 cat > "$TMP/bin/hyprctl" <<'FAKE'
@@ -23,6 +24,7 @@ cat > "$TMP/bin/hyprctl" <<'FAKE'
 printf 'hyprctl %s\n' "$*" >> "$CALLS"
 [ "$1" != monitors ] || printf '[{"scale":1.00},{"scale":1.50}]\n'
 FAKE
+# shellcheck disable=SC2016 # expands in the fake program, not here
 printf '#!/usr/bin/env bash\ncat >> "$CALLS"\n' > "$TMP/bin/xrdb"
 chmod +x "$TMP/bin/"*
 

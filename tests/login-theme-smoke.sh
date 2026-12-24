@@ -34,7 +34,8 @@ dm() { basename "$(readlink "$R/etc/systemd/system/display-manager.service")"; }
 tree() { (cd "$R" && find . \( -type f -o -type l \) | sort); }
 
 before=$(tree)
-bash "$T" --preview | grep -q 'gdm.service -> greetd' || fail "preview does not name the change"
+preview=$(bash "$T" --preview)
+grep -q 'gdm.service -> greetd' <<<"$preview" || fail "preview does not name the change"
 [ "$(tree)" = "$before" ] || fail "preview wrote something"
 
 bash "$T" --install >/dev/null
@@ -42,7 +43,9 @@ S="$R/usr/share/hyprveil-login"
 [ "$(dm)" = greetd.service ] || fail "greetd was not enabled"
 grep -q evil "$S/quickshell/Accent.qml" && fail "the login runs QML from the home folder"
 [ -f "$S/quickshell/greeter.qml" ] && [ -f "$S/fonts/Geist.ttf" ] || fail "the greeter or its fonts are missing"
-grep -q 'kb_layout = br' "$S/hyprland.conf" && grep -q 'kb_variant = abnt2' "$S/hyprland.conf" || fail "the keyboard layout was not carried over"
+for line in 'kb_layout = br' 'kb_variant = abnt2'; do
+    grep -q "$line" "$S/hyprland.conf" || fail "the keyboard layout was not carried over"
+done
 grep -q '/usr/libexec/hyprveil-login' "$R/etc/greetd/config.toml" || fail "greetd does not run the greeter"
 grep -q 'exec agreety' "$R/usr/libexec/hyprveil-login" || fail "no text login behind the graphical one"
 D="$R/var/lib/hyprveil-login"
@@ -60,6 +63,7 @@ cat > "$W/start-hyprland" <<'MOCK'
 echo "gui${LIBGL_ALWAYS_SOFTWARE:-0}" >> "$TRACE"
 [ "${WORKS:-}" != "${LIBGL_ALWAYS_SOFTWARE:-0}" ] || touch "$HYPRVEIL_LOGIN_READY"
 MOCK
+# shellcheck disable=SC2016 # expands in the fake program, not here
 printf '#!/bin/sh\necho text >> "$TRACE"\n' > "$W/agreety"
 printf '#!/bin/sh\ncat >/dev/null\n' > "$W/systemd-cat"
 chmod +x "$W"/*

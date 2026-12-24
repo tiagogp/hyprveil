@@ -10,7 +10,7 @@ STATE_HOME="${HYPRVEIL_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/hyprvei
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 SETUP_STATE="$STATE_HOME/setup.conf"
 MONITOR_STATE="$STATE_HOME/monitors.tsv"
-# shellcheck source=lib/local-conf.sh
+# shellcheck source=config/hypr/scripts/lib/local-conf.sh
 . "$(dirname "$(readlink -f "$0")")/lib/local-conf.sh"
 
 usage() {

@@ -25,6 +25,7 @@ if "$TOOL" blur huge 2>/dev/null; then fail "accepted an unknown blur"; fi
 [ "$("$TOOL" get)" = 'strong off 55 3 3' ] || fail "blur was not saved"
 
 # A compositor the shader was not written for: refuse, and keep the old choice.
+# shellcheck disable=SC2016 # expands in the fake program, not here
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$CALLS"\n[ "$2" != version ] || printf "{\\"commit\\":\\"other\\"}\\n"\n' > "$TMP/bin/hyprctl"
 chmod +x "$TMP/bin/hyprctl"
 export HYPRLAND_INSTANCE_SIGNATURE=test
