@@ -21,7 +21,7 @@ The interface is in Brazilian Portuguese; the documentation is in English.
 
 Change the wallpaper and the accent follows:
 
-![The same desktop with a blue wallpaper](docs/images/desktop-accent.webp)
+![The same desktop with the Terracota veil and its accent](docs/images/desktop-accent.webp)
 
 The optional boot animation:
 
