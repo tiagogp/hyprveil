@@ -24,14 +24,14 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        radius: Tokens.radiusLg
+        radius: Tokens.radiusMd
         antialiasing: true
         readonly property color restingColor: control.embedded || control.compact
             ? "transparent"
-            : control.selected ? Qt.tint(Tokens.surface, Qt.alpha(Accent.accent, 0.17))
-                : Tokens.surface
+            : control.selected ? Qt.alpha(Accent.accent, 0.17)
+                : Tokens.card
         color: details.hovered
-            ? Qt.tint(restingColor, Qt.rgba(1, 1, 1, 0.08))
+            ? (control.selected ? Qt.alpha(Accent.accent, 0.26) : Tokens.control)
             : restingColor
         border.width: details.activeFocus ? 2 : 0
         border.color: Tokens.text
@@ -50,10 +50,10 @@ FocusScope {
             id: action
             implicitWidth: control.compact || control.embedded ? 36 : 44
             implicitHeight: implicitWidth
-            radius: control.selected ? Tokens.radiusMd : Tokens.radiusPill
+            radius: Tokens.radiusSm
             antialiasing: true
             color: control.selected && !control.embedded ? Accent.accent
-                : tap.pressed || hover.hovered ? Tokens.stateHoverSurface : Tokens.elevated
+                : tap.pressed || hover.hovered ? Tokens.controlHover : Tokens.control
             activeFocusOnTab: control.canToggle
             border.width: activeFocus ? 2 : 0
             border.color: Tokens.text
@@ -65,13 +65,6 @@ FocusScope {
             Accessible.onPressAction: if (control.canToggle) control.toggled()
             Keys.onSpacePressed: if (control.canToggle) control.toggled()
             Keys.onReturnPressed: if (control.canToggle) control.toggled()
-            Behavior on radius {
-                NumberAnimation {
-                    duration: Motion.duration(Tokens.dur2h)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tokens.easeEffect
-                }
-            }
             Behavior on color {
                 ColorAnimation { duration: Motion.duration(Tokens.dur2) }
             }
@@ -121,19 +114,19 @@ FocusScope {
                     Text {
                         Layout.fillWidth: true
                         text: control.label
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Tokens.text
-                        font.family: Tokens.fontUi
-                        font.pixelSize: control.compact ? Tokens.textSm : Tokens.textMd
-                        font.weight: Tokens.weightSemibold
+                        font.family: Tokens.fontTitle
+                        font.pixelSize: control.compact ? Tokens.textMd : Tokens.textLg
+                        font.weight: Tokens.weightMedium
                     }
                     Text {
                         Layout.fillWidth: true
                         visible: control.status !== ""
                         text: control.status
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         color: Tokens.muted

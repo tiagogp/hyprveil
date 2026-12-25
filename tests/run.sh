@@ -150,8 +150,16 @@ ok "Markdown files have valid local links and formatting"
 
 for test in tests/lock-smoke.sh \
             tests/boot-theme-smoke.sh \
+            tests/login-theme-smoke.sh \
+            tests/personal-apps-smoke.sh \
             tests/settings-smoke.sh \
+            tests/veil-smoke.sh \
+            tests/hypr-settings-smoke.sh \
+            tests/deploy-smoke.sh \
+            tests/font-rendering-smoke.sh \
+            tests/glass-smoke.sh \
             tests/session-smoke.sh \
+            tests/notification-store-smoke.sh \
             tests/connectivity-doctor-smoke.sh \
             tests/bluetooth-tools-smoke.sh \
             tests/palette-drift-smoke.sh \
@@ -162,6 +170,9 @@ done
 
 printf '\n== tests/plymouth-theme-smoke.py ==\n'
 python3 tests/plymouth-theme-smoke.py
+
+printf '\n== tests/design-system-smoke.py ==\n'
+python3 tests/design-system-smoke.py
 
 if python3 -c 'import PySide6.QtQml' >/dev/null 2>&1; then
     for test in tests/*-qml-smoke.py; do

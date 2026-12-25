@@ -7,6 +7,7 @@ STATE_FILE="$STATE_HOME/wallpapers.json"
 LOCK_FILE="$STATE_HOME/wallpapers.lock"
 WALLPAPER_DIR="${HYPRVEIL_WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+VEIL_DIR="${HYPRVEIL_VEIL_DIR:-$SCRIPT_DIR/../wallpapers}"
 DEFAULT_WALLPAPER="${HYPRVEIL_DEFAULT_WALLPAPER:-$SCRIPT_DIR/../wallpaper-default.jpg}"
 ACCENT_HELPER="${HYPRVEIL_ACCENT_HELPER:-$SCRIPT_DIR/accent.sh}"
 BACKEND="${HYPRVEIL_WALLPAPER_BACKEND:-hyprpaper}"
@@ -199,8 +200,14 @@ swaybg_mode() {
 # the background process recorded for this Hyprland instance.
 apply_swaybg() (
     local binary instance_dir pid_file previous monitor path fit runtime pid
-    local -a options=()
+    local -a options=() launch=()
     binary=$(command -v swaybg) || return 1
+    # systemd gives a login session CAP_WAKE_ALARM, and everything Hyprland starts
+    # inherits it. The sandbox that decodes images refuses to run with it, and the
+    # wallpaper comes out black.
+    if command -v setpriv >/dev/null 2>&1; then
+        launch=(setpriv --ambient-caps=-all --inh-caps=-all)
+    fi
     instance_dir="${XDG_RUNTIME_DIR:?}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:?}"
     [ -d "$instance_dir" ] || return 1
     pid_file="$instance_dir/hyprveil-swaybg.pid"
@@ -220,7 +227,7 @@ apply_swaybg() (
     done < <(connected_monitors || true)
 
     previous=$(cat "$pid_file" 2>/dev/null) || previous=
-    "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    "${launch[@]}" "$binary" "${options[@]}" </dev/null >/dev/null 2>&1 8>&- 9>&- &
     pid=$!
     sleep 0.15
     kill -0 "$pid" 2>/dev/null || return 1
@@ -287,6 +294,8 @@ derive_accent() {
         "$ACCENT_HELPER" chrome "$image" >/dev/null \
             || warn "the bar opacity could not be derived from $image"
     fi
+    # The login screen follows the desktop, where it is installed.
+    [ ! -x "$SCRIPT_DIR/login-sync.sh" ] || "$SCRIPT_DIR/login-sync.sh" || true
 }
 
 apply_command() {
@@ -411,11 +420,14 @@ json_array() {
 # The catalog the Quickshell grid renders: available images, connected outputs, and
 # saved selection it highlights as active.
 list_command() {
-    local -a images=() outputs=()
-    local path monitor images_json outputs_json fallback_path bundled='' accent_auto=false
+    local -a images=() outputs=() veils=()
+    local path monitor images_json veils_json outputs_json fallback_path bundled='' accent_auto=false
     while IFS= read -r -d '' path; do
         images+=("$path")
     done < <(find_images)
+    for path in "$VEIL_DIR"/veu-*.jpg; do
+        [ -r "$path" ] && veils+=("$(absolute_path "$path")")
+    done
     while IFS= read -r monitor; do
         [ -n "$monitor" ] && outputs+=("$monitor")
     done < <(connected_monitors || true)
@@ -434,6 +446,7 @@ list_command() {
         accent_auto=true
     fi
     images_json=$(json_array "${images[@]}")
+    veils_json=$(json_array "${veils[@]}")
     outputs_json=$(json_array "${outputs[@]}")
     jq -n \
         --arg dir "$WALLPAPER_DIR" \
@@ -441,9 +454,10 @@ list_command() {
         --arg fallbackPath "$fallback_path" \
         --argjson accentAuto "$accent_auto" \
         --argjson images "$images_json" \
+        --argjson veils "$veils_json" \
         --argjson outputs "$outputs_json" \
         --slurpfile state "$STATE_FILE" \
-        '{dir: $dir, bundled: $bundled, accentAuto: $accentAuto, images: $images, outputs: $outputs,
+        '{dir: $dir, bundled: $bundled, accentAuto: $accentAuto, images: $images, veils: $veils, outputs: $outputs,
           fallback: ($state[0].fallback + {path: $fallbackPath}), monitors: $state[0].monitors}'
 }
 
@@ -494,6 +508,12 @@ pick_command() {
         paths+=("$(absolute_path "$DEFAULT_WALLPAPER")")
         labels+=("1 Padrão do Hyprveil")
     fi
+    for path in "$VEIL_DIR"/veu-*.jpg; do
+        [ -r "$path" ] || continue
+        choice=$(basename "$path" .jpg)
+        paths+=("$(absolute_path "$path")")
+        labels+=("${#paths[@]} Véu ${choice#veu-}")
+    done
     while IFS= read -r -d '' path; do
         paths+=("$path")
         printf -v index '%03d' "${#paths[@]}"

@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Widgets
 import ".."
 import "../Services"
+import "../Bar" as Bar
 
 Item {
     id: tile
@@ -32,7 +33,7 @@ Item {
     // stored position, so there is nothing for a drop to write.
     property bool draggable: false
 
-    // Set while a long press is holding this tile. The dock reads it to place
+    // Set while this tile is picked up, by pulling it or by a long press. The dock reads it to place
     // the drop indicator and to know a release is a reorder, not a click.
     property bool dragging: false
     // Horizontal travel since the press, applied as a transform rather than to
@@ -51,7 +52,28 @@ Item {
     signal dragEnded()
     signal dragCanceled()
 
-    implicitWidth: 44
+    // A running app that is not pinned opens its own gap in the row and closes
+    // it again on the way out; pinned tiles are simply there.
+    property bool temporary: false
+    property bool present: true
+    property real room: temporary ? 0 : 1
+    Component.onCompleted: if (temporary) room = Qt.binding(() => present ? 1 : 0)
+    Behavior on room {
+        NumberAnimation {
+            duration: Motion.duration(Tokens.dur3)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Tokens.easeOut
+        }
+    }
+    opacity: room
+    Layout.leftMargin: -Tokens.spacing2 * (1 - room)
+
+    // Set by a click that starts an app, until its first window shows up.
+    property bool launching: false
+    onRunningChanged: launching = false
+    Timer { running: tile.launching; interval: 6000; onTriggered: tile.launching = false }
+
+    implicitWidth: 44 * room
     implicitHeight: 44
 
     // Above its neighbours while lifted, so it passes over them rather than
@@ -60,11 +82,9 @@ Item {
 
     transform: Translate { x: tile.dragOffset }
 
-    // Only the snap back is animated in practice — during the drag the offset is
-    // rewritten every mouse move, which the animation tracks closely enough to
-    // read as direct manipulation while still smoothing the jitter of a hand
-    // holding a button down.
+    // Only the snap back is animated: a held tile stays under the hand.
     Behavior on dragOffset {
+        enabled: !tile.dragging
         NumberAnimation {
             duration: Motion.duration(Tokens.dur1)
             easing.type: Easing.BezierSpline
@@ -78,7 +98,7 @@ Item {
     // exactly one case: a tile picked up for reordering has genuinely left the
     // row and is now attached to the pointer, which is a different signal than
     // hover and reads as "this is being dragged", not "this is magnified".
-    scale: tile.dragging ? 1.16 : 1.0
+    scale: tile.dragging ? 1.16 : mouse.pressed ? 0.94 : 0.6 + 0.4 * tile.room
 
     Behavior on scale {
         NumberAnimation {
@@ -96,13 +116,15 @@ Item {
         Icons.resolve(entry?.icon, desktopId, appId, glyph === "")
 
     Rectangle {
-        anchors.fill: parent
+        id: face
+        width: 44
+        height: 44
+        anchors.horizontalCenter: parent.horizontalCenter
         radius: Tokens.radiusSm
-        color: tile.active ? Accent.accentSoft
-             : mouse.containsMouse ? Tokens.stateHoverSurface
-             : Qt.rgba(0, 0, 0, 0.4)
-        border.width: tile.active ? 1 : 0
-        border.color: Accent.accentOnChrome
+        color: tile.active ? Glass.selected
+             : mouse.containsMouse ? Tokens.controlHover
+             : "transparent"
+        antialiasing: true
 
         Behavior on color {
             ColorAnimation {
@@ -116,6 +138,24 @@ Item {
             id: icon
             anchors.centerIn: parent
             implicitSize: Tokens.iconLg
+            // Opening takes a second or two with nothing to show for the
+            // click, so the icon hops until the window arrives.
+            transform: Translate { id: hop }
+            // Rises to meet the pointer; the tile itself stays put.
+            readonly property bool lifted: mouse.containsMouse && !mouse.pressed && !tile.dragging
+            scale: lifted ? 1.14 : 1
+            anchors.verticalCenterOffset: lifted ? -2 : 0
+            Behavior on scale { NumberAnimation { duration: Motion.duration(Tokens.dur2h); easing.type: Easing.OutBack } }
+            Behavior on anchors.verticalCenterOffset { NumberAnimation { duration: Motion.duration(Tokens.dur2h); easing.type: Easing.OutCubic } }
+            SequentialAnimation {
+                running: tile.launching && Motion.duration(1) > 0
+                loops: Animation.Infinite
+                onStopped: settle.start()
+                NumberAnimation { target: hop; property: "y"; to: -7; duration: 260; easing.type: Easing.OutQuad }
+                NumberAnimation { target: hop; property: "y"; to: 0; duration: 260; easing.type: Easing.InQuad }
+                PauseAnimation { duration: 90 }
+            }
+            NumberAnimation { id: settle; target: hop; property: "y"; to: 0; duration: Tokens.dur1; easing.type: Easing.OutQuad }
             // Keyed on the resolved path, not on `entry`: an app whose desktop
             // entry is missing still has an icon, and hiding it because the
             // entry is null is what emptied the dock.
@@ -193,8 +233,16 @@ Item {
 
         // Where the press landed, so travel is measured from the grab point
         // rather than from the tile's centre — a tile grabbed by its edge should
-        // not jump to centre itself under the cursor.
+        // not jump to centre itself under the cursor. In the window's coordinates,
+        // because the tile's own move along with it.
         property real pressX: 0
+        // The button the press began with; right and middle never pick a tile up.
+        property bool grabbable: false
+        function lift(): void {
+            tile.dragOffset = 0;
+            tile.dragging = true;
+            tile.dragStarted();
+        }
         // A completed drag swallows the release. Qt already suppresses `clicked`
         // after a long press, but only for the press that triggered it; this is
         // belt and braces for the case where a drag ends some other way, and it
@@ -202,24 +250,24 @@ Item {
         property bool dragged: false
 
         onPressed: function (event) {
-            pressX = event.x;
+            pressX = mapToItem(null, event.x, 0).x;
+            grabbable = tile.draggable && event.button === Qt.LeftButton;
             dragged = false;
         }
 
         onPressAndHold: function (event) {
-            if (!tile.draggable || event.button !== Qt.LeftButton)
-                return;
-            tile.dragOffset = 0;
-            tile.dragging = true;
-            tile.dragStarted();
+            if (grabbable && !tile.dragging) lift();
         }
 
         // hoverEnabled makes this fire on plain mouse-over too, so the drag
         // guard is load-bearing rather than defensive.
         onPositionChanged: function (event) {
+            const dx = mapToItem(null, event.x, 0).x - pressX;
+            // Pulling it sideways is enough; a click that slips a little is not.
+            if (pressed && grabbable && !tile.dragging && Math.abs(dx) >= 8) lift();
             if (!tile.dragging)
                 return;
-            tile.dragOffset = event.x - pressX;
+            tile.dragOffset = dx;
             tile.dragMoved(tile.dragOffset);
         }
 
@@ -271,7 +319,7 @@ Item {
         border.color: Accent.accentOnChrome
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             anchors.centerIn: parent
             text: tile.windowCount > 9 ? "9+" : String(tile.windowCount)
             font.family: Tokens.fontUi
@@ -281,7 +329,10 @@ Item {
         }
     }
 
-    // The dock keeps its label property independent from the bar's anchored
-    // tooltip component; dock labels will use the same PopupWindow pattern when
-    // they are surfaced.
+    Bar.BarTooltip {
+        target: tile
+        above: true
+        text: tile.tooltip
+        requested: mouse.containsMouse && !mouse.pressed && !tile.dragging
+    }
 }

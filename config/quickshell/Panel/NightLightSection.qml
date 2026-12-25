@@ -13,7 +13,7 @@ Section {
     id: root
 
     glyph: "\u{f0599}"
-    title: "Night Light"
+    title: "Luz noturna"
 
     readonly property string scriptPath: Quickshell.env("HOME") + "/.config/hypr/scripts/nightlight.sh"
     // "on" | "off" | "missing" (hyprsunset not installed)
@@ -32,6 +32,12 @@ Section {
         }
     }
 
+    function toggle(on) {
+        if (!available || setter.running) return;
+        setter.nextState = on ? "on" : "off";
+        setter.running = true;
+    }
+
     Process {
         id: setter
         property string nextState: "off"
@@ -41,25 +47,17 @@ Section {
 
     Component.onCompleted: root.refresh()
 
-    Toggle {
-        Layout.alignment: Qt.AlignRight
-        visible: root.available
-        accessibleName: "Night Light"
-        checked: root.state === "on"
-        onToggled: value => {
-            if (setter.running) return;
-            setter.nextState = value ? "on" : "off";
-            setter.running = true;
-        }
-    }
+    showHeader: false
 
-    Text {
-        renderType: Text.NativeRendering
-        Layout.fillWidth: true
-        visible: !root.available
-        text: "hyprsunset is not installed"
-        font.family: Tokens.fontUi
-        font.pixelSize: Tokens.textXs
-        color: Tokens.dim
+    SettingRow {
+        label: root.title
+        description: root.available ? "Cores mais quentes para descansar os olhos"
+            : "Instale o hyprsunset para usar a luz noturna"
+        enabled: root.available
+        Toggle {
+            accessibleName: root.title
+            checked: root.state === "on"
+            onToggled: value => root.toggle(value)
+        }
     }
 }

@@ -31,8 +31,8 @@ hand: they are generated from the single source of truth by `accent.sh render`
 
 ### Ateliê desktop
 
-The default shell uses graphite frosted surfaces, Geist UI text, Fira Code
-for code, and compact padding. Hyprland owns the blur (size 8, two passes);
+The default shell uses graphite frosted surfaces, JetBrains Mono text, Funnel
+Display titles, and compact padding. Hyprland owns the blur (size 8, two passes);
 inner cards do not allocate their own shadow textures. Kitty keeps its text
 opaque over a background opacity of 0.74 and 12/16px window padding.
 
@@ -57,22 +57,50 @@ preferences, and other modal surfaces. If that display is disconnected, popups
 fall back to the focused output, then the first available output. Geometry uses
 logical screen dimensions so mixed scaling does not apply the scale twice.
 
-### Tonal dither for Kitty
+### Glass: blur, opacity and dither
 
-The `dither-tonal.conf` profile reduces the tones of the live blurred background
-and dithers between them. It preserves the backdrop's hue and renders Kitty's
-text above the effect. This profile targets the upstream Hyprland 0.56.2 build.
-
-Run these commands from a Hyprland session after deploying the configuration.
+The terminal and the shell's bar, dock, dialogs, panels, notifications and OSD
+share one dark glass: `$bg-glass` at `$glass-alpha` over the compositor's live blur.
+Settings > Aparência > Vidro, or `glass.sh`, chooses what happens behind it:
 
 ```bash
-~/.config/hypr/scripts/terminal-dither.sh prepare
-~/.config/hypr/scripts/terminal-dither.sh apply
-kitty --config ~/.config/kitty/kitty.conf --config ~/.config/kitty/dither-tonal.conf
+~/.config/hypr/scripts/glass.sh blur none|light|medium|strong
+~/.config/hypr/scripts/glass.sh opacity 50-100
+~/.config/hypr/scripts/glass.sh dither off|default
+~/.config/hypr/scripts/glass.sh dither custom STRENGTH DOT BAR
 ```
 
-To use the profile on each login, add `exec = ~/.config/hypr/scripts/terminal-dither.sh apply`
-to Hyprland's `local.conf` and `include dither-tonal.conf` to `kitty.conf`.
+`STRENGTH` is 5 to 100 percent, `DOT` the cell size in pixels (1 to 8) and `BAR`
+the size on the bar and dock (0 to 8, 0 for none). The default is 45, 3 and 3,
+over strong blur.
+The lock, resting and login screens follow the same choice.
+
+The dither is a Bayer 4x4 pattern with square cells and a few tones, drawn on
+the blurred backdrop and never on text. A broad diagonal light is added to it, so
+a plain wallpaper shows a gradient instead of an even grid of dots. It is on by default; the first use
+downloads Hyprland's own surface shader once, checks its hash and patches it, so
+it works only on the upstream 0.56.2 build; any other build is refused and left
+untouched. The choice is applied on every login and reload. An older
+`exec = …/terminal-dither.sh apply` line in `local.conf` is no longer needed, and
+follows the same choice.
+
+`opacity` is 80 percent by default. The focused terminal is ten points more solid
+than that, and falls back to the chosen value when another window takes the focus;
+Hyprland does it through the window rule in `glass.conf`. Other apps go from 100 to
+95 percent. Open terminals follow a new value at once.
+
+The shader recognises the glass by its exact color and opacity, which
+`tests/glass-smoke.sh` keeps equal in `neutrals.conf`, `tokens.conf`, Kitty and
+the shell. If your own `kitty.conf` changes them, add `include dither-tonal.conf`.
+
+### Quicker first launch
+
+The first launch of an app reads it from the disk, on any system; later ones find it
+in memory. `warm-apps.py` does that reading for the dock's apps a few seconds after
+login, at idle priority. It opens nothing and uses only the file cache, which Linux
+gives back on demand: at most a quarter of the free memory, and nothing below 1.5 GB
+free. Turn it off in Settings > Barra e dock, or with
+`settings-store.sh set '{"dock":{"preload":false}}'`.
 
 ### Connectivity and session experience
 
@@ -111,12 +139,25 @@ This signature is drawn after the compositor starts, rather than during firmware
 or kernel boot. The separate optional [Plymouth boot theme](BOOT.md) covers the
 initramfs stage before login.
 
+### Living veils
+
+The picker offers four veils (Terracota, Maré, Musgo, Orquídea): folds of light in
+ordered dots that move slowly and follow the pointer. Each is also a still picture in
+`~/.config/hypr/wallpapers`, which is what shows without a GPU. **Movimento** in the
+picker (`wallpaper.live`) keeps a veil still. It
+also stops on battery, in calm mode, with reduced motion and under a fullscreen window.
+The lock, the resting screen and the login show the same veil, darkened.
+
 In the wallpaper picker, choose Desktop or Lock screen before selecting an image.
 The lock choice lives in `lock.wallpaperPath`; an empty string follows the desktop.
 Images that disappear fall back to the desktop/bundled image. This controls the
-session lock, not the distribution's login greeter. PAM authentication remains
+session lock and the optional [Hyprveil login](LOGIN.md), not another greeter. PAM authentication remains
 owned by the existing lock stack; IPC acknowledges a lock only after the
 compositor reports the session secure.
+
+A resting screen (clock over the blurred wallpaper) appears before the lock, after 5
+minutes on desktops and 3 on battery. Change or disable it under Ajustes > Energia;
+it is skipped when set later than the lock.
 
 See [connectivity acceptance checks](CONNECTIVITY-TESTING.md) for the boundary
 between mocked behavior tests and real hardware validation.
@@ -160,6 +201,26 @@ application name, toolkit/version where known, Fedora version, display scale, an
 the before/after behavior. Keep those fixes narrowly scoped to the affected class,
 title, or app stylesheet, and document the reason next to the rule.
 
+## Text rendering
+
+`~/.config/hypr/scripts/font-rendering.sh smooth|sharp` (Settings > Aparência >
+Texto) is the one switch for how letters are drawn. The installer, `hyprveil
+update` and every login apply the saved choice, so nothing has to be set by hand.
+
+| Mode | Edges | Stems | Best for |
+|---|---|---|---|
+| `smooth` (default) | grayscale | reinforced by FreeType | any panel, scale or rotation |
+| `sharp` | RGB subpixels | as drawn | a 1x LCD with RGB stripes |
+
+It writes `fontconfig/rendering.conf`, the `gtk-xft-rgba` lines,
+`hypr/font-rendering.conf`, `environment.d/60-hyprveil-fonts.conf` and, when
+Flatpak is installed, a user override that lets sandboxed apps read
+`~/.config/fontconfig` (read-only). In a session it also sets GNOME's
+antialiasing key and the X resources, including the DPI X11 apps need on a scaled
+monitor. Uninstalling removes the environment file and the Flatpak override.
+
+Open apps keep the old rendering until they are restarted.
+
 ## State inventory
 
 | State file | Owner | Recovery behavior |
@@ -170,6 +231,8 @@ title, or app stylesheet, and document the reason next to the rule.
 | `dock-pins.json` | `dock-manager.sh` | invalid file is preserved; empty dock restored |
 | `wallpapers.json` | `wallpaper.sh` | invalid file is preserved; bundled fallback restored |
 | `motion-profile` | `motion-profile.sh` | invalid file is preserved; `standard` restored |
+| `font-rendering` | `font-rendering.sh` | invalid value falls back to `smooth` |
+| `glass` | `glass.sh` | invalid value falls back to medium blur |
 | `settings.json` | `settings-store.sh` | additive defaults preserve saved choices; invalid JSON is backed up |
 | `kitty-sessions/*.conf` | `kitty/hyprveil-session.sh` | explicit user snapshots; not read by the shell |
 | `backups/` | installer and manual backup | retained until the user removes it |

@@ -25,7 +25,7 @@ window {
     background-color: @bg;
     border: 1px;
     border-color: @hairline;
-    border-radius: 18px;
+    border-radius: 14px;
     location: center;
 }
 
@@ -50,7 +50,7 @@ textbox-prompt-icon {
 }
 
 entry {
-    font: "Geist 15";
+    font: "JetBrains Mono 15";
     placeholder: "Search";
     placeholder-color: @dim;
     text-color: @text;
@@ -68,7 +68,7 @@ listview {
 element {
     padding: 12px 12px;
     spacing: 12px;
-    border-radius: 10px;
+    border-radius: 7px;
 }
 
 element selected.normal,

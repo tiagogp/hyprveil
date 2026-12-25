@@ -44,7 +44,7 @@ fi
 if command -v starship >/dev/null; then
     eval "$(starship init zsh)"
 else
-    PROMPT=$'%F{yellow}%~%f\n%(?.%F{yellow}.%F{red})$%f '
+    PROMPT=$'%F{8}╭─%f %F{yellow}%~%f\n%F{8}╰─%f %(?.%F{yellow}.%F{red})$%f '
 fi
 command -v fzf >/dev/null && eval "$(fzf --zsh)"
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"

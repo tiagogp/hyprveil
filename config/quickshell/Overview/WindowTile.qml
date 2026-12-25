@@ -17,7 +17,9 @@ Surface {
 
     // The HyprlandToplevel this tile stands for, set by the delegate.
     property var toplevel: null
+    property bool selected: false
     signal activated()
+    signal hovered()
 
     readonly property string appClass: root.toplevel?.lastIpcObject?.class ?? ""
     readonly property string titleText: Compositor.displayTitle(root.toplevel?.title ?? "")
@@ -27,7 +29,7 @@ Surface {
 
     implicitWidth: 264
     implicitHeight: 200
-    elevation: mouse.containsMouse ? 3 : 2
+    elevation: selected ? 3 : 2
     radius: Tokens.radiusMd
 
     ColumnLayout {
@@ -90,7 +92,7 @@ Surface {
             }
 
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 text: root.titleText
                 font.family: Tokens.fontUi
@@ -110,7 +112,7 @@ Surface {
                 Text {
                     id: wsLabel
                     anchors.centerIn: parent
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     text: String(root.wsId)
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.text2xs
@@ -128,9 +130,9 @@ Surface {
         anchors.fill: parent
         radius: parent.radius
         color: "transparent"
-        border.width: 1
+        border.width: 2
         border.color: Accent.accent
-        opacity: mouse.containsMouse ? 1 : 0
+        opacity: root.selected ? 1 : 0
         antialiasing: true
 
         Behavior on opacity {
@@ -147,6 +149,7 @@ Surface {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        onPositionChanged: root.hovered()
         onClicked: root.activated()
     }
 }

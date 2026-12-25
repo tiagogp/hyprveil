@@ -50,7 +50,7 @@ Item {
             id: watcher
             required property var modelData
 
-            readonly property string label: modelData.name || modelData.address || "Device"
+            readonly property string label: modelData.name || modelData.address || "Dispositivo"
             readonly property bool connected: modelData.connected
             readonly property real battery: modelData.battery ?? 0
 
@@ -77,10 +77,10 @@ Item {
                     watcher.announced = watcher.connected;
                     if (watcher.connected) {
                         watcher.batteryStage = -1;
-                        root.notify(watcher.label, "Connected",
+                        root.notify(watcher.label, "Conectado",
                                     watcher.modelData.icon ?? "", "low");
                     } else {
-                        root.notify(watcher.label, "Disconnected",
+                        root.notify(watcher.label, "Desconectado",
                                     watcher.modelData.icon ?? "", "low");
                     }
                 }
@@ -104,7 +104,7 @@ Item {
                         batteryStage = i;
                         root.notify(
                             watcher.label,
-                            "Battery low — " + Math.round(battery * 100) + "%",
+                            "Bateria baixa: " + Math.round(battery * 100) + "%",
                             watcher.modelData.icon ?? "",
                             i === root.batteryThresholds.length - 1 ? "critical" : "normal");
                         return;

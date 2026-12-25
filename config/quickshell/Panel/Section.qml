@@ -64,12 +64,12 @@ Surface {
             }
 
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 text: root.title
                 elide: Text.ElideRight
-                font.family: Tokens.fontUi
+                font.family: Tokens.fontTitle
                 font.pixelSize: Tokens.textMd
                 font.weight: Tokens.weightSemibold
                 color: Tokens.text

@@ -11,7 +11,21 @@ Item {
     readonly property real minimumValue: 0
     readonly property real maximumValue: maximum * 100
     readonly property real stepSize: 5
-    readonly property real volume: Number.isFinite(node?.audio?.volume) ? node.audio.volume : 0
+    // PipeWire answers a drag a little late with where the knob was, so while it
+    // is held the knob follows the hand and not the answers.
+    property real held: -1
+    // The first value is where the volume already is, not a change to animate.
+    property bool settled: false
+    onVisibleChanged: settled = false
+    Timer {
+        running: slider.visible && slider.enabled && !slider.settled
+        interval: 250
+        onTriggered: slider.settled = true
+    }
+    Timer { id: release; interval: 300; onTriggered: slider.held = -1 }
+    property bool clickFocus: false
+    onActiveFocusChanged: if (!activeFocus) clickFocus = false
+    readonly property real volume: held >= 0 ? held : Number.isFinite(node?.audio?.volume) ? node.audio.volume : 0
     readonly property real value: volume * 100
     activeFocusOnTab: true
     enabled: node?.audio !== undefined && node?.audio !== null
@@ -29,6 +43,7 @@ Item {
     }
 
     Keys.onPressed: function (event) {
+        slider.clickFocus = false;
         if (!slider.node?.audio) return;
         if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
             slider.adjustVolume(-0.05);
@@ -46,7 +61,8 @@ Item {
 
     function setFromX(x) {
         if (!slider.node?.audio || groove.width <= 0) return;
-        slider.node.audio.volume = slider.clamp((x / groove.width) * slider.maximum);
+        slider.held = slider.clamp((x / groove.width) * slider.maximum);
+        slider.node.audio.volume = slider.held;
     }
 
     implicitHeight: Tokens.spacing6
@@ -55,7 +71,7 @@ Item {
         anchors.fill: parent
         radius: Tokens.radiusSm
         color: "transparent"
-        border.width: slider.activeFocus ? 2 : 0
+        border.width: slider.activeFocus && !slider.clickFocus ? 2 : 0
         border.color: Tokens.text
     }
 
@@ -81,12 +97,25 @@ Item {
             color: slider.node?.audio?.muted ? Tokens.dim : Accent.accent
 
             Behavior on width {
+                enabled: slider.settled && slider.held < 0
                 NumberAnimation {
                     duration: Motion.duration(Tokens.dur1)
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: Tokens.easeStandard
                 }
             }
+        }
+
+        Rectangle {
+            // Past this mark the volume is amplified, so the end of the bar is
+            // not "full" but "louder than full".
+            visible: slider.maximum > 1
+            x: groove.width / slider.maximum - width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 2
+            height: Tokens.spacing3
+            radius: 1
+            color: Qt.alpha(Tokens.text, 0.35)
         }
 
         Rectangle {
@@ -101,6 +130,7 @@ Item {
             border.color: slider.node?.audio?.muted ? Tokens.dim : Accent.accent
 
             Behavior on x {
+                enabled: slider.settled && slider.held < 0
                 NumberAnimation {
                     duration: Motion.duration(Tokens.dur1)
                     easing.type: Easing.BezierSpline
@@ -114,11 +144,15 @@ Item {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onPressed: event => {
+            release.stop();
+            if (!slider.activeFocus) slider.clickFocus = true;
             slider.forceActiveFocus();
             slider.setFromX(event.x);
         }
         onPositionChanged: event => {
             if (pressed) slider.setFromX(event.x);
         }
+        onReleased: release.restart()
+        onCanceled: release.restart()
     }
 }

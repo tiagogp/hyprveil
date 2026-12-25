@@ -19,10 +19,11 @@ required|util-linux|flock|atomic dock and wallpaper state
 required|glib2|gio|desktop-entry dock launching
 required|gtk3|gtk-launch|dock fallback when DesktopEntries cannot resolve a pin
 required|bluez|bluetoothctl|Bluetooth backend and diagnostics
-required|blueman|blueman-manager|Bluetooth authenticated pairing
-optional|gnome-control-center|gnome-control-center|advanced sound routing linked from Quick Settings
+required|blueman|blueman-manager|Bluetooth file transfer and advanced profiles
+optional|gnome-control-center|gnome-control-center|online accounts and settings Hyprveil does not cover
 required|NetworkManager|nmcli|Wi-Fi backend and diagnostics
-required|nm-connection-editor|nm-connection-editor|hidden and enterprise Wi-Fi configuration
+required|python3-gobject|python3|Bluetooth pairing prompts, hidden Wi-Fi and connection details
+required|nm-connection-editor|nm-connection-editor|VPN and enterprise Wi-Fi configuration
 optional|brightnessctl|brightnessctl|laptop brightness keys
 optional|power-profiles-daemon|powerprofilesctl|laptop power profile controls
 optional|cliphist|cliphist|clipboard history picker and panel

@@ -68,8 +68,12 @@ start_daemon() {
         fi
         if [ -n "$QS_BIN" ]; then
             "$SCRIPT_DIR/dock-manager.sh" list >/dev/null || true
-            if [ -z "${QT_QUICK_BACKEND:-}" ] && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
-                export QT_QUICK_BACKEND=software
+            # VMware's virtual GPU cannot hold the shell's surfaces. Mesa on the
+            # processor can, with every effect; Qt's own software renderer would
+            # drop the blur, the rounded pictures and the veil.
+            if [ -z "${QT_QUICK_BACKEND:-}${LIBGL_ALWAYS_SOFTWARE:-}" ] \
+                && [ "$(systemd-detect-virt --vm 2>/dev/null)" = vmware ]; then
+                export LIBGL_ALWAYS_SOFTWARE=1
             fi
             # Every accent derivation rewrites Accent.qml, and every wallpaper
             # change derives an accent - so Quickshell's built-in reload toast

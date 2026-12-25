@@ -22,9 +22,9 @@ Scope {
 
     readonly property int cappedPercent: Math.max(0, Math.min(percent, 100))
     readonly property string title: {
-        if (kind === "brightness") return "Brightness";
-        if (kind === "microphone") return "Microphone";
-        if (kind === "recording") return "Recording";
+        if (kind === "brightness") return "Brilho";
+        if (kind === "microphone") return "Microfone";
+        if (kind === "recording") return "Gravação";
         return "Volume";
     }
     // For "recording", `muted` is reused with the same polarity it has for
@@ -42,7 +42,7 @@ Scope {
 
     PanelWindow {
         screen: Displays.popupScreen
-        visible: root.open
+        visible: motion.shown
         anchors { bottom: true; left: true; right: true }
         margins { bottom: Tokens.spacing8 * 2 }
 
@@ -53,7 +53,19 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusiveZone: 0
 
+        // Drawn here rather than by the compositor, so a second key press while
+        // it is leaving brings it back from where it is.
+        Reveal {
+            enterDuration: Tokens.dur3
+            id: motion
+            anchors.fill: parent
+            open: root.open
+        }
+
         Surface {
+            glass: true
+            arrival: motion.value
+            transform: Translate { y: Math.round(Tokens.spacing4 * (1 - motion.value)) }
             width: Math.max(0, Math.min(parent.width - Tokens.spacing4 * 2, 320))
             height: parent.height
             anchors.horizontalCenter: parent.horizontalCenter
@@ -66,7 +78,7 @@ Scope {
             // still voice a live region: name it "Volume 40 percent" / "Muted"
             // so the level is spoken, not just drawn.
             Accessible.role: Accessible.Indicator
-            Accessible.name: root.title + ", " + (root.muted ? "muted" : root.percent + " percent")
+            Accessible.name: root.title + ", " + (root.muted ? "mudo" : root.percent + " por cento")
 
             RowLayout {
                 anchors.fill: parent
@@ -92,7 +104,7 @@ Scope {
                         spacing: Tokens.spacing2
 
                         Text {
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             Layout.fillWidth: true
                             text: root.title
                             font.family: Tokens.fontUi
@@ -103,8 +115,8 @@ Scope {
                         }
 
                         Text {
-                            renderType: Text.NativeRendering
-                            text: root.muted ? "Muted" : `${root.percent}%`
+                            renderType: Text.CurveRendering
+                            text: root.muted ? "Mudo" : `${root.percent}%`
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textSm
                             font.weight: Tokens.weightMedium

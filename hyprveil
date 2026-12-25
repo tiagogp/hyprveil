@@ -19,9 +19,15 @@ Commands:
                     backend, preview the result, then deploy. Safe to re-run.
                     Options: --preview, --ensure, --yes, and a flag for every
                     choice (see ./scripts/10-first-run-setup.sh --help).
+  apps              Choose apps to install (Brave, VS Code, Spotify, Discord,
+                    OBS), the default browser, and the driver for the detected
+                    graphics card. Options: --preview. See docs/APPS.md.
   boot              Preview the optional Ateliê Plymouth boot theme.
                     Options: --preview (default), --status, --install, --restore.
                     Install/restore require sudo; see docs/BOOT.md.
+  login             Preview the optional Hyprveil login screen (greetd).
+                    Options: --preview (default), --status, --install, --restore.
+                    Install/restore require sudo; see docs/LOGIN.md.
   doctor            Read-only health report for Fedora support, dependencies,
                     config, shell wiring, and Hyprveil state.
   update            Preview repository changes, back up and atomically deploy
@@ -261,6 +267,13 @@ check_state() {
         printf '       Recovery: ~/.config/hypr/scripts/motion-profile.sh --ensure\n'
     fi
 
+    if [ -r "$HV_STATE_HOME/font-rendering" ] && [ -f "$HV_CONFIG_HOME/fontconfig/rendering.conf" ]; then
+        status_ok "font rendering: $("$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" get)"
+    else
+        status_warn "font rendering is not configured"
+        printf '       Recovery: ~/.config/hypr/scripts/font-rendering.sh --ensure\n'
+    fi
+
     pins_file="$HV_STATE_HOME/dock-pins.json"
     # shellcheck disable=SC2088  # recovery hints display ~ literally to the user
     check_state_file "dock pins" "$pins_file" \
@@ -376,6 +389,12 @@ update() {
     "$REPO/scripts/10-first-run-setup.sh" --ensure >/dev/null 2>&1 || true
     if [ -x "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" ]; then
         "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure >/dev/null 2>&1 || true
+    fi
+    if [ -x "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" ]; then
+        "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure >/dev/null 2>&1 || true
+    fi
+    if [ -x "$HV_CONFIG_HOME/hypr/scripts/glass.sh" ]; then
+        "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure >/dev/null 2>&1 || true
     fi
     if [ -x "$HV_CONFIG_HOME/hypr/scripts/accent.sh" ]; then
         "$HV_CONFIG_HOME/hypr/scripts/accent.sh" render >/dev/null 2>&1 || true
@@ -511,11 +530,16 @@ uninstall() {
     if [ -d /usr/share/plymouth/themes/hyprveil-atelie ]; then
         printf 'The system boot theme is separate. Restore it with: sudo ./hyprveil boot --restore (see docs/BOOT.md).\n'
     fi
+    if [ -d /usr/share/hyprveil-login ]; then
+        printf 'The login screen is separate. Restore the previous one with: sudo ./hyprveil login --restore\n'
+    fi
     printf 'Uninstall complete. The Hyprveil repository checkout was not removed.\n'
 }
 
 case "${1:-}" in
+    login) shift; exec "$REPO/scripts/12-login-theme.sh" "$@" ;;
     boot) shift; exec "$REPO/scripts/11-boot-theme.sh" "$@" ;;
+    apps) shift; exec "$REPO/scripts/13-personal-apps.sh" "$@" ;;
     setup) shift; exec "$REPO/scripts/10-first-run-setup.sh" "$@" ;;
     doctor) shift; [ "$#" -eq 0 ] || { usage >&2; exit 2; }; doctor ;;
     update) shift; update "$@" ;;

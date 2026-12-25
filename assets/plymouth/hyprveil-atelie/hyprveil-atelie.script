@@ -1,0 +1,185 @@
+# The Hyprveil boot screen: the mark enters once and then loops for as long as the
+# computer needs. The rest answers Plymouth: disk passwords, questions, messages and
+# the progress of offline updates.
+
+ENTER_FRAMES = 27;
+LOOP_FRAMES = 120;
+
+Window.SetBackgroundTopColor(0.0824, 0.0863, 0.0980);
+Window.SetBackgroundBottomColor(0.0824, 0.0863, 0.0980);
+Plymouth.SetRefreshRate(30);
+
+fun middle_x() { return Window.GetX() + Window.GetWidth() / 2; }
+fun line_y(fraction) { return Window.GetY() + Window.GetHeight() * fraction; }
+
+#------------------------------------ Animation ------------------------------------
+
+animation = Sprite();
+animation_step = 0;
+frames.ready = 1;
+
+# The mark takes a fifth of the height. The pictures are twice as large as that on
+# 1080 lines, so they stay sharp up to 4K.
+fun fitted(image)
+{
+    local.scale = Window.GetHeight() / 2160;
+    if (local.scale >= 1) return image;
+    return image.Scale(Math.Int(image.GetWidth() * local.scale), Math.Int(image.GetHeight() * local.scale));
+}
+
+# Read when first needed, so the boot never waits for all of them.
+fun picture(step)
+{
+    if (step < ENTER_FRAMES) return fitted(Image("enter-" + step + ".png"));
+    local.height = Window.GetHeight();
+    local.number = (step - ENTER_FRAMES) % LOOP_FRAMES;
+    if (!global.frames[local.height][local.number])
+        global.frames[local.height][local.number] = fitted(Image("loop-" + local.number + ".png"));
+    return global.frames[local.height][local.number];
+}
+
+fun refresh()
+{
+    if (global.finished) return;
+    local.image = picture(global.animation_step);
+    global.animation_step++;
+    global.animation.SetImage(local.image);
+    global.animation.SetPosition(Math.Int(middle_x() - local.image.GetWidth() / 2),
+                                 Math.Int(line_y(0.5) - local.image.GetHeight() / 2), 1);
+    if (global.dialog.open)
+        global.dialog.caps.SetOpacity(Plymouth.GetCapslockState());
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# Plymouth reports 1 right before it hands the screen over. It would go on drawing
+# unseen, taking time from the login screen that is starting.
+finished = 0;
+fun boot_progress(duration, progress)
+{
+    if (progress < 1) return;
+    global.finished = 1;
+    Plymouth.SetRefreshRate(1);
+}
+Plymouth.SetBootProgressFunction(boot_progress);
+
+#------------------------------- Passwords and questions -----------------------------
+
+MOST_BULLETS = 18;
+dialog.open = 0;
+
+fun show_dialog(prompt)
+{
+    if (!global.dialog.ready)
+    {
+        global.dialog.ready = 1;
+        global.dialog.entry_image = Image("entry.png");
+        global.dialog.bullet_image = Image("bullet.png");
+        global.dialog.lock_image = Image("lock.png");
+        global.dialog.caps_image = Image("capslock.png");
+        global.dialog.entry = Sprite(global.dialog.entry_image);
+        global.dialog.lock = Sprite(global.dialog.lock_image);
+        global.dialog.caps = Sprite(global.dialog.caps_image);
+        global.dialog.prompt = Sprite();
+        global.dialog.text = Sprite();
+    }
+    global.dialog.open = 1;
+    global.dialog.x = Math.Int(middle_x() - global.dialog.entry_image.GetWidth() / 2);
+    global.dialog.y = Math.Int(line_y(0.82));
+    global.dialog.middle = global.dialog.y + global.dialog.entry_image.GetHeight() / 2;
+    global.dialog.entry.SetPosition(global.dialog.x, global.dialog.y, 100);
+    global.dialog.lock.SetPosition(global.dialog.x - global.dialog.lock_image.GetWidth() - 12,
+                                   Math.Int(global.dialog.middle - global.dialog.lock_image.GetHeight() / 2), 100);
+    global.dialog.caps.SetPosition(global.dialog.x + global.dialog.entry_image.GetWidth() + 12,
+                                   Math.Int(global.dialog.middle - global.dialog.caps_image.GetHeight() / 2), 100);
+    local.words = Image.Text(prompt, 0.94, 0.94, 0.93, 1, "Sans 11", "center");
+    global.dialog.prompt.SetImage(local.words);
+    global.dialog.prompt.SetPosition(Math.Int(middle_x() - local.words.GetWidth() / 2),
+                                     global.dialog.y - local.words.GetHeight() - 12, 100);
+    global.dialog.entry.SetOpacity(1);
+    global.dialog.lock.SetOpacity(1);
+    global.dialog.prompt.SetOpacity(1);
+    global.dialog.text.SetOpacity(0);
+}
+
+fun show_bullets(count)
+{
+    if (count > MOST_BULLETS) count = MOST_BULLETS;
+    for (local.i = 0; local.i < MOST_BULLETS; local.i++)
+    {
+        if (local.i < count && !global.dialog.bullets[local.i])
+            global.dialog.bullets[local.i] = Sprite(global.dialog.bullet_image);
+        if (global.dialog.bullets[local.i])
+        {
+            global.dialog.bullets[local.i].SetPosition(
+                global.dialog.x + 14 + local.i * global.dialog.bullet_image.GetWidth(),
+                Math.Int(global.dialog.middle - global.dialog.bullet_image.GetHeight() / 2), 101);
+            global.dialog.bullets[local.i].SetOpacity(local.i < count);
+        }
+    }
+}
+
+fun display_password(prompt, bullets)
+{
+    show_dialog(prompt);
+    show_bullets(bullets);
+}
+
+fun display_question(prompt, answer)
+{
+    show_dialog(prompt);
+    show_bullets(0);
+    local.words = Image.Text(answer, 0.08, 0.09, 0.10, 1, "Sans 11");
+    global.dialog.text.SetImage(local.words);
+    global.dialog.text.SetPosition(global.dialog.x + 14, Math.Int(global.dialog.middle - local.words.GetHeight() / 2), 101);
+    global.dialog.text.SetOpacity(1);
+}
+
+fun display_normal()
+{
+    if (!global.dialog.open) return;
+    global.dialog.open = 0;
+    show_bullets(0);
+    global.dialog.entry.SetOpacity(0);
+    global.dialog.lock.SetOpacity(0);
+    global.dialog.caps.SetOpacity(0);
+    global.dialog.prompt.SetOpacity(0);
+    global.dialog.text.SetOpacity(0);
+}
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayQuestionFunction(display_question);
+Plymouth.SetDisplayNormalFunction(display_normal);
+
+#------------------------------------- Messages --------------------------------------
+
+message = Sprite();
+
+fun display_message(text)
+{
+    local.words = Image.Text(text, 0.66, 0.65, 0.63, 1, "Sans 11", "center");
+    global.message.SetImage(local.words);
+    global.message.SetPosition(Math.Int(middle_x() - local.words.GetWidth() / 2), Math.Int(line_y(0.92)), 100);
+    global.message.SetOpacity(1);
+}
+fun hide_message(text) { global.message.SetOpacity(0); }
+Plymouth.SetDisplayMessageFunction(display_message);
+Plymouth.SetHideMessageFunction(hide_message);
+
+#--------------------------------- Offline updates ----------------------------------
+
+fun system_update(progress)
+{
+    if (!global.bar.done)
+    {
+        global.bar.pixel = Image("bar.png");
+        global.bar.rest = Sprite(global.bar.pixel.Scale(240, 3));
+        global.bar.rest.SetOpacity(0.18);
+        global.bar.done = Sprite();
+    }
+    local.x = Math.Int(middle_x() - 120);
+    global.bar.rest.SetPosition(local.x, Math.Int(line_y(0.86)), 100);
+    local.width = Math.Int(240 * progress / 100);
+    if (local.width < 1) local.width = 1;
+    global.bar.done.SetImage(global.bar.pixel.Scale(local.width, 3));
+    global.bar.done.SetPosition(local.x, Math.Int(line_y(0.86)), 101);
+}
+Plymouth.SetSystemUpdateFunction(system_update);

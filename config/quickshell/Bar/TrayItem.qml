@@ -19,9 +19,6 @@ Item {
     id: root
 
     property var item: null
-    // The item may live directly in the bar or inside the collapsed tray
-    // PopupWindow. Menus must anchor to whichever window actually hosts it.
-    property var hostWindow: null
     property bool compact: false
 
     implicitWidth: compact ? 28 : Tokens.iconHit
@@ -30,14 +27,7 @@ Item {
     Accessible.name: root.item?.tooltipTitle || root.item?.title || "Tray item"
 
     function openMenu(): void {
-        if (!(root.item?.hasMenu ?? false) || !root.hostWindow) return;
-        // Scene coordinates equal the layer surface's own coordinates, so this
-        // maps the icon's bottom edge straight into the window rect the anchor
-        // wants — no hand-measured offset that drifts as the bar's contents
-        // come and go.
-        const p = root.mapToItem(null, 0, root.height);
-        menuAnchor.anchor.rect = Qt.rect(p.x, p.y, root.width, 1);
-        menuAnchor.open();
+        if (root.item?.hasMenu ?? false) menu.toggle();
     }
 
     IconImage {
@@ -82,10 +72,10 @@ Item {
         }
     }
 
-    QsMenuAnchor {
-        id: menuAnchor
+    TrayMenu {
+        id: menu
         menu: root.item?.menu ?? null
-        anchor.window: root.hostWindow
+        anchorItem: root
     }
 
     BarTooltip {
@@ -95,6 +85,6 @@ Item {
             const detail = root.item?.tooltipDescription || "";
             return detail === "" ? title : title + " — " + detail;
         }
-        requested: mouse.containsMouse
+        requested: mouse.containsMouse && !menu.visible
     }
 }

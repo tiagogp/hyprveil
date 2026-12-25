@@ -56,7 +56,7 @@ RowLayout {
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
             color: Tokens.muted
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
         }
     }
 
@@ -72,7 +72,7 @@ RowLayout {
         }
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             text: Math.round(SysInfo.cpu * 100) + "%"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
@@ -92,7 +92,7 @@ RowLayout {
         }
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             text: Math.round(SysInfo.memory * 100) + "%"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs
@@ -115,7 +115,7 @@ RowLayout {
         }
 
         Text {
-            renderType: Text.NativeRendering
+            renderType: Text.CurveRendering
             text: Math.round(SysInfo.temperature) + "°"
             font.family: Tokens.fontUi
             font.pixelSize: Tokens.textXs

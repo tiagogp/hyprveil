@@ -7,7 +7,7 @@
 # mako sizes text in Pango POINTS, not pixels, so this one deliberately does not
 # come from the type scale — 10.5pt is the optical match for $text-sm at this
 # DPI, and substituting 13 here would render half again too large.
-font=Geist 10.5
+font=JetBrains Mono 10.5
 width=340
 height=140
 # outer-margin (edge of screen) + margin (between/around each card) add
@@ -23,8 +23,8 @@ background-color=#27282bc7
 text-color=#f0efec
 border-color=#FFFFFF1A
 border-size=1
-border-radius=14
-icon-border-radius=10
+border-radius=10
+icon-border-radius=7
 
 icons=1
 max-icon-size=36

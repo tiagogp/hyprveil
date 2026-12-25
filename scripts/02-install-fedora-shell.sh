@@ -13,7 +13,7 @@ hv_show_enabled_repos
 
 STAGE_FAIL=0
 hv_install_group required "Fedora desktop shell" - \
-    waybar rofi wlogout gnome-control-center fira-code-fonts papirus-icon-theme || STAGE_FAIL=1
+    waybar rofi wlogout gnome-control-center jetbrains-mono-fonts papirus-icon-theme || STAGE_FAIL=1
 
 hv_section "Notification + quick-settings backend"
 # Quickshell is the default: it draws the bar, dock, and quick-settings panel and
@@ -83,17 +83,18 @@ hv_install_group optional "color picker shortcut" "$HV_HYPRLAND_COPR" hyprpicker
 # Install the supported backends and on-demand editors. Do not switch network
 # managers or enable radios/services here: report their readiness in doctor.sh.
 hv_install_group required "Wi-Fi and Bluetooth integration" - \
-    NetworkManager nm-connection-editor bluez blueman || STAGE_FAIL=1
+    NetworkManager nm-connection-editor bluez blueman python3-gobject || STAGE_FAIL=1
 
 hv_install_group required "Waybar helper and desktop-entry dock runtime" - jq util-linux glib2
 
 hv_install_group optional "screenshots, clipboard, media, brightness, and OCR" - \
     grim slurp cliphist wl-clipboard playerctl brightnessctl btop rofimoji tesseract ImageMagick
 
-hv_section "Fonts: Geist and Nerd Font symbols (user-local)"
+hv_section "Fonts: Funnel Display, Geist and Nerd Font symbols (user-local)"
 if hv_confirm "Download and install the user-local fonts?"; then
     FONTDIR="$HOME/.local/share/fonts"
-    mkdir -p "$FONTDIR"
+    mkdir -p "$FONTDIR/hyprveil"
+    cp "$REPO/assets/fonts/"FunnelDisplay* "$FONTDIR/hyprveil/"
     TMP=$(mktemp -d)
     trap 'rm -rf "$TMP"' EXIT
 
@@ -110,7 +111,7 @@ if hv_confirm "Download and install the user-local fonts?"; then
             hv_warn "Geist archive layout changed; see https://vercel.com/font"
         fi
     else
-        hv_warn "Geist download failed; the desktop will use its fallback UI font"
+        hv_warn "Geist download failed; web pages will use the distribution sans-serif"
     fi
     if curl -fL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.zip" -o "$TMP/nerd.zip"; then
         mkdir -p "$TMP/nerd-symbols"

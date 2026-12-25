@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hyprveil for Fedora</title>
+<meta name="description" content="A complete Hyprland desktop for Fedora. Bar, dock, menus, settings, lock, login and boot share one dark glass and take their color from your wallpaper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121316">
+<meta property="og:title" content="Hyprveil for Fedora">
+<meta property="og:description" content="Your whole Fedora desktop, under one veil.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tiagogp.github.io/hyprveil/">
+<meta property="og:image" content="https://tiagogp.github.io/hyprveil/img/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 23 23'%3E%3Cg fill='%23a8a5a0'%3E%3Crect x='2' y='1' width='6' height='16' rx='2' transform='rotate(-10 5 9)'/%3E%3Crect x='11' y='6' width='6' height='11' rx='2' transform='rotate(-10 14 11.5)'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" as="image" href="boot/enter.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800&family=Funnel+Sans:wght@300..700&family=JetBrains+Mono:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<noscript><style>#load{display:none!important}</style></noscript>
+<div id="load" aria-hidden="true"><canvas class="mark"></canvas></div>
+
+<header class="bar glass">
+  <a class="logo" href="#top"><svg viewBox="0 0 19 19" aria-hidden="true"><rect x="2" y="1" width="6" height="16" rx="2" transform="rotate(-10 5 9)"/><rect x="11" y="6" width="6" height="11" rx="2" transform="rotate(-10 14 11.5)"/></svg>hyprveil</a>
+  <nav aria-label="Sections"><a href="#try">Try it</a><a href="#screens">Screens</a><a href="#boot">Boot</a><a href="https://github.com/tiagogp/hyprveil/tree/atelie-desktop">GitHub</a></nav>
+  <a class="go" href="#install">Install</a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <canvas class="veil" data-veil="hero" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h1><span>Your whole</span> <span>Fedora desktop,</span> <span>under one veil</span></h1>
+    <p>Hyprveil is a complete Hyprland setup for Fedora. The bar, dock, menus, settings, lock, login and boot screen share one dark glass, and take their color from your wallpaper.</p>
+    <div class="quick">
+      <div class="line glass"><code id="one"><i>$</i> <span>git clone -b atelie-desktop https://github.com/tiagogp/hyprveil &amp;&amp; cd hyprveil &amp;&amp; ./install.sh</span></code><button class="cta" type="button" data-copy="#one span">Copy install command</button></div>
+      <p>For Fedora 43 and 44. It backs up what it replaces. <a href="#install">See every step</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="try wrap" id="try">
+  <div class="head"><h2>Go on, use it</h2><p>A small Hyprveil running in this page. Drag the dock icons, search the launcher, change the glass.</p></div>
+  <div class="desk" id="desk">
+    <canvas class="veil" data-veil="desk" aria-hidden="true"></canvas>
+    <div class="dbar glass"><b><svg viewBox="0 0 19 19" aria-hidden="true"><rect x="2" y="1" width="6" height="16" rx="2" transform="rotate(-10 5 9)"/><rect x="11" y="6" width="6" height="11" rx="2" transform="rotate(-10 14 11.5)"/></svg>hyprveil</b><time id="clock"></time><span class="swatches" id="walls" role="group" aria-label="Wallpaper"></span></div>
+    <div class="space">
+      <div class="win term glass" id="term" role="log" aria-label="Terminal"></div>
+      <form class="win set glass" id="set" aria-label="Glass settings">
+        <h3>Glass</h3>
+        <label for="solid">Opacity <output id="solidOut"></output><input id="solid" type="range" min="50" max="100" value="80"></label>
+        <label for="dither">Dither <output id="ditherOut"></output><input id="dither" type="range" min="0" max="100" value="45"></label>
+        <label for="size">Dot size <output id="sizeOut"></output><input id="size" type="range" min="1" max="6" value="3"></label>
+        <button type="reset">Reset</button>
+      </form>
+    </div>
+    <div class="launch glass" id="launch" role="dialog" aria-label="Launcher" hidden><input id="find" type="text" placeholder="Search apps and actions" autocomplete="off" spellcheck="false" aria-controls="found"><ul id="found" role="listbox"></ul></div>
+    <button class="lock" id="lock" type="button" hidden><time id="big"></time><span>Click to unlock</span></button>
+    <div class="dock glass" id="dock" role="toolbar" aria-label="Dock"></div>
+  </div>
+</section>
+
+<section class="screens wrap" id="screens">
+  <div class="head"><h2>Menus that finish the job</h2><p>Join a Wi-Fi network, pair headphones, rescale a monitor. It all happens inside the desktop, with no extra program to open.</p></div>
+  <div class="show">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Hyprveil screens"></div>
+    <figure id="panel" role="tabpanel"><canvas id="shot" width="1200" height="750" role="img"></canvas><figcaption><p id="say"></p><span id="keys"></span></figcaption></figure>
+  </div>
+  <p class="note">The interface ships in Brazilian Portuguese. The documentation is in English.</p>
+</section>
+
+<section class="boot" id="boot">
+  <div class="wrap">
+    <div class="screen" id="screen"><img src="img/lock.webp" alt="Hyprveil lock screen with a clock, the user and a password field" width="1200" height="750"><canvas class="mark" aria-hidden="true"></canvas></div>
+    <div class="say"><h2>It starts before you log in</h2><p>Light crosses the mark while Linux loads. When the login screen is ready, the mark breaks into dots and your wallpaper takes its place.</p><p>Boot and login are optional. Each one keeps a copy of what it replaces and goes back with a single command.</p><button class="ghost" id="again" type="button">Play it again</button></div>
+  </div>
+</section>
+
+<section class="more wrap">
+  <h2>The parts you stop noticing</h2>
+  <dl>
+    <div><dt>One color, everywhere</dt><dd>Change the wallpaper and the terminal, borders, menus and login follow.</dd></div>
+    <div><dt>Sharp text in every app</dt><dd>GTK, Qt, X11 and Flatpak apps draw letters the same way.</dd></div>
+    <div><dt>Monitor changes that undo themselves</dt><dd>If you don't confirm a new resolution in 15 seconds, the old one comes back.</dd></div>
+    <div><dt>A dock you arrange by dragging</dt><dd>Pull an icon sideways and the new order is saved.</dd></div>
+    <div><dt>Careful with your files</dt><dd>Every config is backed up before it changes, and your <code>local.conf</code> stays yours.</dd></div>
+  </dl>
+</section>
+
+<section class="install" id="install">
+  <canvas class="veil" data-veil="install" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="pick">
+      <h2>Install Hyprveil</h2>
+      <p>Pick the extras you want. The commands update as you go.</p>
+      <div class="opts" id="opts">
+        <label><input type="checkbox" checked disabled><span><b>The desktop</b>Bar, dock, menus, settings and themes</span></label>
+        <label><input type="checkbox" id="o-boot"><span><b>Boot animation</b>Plays while Linux starts and shuts down</span></label>
+        <label><input type="checkbox" id="o-login"><span><b>Login screen</b>Replaces the Fedora one, and can be undone</span></label>
+        <label><input type="checkbox" id="o-apps"><span><b>Apps and graphics driver</b>Brave, VS Code, Spotify, Discord, OBS</span></label>
+      </div>
+      <p class="need">You need Fedora 43 or 44, a computer that runs Hyprland on Wayland, and a user with <code>sudo</code>. On your everyday machine, read the <a href="https://github.com/tiagogp/hyprveil/blob/atelie-desktop/docs/RECOVERY.md">recovery guide</a> first.</p>
+    </div>
+    <div class="sheet"><div class="top"><span>Terminal</span><button class="cta" type="button" data-copy="#cmds">Copy all</button></div><pre id="cmds"></pre></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap"><span>Hyprveil is open source, under the MIT license.</span><a href="https://github.com/tiagogp/hyprveil/tree/atelie-desktop/docs">Documentation</a><a href="https://github.com/tiagogp/hyprveil/issues">Report a problem</a></footer>
+<script src="main.js"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@
 
 No runtime font, SVG engine, shader or Python is needed in the initramfs.
 The generated SVGs are editable design sources; --check detects stale outputs.
+The animation itself is not drawn here: see ../import-animation.py.
 """
 import argparse
 import binascii
@@ -16,11 +17,23 @@ SCALE = 4
 TEXT = (240, 239, 236, 255)
 DIM = (169, 166, 161, 255)
 FIELD = (224, 221, 215, 255)
-INK = (29, 30, 33, 255)
+INK = (21, 22, 25, 255)
 
 
 def chunk(kind, data):
     return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', binascii.crc32(kind + data) & 0xffffffff)
+
+
+def encode(width, height, raw):
+    ihdr = struct.pack('!2I5B', width, height, 8, 6, 0, 0, 0)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+
+
+def pixels(data):
+    """Image content without the compression, which differs between zlib builds."""
+    if not data.startswith(b'\x89PNG'): return data.replace(b'\r\n', b'\n')
+    size = struct.unpack('!I', data[33:37])[0]
+    return data[:33] + zlib.decompress(data[41:41 + size])
 
 
 class Canvas:
@@ -111,8 +124,7 @@ class Canvas:
                         rgba[3] += a
                 alpha = rgba[3]
                 raw.extend([round(rgba[c]/alpha) if alpha else 0 for c in range(3)] + [round(alpha/(SCALE*SCALE))])
-        ihdr = struct.pack('!2I5B', self.width, self.height, 8, 6, 0, 0, 0)
-        return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + chunk(b'IEND', b'')
+        return encode(self.width, self.height, bytes(raw))
 
     def vector(self):
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" width="{self.width}" height="{self.height}">\n' + '\n'.join(self.svg) + '\n</svg>\n').encode()
@@ -139,18 +151,11 @@ def assets():
     for letter in 'hyprveil':
         logo.path(glyphs[letter], offset=(x,21))
         x += widths[letter] + 5
-    generated['watermark.png'] = logo.png()
     generated['logo.svg'] = logo.vector()
-    # A quiet two-segment breathing indicator: 60 tiny frames / 30fps stock 2s loop.
-    # No fake boot percentage or artificial minimum splash duration.
-    for frame in range(60):
-        canvas = Canvas(44, 8)
-        phase = 2 * math.pi * frame / 60
-        for segment in range(2):
-            alpha = round(95 + 110 * (.5 + .5 * math.sin(phase - segment * math.pi)))
-            canvas.rect(3 + segment*22, 2, 16, 4, 2, TEXT[:3] + (alpha,))
-        generated[f'throbber-{frame:04d}.png'] = canvas.png()
-        if frame == 0: generated['indicator.svg'] = canvas.vector()
+    # One light pixel, stretched into the progress bar of offline updates.
+    bar = Canvas(4, 4)
+    bar.rect(0, 0, 4, 4, 0, FIELD)
+    generated['bar.png'] = bar.png()
     entry = Canvas(288, 40)
     entry.rect(0, 0, 288, 40, 7, FIELD)
     generated['entry.png'] = entry.png()
@@ -164,13 +169,7 @@ def assets():
     lock.rect(14.5, 23, 3, 7, 1.5, INK)
     generated['lock.png'] = lock.png()
     generated['lock.svg'] = lock.vector()
-    # Native keyboard/capslock hints remain available during encrypted prompts.
-    keyboard = Canvas(24, 16)
-    keyboard.rect(0, 0, 24, 16, 2, DIM)
-    for row in range(2):
-        for col in range(5): keyboard.rect(3+col*4, 3+row*4, 2, 2, .25, INK)
-    keyboard.rect(6, 11, 12, 2, .5, INK)
-    generated['keyboard.png'] = keyboard.png()
+    # Shown beside an encrypted disk prompt.
     caps = Canvas(16, 16)
     caps.path([('M',3,8),('L',8,3),('L',13,8),('M',8,3),('L',8,11),('M',4,14),('L',12,14)], DIM, 1.5)
     generated['capslock.png'] = caps.png()
@@ -184,12 +183,13 @@ def main():
     args = parser.parse_args()
     output = assets()
     if args.check:
-        stale = [name for name, data in output.items() if not (args.output/name).is_file() or (args.output/name).read_bytes() != data]
+        stale = [name for name, data in output.items() if not (args.output / name).is_file() or pixels((args.output / name).read_bytes()) != pixels(data)]
         if stale: parser.exit(1, 'Stale Plymouth assets: ' + ', '.join(stale) + '\n')
         print(f'OK: {len(output)} deterministic Plymouth assets match vector source')
     else:
         args.output.mkdir(parents=True, exist_ok=True)
-        for name, data in output.items(): (args.output/name).write_bytes(data)
+        for name, data in output.items():
+            (args.output / name).write_bytes(data)
         print(f'Generated {len(output)} original Plymouth assets ({sum(map(len, output.values()))} bytes)')
 
 

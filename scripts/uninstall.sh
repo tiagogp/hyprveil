@@ -58,7 +58,7 @@ keep_package() {
 known_uninstall_package() {
     case "$1" in
         hyprland|hyprland-devel|mate-polkit|xdg-desktop-portal-hyprland|qt5-qtwayland|qt6-qtwayland|\
-        waybar|rofi|rofi-wayland|wlogout|gnome-control-center|fira-code-fonts|papirus-icon-theme|\
+        waybar|rofi|rofi-wayland|wlogout|gnome-control-center|jetbrains-mono-fonts|fira-code-fonts|papirus-icon-theme|\
         quickshell|SwayNotificationCenter|mako|hyprlock|hypridle|hyprpaper|hyprpicker|\
         bluez|blueman|grim|slurp|cliphist|wl-clipboard|playerctl|brightnessctl|btop|rofimoji|tesseract|ImageMagick|\
         adw-gtk3-theme|qt5ct|qt6ct|zsh-autosuggestions|zsh-syntax-highlighting|starship|fzf|zoxide)
@@ -73,6 +73,7 @@ remove_extra_user_assets() {
     local -a assets=(
         "$HOME/.local/share/icons/Bibata-Modern-Classic"
         "$HOME/.local/share/fonts/geist"
+        "$HOME/.local/share/fonts/hyprveil"
         "$HOME/.local/share/fonts/nerd-symbols"
         "$HOME/.local/bin/papirus-folders"
     )
@@ -202,6 +203,7 @@ if [ -n "$EXPORT_DIR" ]; then
     fi
 fi
 
+"$REPO/config/hypr/scripts/font-rendering.sh" --remove || true
 HYPRVEIL_KEEP_MANAGED_NAMES=kitty hv_remove_managed_config
 remove_qt_configs
 remove_extra_user_assets

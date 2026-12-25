@@ -21,8 +21,7 @@ Surface {
     implicitWidth: wrapper.implicitWidth
     implicitHeight: 44
     elevation: 0
-    alphaOverride: Accent.chromeAlpha
-    tint: Tokens.chromeTint
+    glass: true
     radius: Tokens.radiusMd
 
     Rectangle {

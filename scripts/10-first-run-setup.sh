@@ -16,6 +16,8 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
 . "$REPO/scripts/lib/install-common.sh"
+# shellcheck source=config/hypr/scripts/lib/local-conf.sh
+. "$REPO/config/hypr/scripts/lib/local-conf.sh"
 
 SETUP_STATE="$HV_STATE_HOME/setup.conf"
 MONITOR_STATE="$HV_STATE_HOME/monitors.tsv"
@@ -31,6 +33,7 @@ OPT_TERMINAL=''
 OPT_BROWSER=''
 OPT_FILES=''
 OPT_EDITOR=''
+OPT_IDLE_SCREENSAVER=''
 OPT_IDLE_LOCK=''
 OPT_IDLE_DPMS=''
 OPT_IDLE_SUSPEND=''
@@ -60,7 +63,7 @@ flag, so the flow can run unattended. Re-running is always safe.
                            NAME:MODE:POSITION:SCALE[:TRANSFORM][:primary], e.g.
                            'DP-1:2560x1440@144:0x0:1:primary'. Omit --monitor to
                            auto-detect connected monitors.
-  --kb-layout LAYOUT       Keyboard layout (e.g. us, de, fr). Default: us.
+  --kb-layout LAYOUT       Keyboard layout (e.g. us, de, fr). Default: the system's.
   --kb-variant VARIANT     Keyboard variant (e.g. intl, nodeadkeys). May be empty.
 
   --terminal CMD           Terminal, browser, file manager, and editor launched
@@ -68,6 +71,9 @@ flag, so the flow can run unattended. Re-running is always safe.
   --file-manager CMD       installed candidate (kitty/firefox/nautilus/code).
   --editor CMD
 
+  --idle-screensaver SECONDS
+                           Resting screen before the lock. Default: 300, or 180
+                           with a battery. 0 disables it.
   --idle-lock SECONDS      Idle timers. 0 disables that listener. Keep
   --idle-dpms SECONDS      lock < dpms < suspend. Defaults: 600 / 900 / 1800,
   --idle-suspend SECONDS   or 300 / 480 / 900 when a battery is detected.
@@ -96,6 +102,7 @@ while [ "$#" -gt 0 ]; do
         --browser) shift; OPT_BROWSER=${1:-} ;;
         --file-manager) shift; OPT_FILES=${1:-} ;;
         --editor) shift; OPT_EDITOR=${1:-} ;;
+        --idle-screensaver) shift; OPT_IDLE_SCREENSAVER=${1:-} ;;
         --idle-lock) shift; OPT_IDLE_LOCK=${1:-} ;;
         --idle-dpms) shift; OPT_IDLE_DPMS=${1:-} ;;
         --idle-suspend) shift; OPT_IDLE_SUSPEND=${1:-} ;;
@@ -116,12 +123,14 @@ interactive() { [ -t 0 ] && [ "${HYPRVEIL_ASSUME_YES:-0}" != 1 ]; }
 # ---------------------------------------------------------------------------
 # Saved state
 # ---------------------------------------------------------------------------
-SAVED_KB_LAYOUT='us'
-SAVED_KB_VARIANT=''
+read -r SAVED_KB_LAYOUT SAVED_KB_VARIANT <<<"$(hv_system_keyboard)"
 SAVED_TERMINAL=''
 SAVED_BROWSER=''
 SAVED_FILES=''
 SAVED_EDITOR=''
+# Pointer and key-repeat choices made in the Settings window; setup only carries
+# them through so re-running it does not reset them.
+declare -A INPUT_EXTRA=()
 
 # Same battery-presence signal 06-select-profile.sh uses to auto-detect a
 # laptop. Duplicated rather than shared because it is a one-line check and the
@@ -140,10 +149,12 @@ detect_has_battery() {
 # (loaded by load_saved below) or an explicit --idle-* flag always wins over
 # this default.
 if detect_has_battery; then
+    SAVED_IDLE_SCREENSAVER='180'
     SAVED_IDLE_LOCK='300'
     SAVED_IDLE_DPMS='480'
     SAVED_IDLE_SUSPEND='900'
 else
+    SAVED_IDLE_SCREENSAVER='300'
     SAVED_IDLE_LOCK='600'
     SAVED_IDLE_DPMS='900'
     SAVED_IDLE_SUSPEND='1800'
@@ -160,9 +171,13 @@ load_saved() {
             browser) SAVED_BROWSER=$value ;;
             file_manager) SAVED_FILES=$value ;;
             editor) SAVED_EDITOR=$value ;;
+            idle_screensaver) SAVED_IDLE_SCREENSAVER=$value ;;
             idle_lock) SAVED_IDLE_LOCK=$value ;;
             idle_dpms) SAVED_IDLE_DPMS=$value ;;
             idle_suspend) SAVED_IDLE_SUSPEND=$value ;;
+            *) if [[ " ${HV_INPUT_KEYS[*]} " == *" $key "* ]] && hv_input_valid "$key" "$value"; then
+                   INPUT_EXTRA[$key]=$value
+               fi ;;
         esac
     done < "$SETUP_STATE"
 }
@@ -229,7 +244,7 @@ detect_app() {
 # Resolve the chosen values (flag > saved > detected/default > prompt)
 # ---------------------------------------------------------------------------
 KB_LAYOUT='' KB_VARIANT='' TERMINAL='' BROWSER='' FILES='' EDITOR=''
-IDLE_LOCK='' IDLE_DPMS='' IDLE_SUSPEND=''
+IDLE_SCREENSAVER='' IDLE_LOCK='' IDLE_DPMS='' IDLE_SUSPEND=''
 declare -a MONITORS=()
 
 is_seconds() { [[ "$1" =~ ^[0-9]+$ ]]; }
@@ -343,10 +358,10 @@ resolve_scalars() {
     # Apps
     local d_term d_browser d_files d_editor
     d_term=${SAVED_TERMINAL:-$(detect_app kitty alacritty foot wezterm)}
-    d_browser=${SAVED_BROWSER:-$(detect_app firefox chromium google-chrome brave-browser \
+    d_browser=${SAVED_BROWSER:-$(detect_app brave-browser firefox chromium google-chrome \
         org.mozilla.firefox com.brave.Browser com.google.Chrome io.gitlab.librewolf-community)}
     d_files=${SAVED_FILES:-$(detect_app nautilus thunar dolphin nemo pcmanfm)}
-    d_editor=${SAVED_EDITOR:-$(detect_app code nvim vim nano)}
+    d_editor=${SAVED_EDITOR:-$(detect_app code gnome-text-editor nvim vim nano)}
     if [ -n "$OPT_TERMINAL" ]; then TERMINAL=$OPT_TERMINAL
     elif [ "$ENSURE" -eq 1 ] || ! interactive; then TERMINAL=$d_term
     else TERMINAL=$(prompt_value "Terminal" "$d_term"); fi
@@ -361,10 +376,11 @@ resolve_scalars() {
     else EDITOR=$(prompt_value "Editor" "$d_editor"); fi
 
     # Idle timers
+    IDLE_SCREENSAVER=${OPT_IDLE_SCREENSAVER:-$SAVED_IDLE_SCREENSAVER}
     IDLE_LOCK=${OPT_IDLE_LOCK:-$SAVED_IDLE_LOCK}
     IDLE_DPMS=${OPT_IDLE_DPMS:-$SAVED_IDLE_DPMS}
     IDLE_SUSPEND=${OPT_IDLE_SUSPEND:-$SAVED_IDLE_SUSPEND}
-    for value in "$IDLE_LOCK" "$IDLE_DPMS" "$IDLE_SUSPEND"; do
+    for value in "$IDLE_SCREENSAVER" "$IDLE_LOCK" "$IDLE_DPMS" "$IDLE_SUSPEND"; do
         is_seconds "$value" || { printf 'Idle timers must be whole seconds: %s\n' "$value" >&2; exit 2; }
     done
 }
@@ -372,36 +388,7 @@ resolve_scalars() {
 # ---------------------------------------------------------------------------
 # Generators (write to stdout; callers redirect atomically)
 # ---------------------------------------------------------------------------
-emit_local_conf() {
-    cat <<EOF
-# Machine-local overrides, sourced last so they win over the managed defaults.
-# GENERATED by hyprveil setup from saved state. Edit through \`hyprveil setup\`;
-# manual edits here are replaced on the next deploy or \`setup --ensure\`.
-
-input {
-    kb_layout = $KB_LAYOUT
-EOF
-    if [ -n "$KB_VARIANT" ]; then
-        printf '    kb_variant = %s\n' "$KB_VARIANT"
-    else
-        printf '    kb_variant =\n'
-    fi
-    printf '}\n'
-    local name mode pos scale transform primary row
-    if [ "${#MONITORS[@]}" -gt 0 ]; then
-        printf '\n'
-        for row in "${MONITORS[@]}"; do
-            IFS=$'\t' read -r name mode pos scale transform primary <<<"$row"
-            [ "$primary" = primary ] && printf '# primary display\n'
-            if [ "$transform" != 0 ]; then
-                printf 'monitor = %s, %s, %s, %s, transform, %s\n' "$name" "$mode" "$pos" "$scale" "$transform"
-            else
-                printf 'monitor = %s, %s, %s, %s\n' "$name" "$mode" "$pos" "$scale"
-            fi
-        done
-    fi
-}
-
+# emit_local_conf and emit_hypridle_conf live in local-conf.sh, sourced above.
 emit_apps_conf() {
     local terminal_command=$TERMINAL
     if [ "$VMWARE_GUEST" = 1 ] && [[ "$TERMINAL" =~ ^(/usr/bin/)?kitty($|[[:space:]]) ]]; then
@@ -418,29 +405,6 @@ emit_apps_conf() {
 \$browser = $BROWSER
 \$editor = $EDITOR
 EOF
-}
-
-emit_hypridle_conf() {
-    cat <<'EOF'
-# Idle daemon. GENERATED by hyprveil setup from saved state.
-# Edit timers through `hyprveil setup --idle-lock/--idle-dpms/--idle-suspend`;
-# manual edits here are replaced on the next deploy or `setup --ensure`.
-
-general {
-    lock_cmd = pidof hyprlock || ~/.config/hypr/scripts/lock.sh
-    before_sleep_cmd = ~/.config/hypr/scripts/lock.sh; ~/.config/hypr/scripts/hardware-action.sh brightness-save
-    after_sleep_cmd = ~/.config/hypr/scripts/hardware-action.sh brightness-restore; hyprctl dispatch dpms on
-}
-EOF
-    if [ "$IDLE_LOCK" -gt 0 ]; then
-        printf '\nlistener {\n    timeout = %s\n    on-timeout = ~/.config/hypr/scripts/lock.sh\n}\n' "$IDLE_LOCK"
-    fi
-    if [ "$IDLE_DPMS" -gt 0 ]; then
-        printf '\nlistener {\n    timeout = %s\n    on-timeout = hyprctl dispatch dpms off\n    on-resume = hyprctl dispatch dpms on\n}\n' "$IDLE_DPMS"
-    fi
-    if [ "$IDLE_SUSPEND" -gt 0 ]; then
-        printf '\nlistener {\n    timeout = %s\n    on-timeout = systemctl suspend\n}\n' "$IDLE_SUSPEND"
-    fi
 }
 
 # ---------------------------------------------------------------------------
@@ -476,8 +440,15 @@ write_vmware_kitty_launcher() {
     return 1
 }
 
+# GTK 4 apps close on the spot when the virtual card rejects their buffers.
+vmware_env() {
+    [ "$VMWARE_GUEST" = 1 ] || return 0
+    ! grep -q '^env = GSK_RENDERER,' "$HYPR_DIR/local.conf" 2>/dev/null || return 0
+    printf '\n# GTK rendering for the VMware virtual graphics adapter.\nenv = GSK_RENDERER,cairo\n'
+}
+
 regenerate_files() {
-    emit_local_conf | write_file "$HYPR_DIR/local.conf" || return 1
+    { emit_local_conf; local_conf_extras "$HYPR_DIR/local.conf"; vmware_env; } | write_file "$HYPR_DIR/local.conf" || return 1
     emit_apps_conf | write_file "$HYPR_DIR/apps.conf" || return 1
     emit_hypridle_conf | write_file "$HYPR_DIR/hypridle.conf" || return 1
     if [ "$VMWARE_GUEST" = 1 ]; then
@@ -496,9 +467,12 @@ persist_state() {
         printf 'browser=%s\n' "$BROWSER"
         printf 'file_manager=%s\n' "$FILES"
         printf 'editor=%s\n' "$EDITOR"
+        printf 'idle_screensaver=%s\n' "$IDLE_SCREENSAVER"
         printf 'idle_lock=%s\n' "$IDLE_LOCK"
         printf 'idle_dpms=%s\n' "$IDLE_DPMS"
         printf 'idle_suspend=%s\n' "$IDLE_SUSPEND"
+        local key
+        for key in "${!INPUT_EXTRA[@]}"; do printf '%s=%s\n' "$key" "${INPUT_EXTRA[$key]}"; done
         printf 'completed_at=%s\n' "$(date +%Y-%m-%dT%H:%M:%S%z)"
     } > "$tmp"
     chmod 600 "$tmp"

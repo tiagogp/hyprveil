@@ -4,10 +4,10 @@
 // knows any bind — the modal renders whatever the file says, so the one way to
 // change this screen is to change the config it documents.
 //
-// Two columns rather than one long list: the sections are short and unrelated,
-// and stacking them makes the reader scroll past Media to reach Window when
-// both would have fit on screen at once.
+// Laid out like the Settings window: sections on the left, one card each on the
+// right, and a search that looks through all of them.
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -21,47 +21,39 @@ Scope {
     property bool open: false
     property string query: ""
 
-    readonly property var visibleSections: _filter(Keybinds.sections, query.trim().toLowerCase())
+    // "" shows every section.
+    property string section: ""
 
-    // Balanced by row count, not by section count: Workspace has three rows and
-    // Window has a dozen, so splitting the list down the middle leaves one
-    // column half empty.
-    readonly property var columns: {
-        const a = [], b = [];
-        let ha = 0, hb = 0;
-        for (const s of root.visibleSections) {
-            let h = 2;
-            for (const g of s.groups)
-                h += (g.label !== "" ? 1 : 0) + g.binds.length;
-            if (ha <= hb) { a.push(s); ha += h; } else { b.push(s); hb += h; }
-        }
-        return [a, b];
-    }
+    readonly property var icons: ({
+        "Aplicativos": "\u{f003b}", "Busca": "\u{f0349}", "Utilidades": "\u{f1064}",
+        "Zoom da tela": "\u{f034b}", "Mídia": "\u{f075a}", "Janelas": "\u{f05af}",
+        "Áreas de trabalho": "\u{f0570}", "Sessão": "\u{f0425}"
+    })
+    readonly property var entries: [{ id: "", title: "Todos", glyph: "\u{f030c}" }].concat(
+        Keybinds.sections.map(s => ({ id: s.title, title: s.title, glyph: root.icons[s.title] ?? "\u{f030c}" })))
 
-    function _filter(sections, q) {
-        if (q === "")
-            return sections;
-        const out = [];
-        for (const s of sections) {
-            const groups = [];
-            for (const g of s.groups) {
-                const binds = g.binds.filter(b => b.search.indexOf(q) !== -1);
-                if (binds.length > 0)
-                    groups.push({ label: g.label, binds: binds });
-            }
-            if (groups.length > 0)
-                out.push({ title: s.title, groups: groups });
-        }
-        return out;
+    // One card per section. A section on its own is already named by the window
+    // title, so its card goes without one.
+    readonly property var cards: {
+        const words = Keybinds.fold(query.trim()).split(/\s+/);
+        return Keybinds.sections
+            .filter(s => section === "" || s.title === section)
+            .map(s => ({
+                title: section === "" ? s.title : "",
+                binds: s.binds.filter(b => words.every(word => b.search.includes(word)))
+            }))
+            .filter(s => s.binds.length > 0);
     }
 
     onOpenChanged: {
         if (open) {
-            root.query = "";
+            search.text = "";
+            root.section = "";
             sheet.contentY = 0;
             // keybindings.conf is edited by hand; a cheatsheet that shows the
             // scheme as it was when the shell started is worse than none.
             Keybinds.refresh();
+            Qt.callLater(() => { if (root.open) search.focusInput(); });
         }
     }
 
@@ -72,7 +64,7 @@ Scope {
     PanelWindow {
         screen: Displays.popupScreen
         id: win
-        visible: root.open
+        visible: reveal.shown
         anchors { top: true; bottom: true; left: true; right: true }
         // Covering the screen must not push the bar and dock out of their own
         // space — the modal is transient, the reserved layout is not.
@@ -83,314 +75,184 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         // Exclusive: the search field is the primary control, and a modal that
         // owns Escape only once it has been clicked is not a modal.
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // A window on its way out must not swallow the next click.
+        mask: root.open ? null : closing
+        Region { id: closing }
 
-        Rectangle {
+        Reveal {
+            id: reveal
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.5)
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: root.open = false
-            }
+            open: root.open
+            dim: 0.3
+            card: dialog
+            onDismissed: root.open = false
         }
 
-        Surface {
-            anchors.centerIn: parent
-            elevation: 3
-            radius: Tokens.radiusLg
+        ModalCard {
+            id: dialog
+            progress: reveal.value
+            focus: true
+            Keys.onEscapePressed: root.open = false
+            // The Settings window's frame: same size, same sidebar.
+            width: Math.max(0, Math.min(1000, parent.width - Tokens.spacing4 * 2))
+            height: Math.max(0, Math.min(740, parent.height - Tokens.spacing8 * 2))
+            readonly property bool narrow: width < 680
 
-            // Matches the other two modals' entrance; see Panel/Wallpapers.qml
-            // for why the motion is on the dialog and not on the layer.
-            transform: Translate {
-                y: root.open ? 0 : -Tokens.spacing6
-
-                Behavior on y {
-                    NumberAnimation {
-                        duration: Motion.duration(Tokens.durModal)
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Tokens.easeModal
-                    }
-                }
-            }
-
-            // Wide enough for two columns of a full combo plus its command, and
-            // capped against the output so a short screen scrolls rather than
-            // hanging the dialog off both ends.
-            implicitWidth: Math.min(940, parent.width - Tokens.spacing8 * 2)
-            implicitHeight: Math.min(column.implicitHeight + Tokens.spacing4 * 2,
-                                     parent.height - Tokens.spacing8 * 2)
-
-            // Stops a click inside the dialog reaching the scrim and dismissing
-            // the thing the user is aiming at.
-            MouseArea { anchors.fill: parent }
-
-            ColumnLayout {
-                id: column
+            RowLayout {
                 anchors.fill: parent
                 anchors.margins: Tokens.spacing4
-                spacing: Tokens.spacing3
+                spacing: Tokens.spacing6
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Tokens.spacing2
+                ColumnLayout {
+                    Layout.fillHeight: true
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: dialog.narrow ? 48 : 216
+                    Layout.maximumWidth: Layout.preferredWidth
+                    spacing: Tokens.spacing1
 
-                    Text {
-                        renderType: Text.NativeRendering
-                        text: "Keyboard shortcuts"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textLg
-                        font.weight: Tokens.weightBold
-                        color: Tokens.text
-                    }
-
-                    Text {
-                        renderType: Text.NativeRendering
+                    TextBox {
+                        id: search
+                        visible: !dialog.narrow
                         Layout.fillWidth: true
-                        text: Keybinds.failed ? "" : Keybinds.count + " binds"
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.text2xs
-                        color: Tokens.dim
-                    }
-
-                    Rectangle {
-                        implicitWidth: Tokens.spacing6
-                        implicitHeight: Tokens.spacing6
-                        radius: Tokens.radiusPill
-                        activeFocusOnTab: true
-                        color: closeMouse.containsMouse
-                            ? Accent.accentSoft : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: activeFocus ? 1 : 0
-                        border.color: Accent.accent
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Close keyboard shortcuts"
-
-                        Keys.onReturnPressed: root.open = false
-                        Keys.onSpacePressed: root.open = false
-
-                        Glyph {
-                            anchors.centerIn: parent
-                            text: "\u{f0156}"
-                            size: Tokens.iconSm
-                            color: closeMouse.containsMouse ? Accent.accent : Tokens.muted
+                        Layout.bottomMargin: Tokens.spacing2
+                        glyph: "\u{f0349}"
+                        placeholder: "Tecla ou ação"
+                        accessibleName: "Buscar atalhos do teclado"
+                        onTextChanged: {
+                            root.query = text;
+                            // A search looks everywhere, not in the open section.
+                            if (text !== "") root.section = "";
                         }
+                    }
+                    SideNav {
+                        entries: root.entries
+                        current: root.section
+                        compact: dialog.narrow
+                        animated: reveal.value === 1
+                        onPicked: id => {
+                            if (id === root.section) return;
+                            const place = one => root.entries.findIndex(e => e.id === one);
+                            turn.play(place(id) - place(root.section));
+                            root.section = id;
+                            sheet.contentY = 0;
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
 
-                        MouseArea {
-                            id: closeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                Turn { id: turn }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Tokens.spacing4
+                    layer.enabled: turn.active
+                    layer.effect: Dissolve { reveal: turn.value; from: turn.origin }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Tokens.spacing2
+                        Text {
+                            renderType: Text.CurveRendering
+                            text: root.section || "Atalhos do teclado"
+                            font.family: Tokens.fontTitle
+                            font.pixelSize: Tokens.text2xl
+                            font.weight: Tokens.weightMedium
+                            font.letterSpacing: -0.8
+                            color: Tokens.text
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: dialog.narrow ? "" : "Editar"
+                            glyph: "\u{f03eb}"
+                            accessibleName: "Editar o arquivo de atalhos"
+                            onClicked: {
+                                Quickshell.execDetached(["xdg-open", Keybinds.path]);
+                                root.open = false;
+                            }
+                        }
+                        Button {
+                            quiet: true
+                            glyph: "\u{f0156}"
+                            accessibleName: "Fechar atalhos do teclado"
                             onClicked: root.open = false
                         }
                     }
-                }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: Tokens.spacing8
-                    radius: Tokens.radiusSm
-                    color: Qt.rgba(1, 1, 1, 0.06)
-                    border.width: search.activeFocus ? 1 : 0
-                    border.color: Accent.accent
+                    Flickable {
+                        id: sheet
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: width
+                        contentHeight: list.implicitHeight + Tokens.spacing4
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Tokens.spacing3
-                        anchors.rightMargin: Tokens.spacing3
-                        spacing: Tokens.spacing2
-
-                        Glyph {
-                            text: "\u{f0349}"
-                            size: Tokens.iconSm
-                            color: Tokens.dim
+                        Controls.ScrollBar.vertical: Controls.ScrollBar {
+                            id: bar
+                            policy: sheet.contentHeight > sheet.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+                            width: 6
+                            padding: 1
+                            background: Item {}
+                            contentItem: Rectangle { radius: 2; color: Qt.alpha(Tokens.text, bar.active ? 0.55 : 0.25) }
                         }
 
-                        TextInput {
-                            id: search
-                            renderType: Text.NativeRendering
-                            Layout.fillWidth: true
-                            focus: true
-                            Accessible.role: Accessible.EditableText
-                            Accessible.name: "Search keyboard shortcuts"
-                            color: Tokens.text
-                            font.family: Tokens.fontUi
-                            font.pixelSize: Tokens.textSm
-                            selectionColor: Accent.accentSoft
-                            selectedTextColor: Tokens.text
-                            clip: true
-                            onTextChanged: root.query = text
-                            // The modal holds the keyboard exclusively, so the
-                            // field has it from the moment it opens — which
-                            // means Escape has to be handled here or it is
-                            // handled nowhere.
-                            Keys.onEscapePressed: root.open = false
+                        ColumnLayout {
+                            id: list
+                            width: sheet.width - Tokens.spacing3
+                            spacing: Tokens.spacing4
 
-                            // Cleared through the property rather than by
-                            // binding text to it: binding both ways makes the
-                            // field fight the user's own typing.
-                            Connections {
-                                target: root
-                                function onOpenChanged() {
-                                    if (root.open) search.text = "";
-                                }
-                            }
+                            Repeater {
+                                model: root.cards
+                                ColumnLayout {
+                                    id: block
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: Tokens.spacing2
 
-                            Text {
-                                renderType: Text.NativeRendering
-                                anchors.fill: parent
-                                visible: search.text === ""
-                                text: "Search keys or actions"
-                                font: search.font
-                                color: Tokens.dim
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                        }
-                    }
-                }
-
-                Flickable {
-                    id: sheet
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    // Grows to the whole scheme where the output allows it and
-                    // scrolls where it does not. A fixed cap left a third of a
-                    // 1080p screen empty while rows sat clipped below the fold.
-                    // The subtrahend is the header, search field, footer, and
-                    // the margins around them.
-                    Layout.preferredHeight: Math.min(grid.implicitHeight,
-                                                     win.height - 240)
-                    visible: root.visibleSections.length > 0
-                    clip: true
-                    contentWidth: width
-                    contentHeight: grid.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-
-                    // Only when there is something below the fold — a track on
-                    // a list that fits is a scrollbar that lies.
-                    Rectangle {
-                        anchors.right: parent.right
-                        width: Tokens.spacingHair
-                        radius: width / 2
-                        color: Tokens.hairline
-                        visible: sheet.contentHeight > sheet.height
-
-                        y: sheet.contentY
-                           + sheet.height * (sheet.contentY / sheet.contentHeight)
-                        height: sheet.height * (sheet.height / sheet.contentHeight)
-                    }
-
-                    RowLayout {
-                        id: grid
-                        // The gutter the scroll indicator lives in, reserved
-                        // unconditionally: sizing it to whether the sheet
-                        // currently overflows would make the column width an
-                        // input to the content height that decides it.
-                        width: sheet.width - Tokens.spacing3
-                        spacing: Tokens.spacing3
-
-                        Repeater {
-                            model: root.columns
-
-                            ColumnLayout {
-                                required property var modelData
-
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
-                                spacing: Tokens.spacing3
-
-                                Repeater {
-                                    model: parent.modelData
-
-                                    Surface {
-                                        required property var modelData
-
+                                    SectionLabel {
+                                        visible: text !== ""
+                                        Layout.topMargin: 0
+                                        text: block.modelData.title
+                                        color: Tokens.text
+                                        font.pixelSize: Tokens.textLg
+                                    }
+                                    Rectangle {
                                         Layout.fillWidth: true
-                                        elevation: 1
-                                        radius: Tokens.radiusSm
-                                        implicitHeight: card.implicitHeight + Tokens.spacing3 * 2
-
-                                        ColumnLayout {
-                                            id: card
-                                            anchors.fill: parent
-                                            anchors.margins: Tokens.spacing3
-                                            spacing: Tokens.spacing2
-
-                                            Text {
-                                                renderType: Text.NativeRendering
-                                                Layout.fillWidth: true
-                                                text: modelData.title
-                                                font.family: Tokens.fontUi
-                                                font.pixelSize: Tokens.textSm
-                                                font.weight: Tokens.weightSemibold
-                                                color: Accent.accent
-                                            }
-
+                                        implicitHeight: rows.implicitHeight + Tokens.spacing1 * 2
+                                        radius: Tokens.radiusMd
+                                        antialiasing: true
+                                        color: Tokens.card
+                                        Column {
+                                            id: rows
+                                            anchors { left: parent.left; right: parent.right; top: parent.top }
+                                            anchors.topMargin: Tokens.spacing1
+                                            anchors.leftMargin: Tokens.spacing4
+                                            anchors.rightMargin: Tokens.spacing3
                                             Repeater {
-                                                model: modelData.groups
-
-                                                ColumnLayout {
+                                                model: block.modelData.binds
+                                                BindRow {
                                                     required property var modelData
-
-                                                    Layout.fillWidth: true
-                                                    spacing: Tokens.spacingHair
-
-                                                    // The file's own comment above
-                                                    // a cluster of binds, kept as
-                                                    // the heading it already was.
-                                                    Text {
-                                                        renderType: Text.NativeRendering
-                                                        Layout.fillWidth: true
-                                                        Layout.topMargin: Tokens.spacing1
-                                                        visible: parent.modelData.label !== ""
-                                                        text: parent.modelData.label
-                                                        font.family: Tokens.fontUi
-                                                        font.pixelSize: Tokens.text2xs
-                                                        color: Tokens.dim
-                                                        elide: Text.ElideRight
-                                                    }
-
-                                                    Repeater {
-                                                        model: parent.modelData.binds
-
-                                                        BindRow {
-                                                            required property var modelData
-
-                                                            Layout.fillWidth: true
-                                                            keys: modelData.keys
-                                                            action: modelData.desc
-                                                        }
-                                                    }
+                                                    required property int index
+                                                    width: rows.width
+                                                    combos: modelData.combos
+                                                    action: modelData.desc
+                                                    divided: index > 0
                                                 }
                                             }
                                         }
                                     }
                                 }
                             }
+                            EmptyState {
+                                visible: root.cards.length === 0
+                                Layout.fillWidth: true
+                                glyph: Keybinds.failed ? "\u{f0026}" : "\u{f0349}"
+                                text: Keybinds.failed ? "Não foi possível ler " + Keybinds.path
+                                    : "Nenhum atalho com “" + root.query + "”. Tente uma tecla, como Shift, ou uma ação, como janela."
+                            }
                         }
                     }
-                }
-
-                Text {
-                    renderType: Text.NativeRendering
-                    Layout.fillWidth: true
-                    visible: root.visibleSections.length === 0
-                    text: Keybinds.failed
-                        ? "Could not read " + Keybinds.path
-                        : "No shortcut matches “" + root.query + "”"
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.textXs
-                    color: Keybinds.failed ? Tokens.warning : Tokens.dim
-                    elide: Text.ElideMiddle
-                }
-
-                Text {
-                    renderType: Text.NativeRendering
-                    Layout.fillWidth: true
-                    text: "Read from ~/.config/hypr/keybindings.conf — edit that file to change any of these."
-                    font.family: Tokens.fontUi
-                    font.pixelSize: Tokens.text2xs
-                    color: Tokens.dim
-                    elide: Text.ElideRight
                 }
             }
         }

@@ -15,14 +15,14 @@ import Quickshell
 
 Singleton {
     // ---------------------------------------------------------------------
-    // Radius — a 4px ramp whose step equals spacing1, so nesting is concentric
-    // by construction: panel > card > control > chip.
-    // ---------------------------------------------------------------------
-    readonly property int radiusXs:   6
-    readonly property int radiusSm:   10
-    readonly property int radiusMd:   14
-    readonly property int radiusLg:   18
+    // Radius — one step per role: lg window, md card, sm control, xs detail.
+    // Anything 8px or less from its parent's edge uses inner() instead.
+    readonly property int radiusXs:   4
+    readonly property int radiusSm:   7
+    readonly property int radiusMd:   10
+    readonly property int radiusLg:   14
     readonly property int radiusPill: 999
+    function inner(outer: real, gap: real): real { return Math.max(2, outer - gap); }
 
     // ---------------------------------------------------------------------
     // Spacing — 4px grid with three half-steps. Half-steps are legal for
@@ -38,13 +38,17 @@ Singleton {
     readonly property int spacing5:    20
     readonly property int spacing6:    24
     readonly property int spacing8:    32
+    readonly property int controlHeight: 34
+    readonly property int rowHeight: 44
 
     // ---------------------------------------------------------------------
     // Type
     // ---------------------------------------------------------------------
-    readonly property string fontUi:      "Geist"
+    // Titles and the big clock.
+    readonly property string fontTitle:   "Funnel Display"
+    readonly property string fontUi:      "JetBrains Mono"
     readonly property string fontUiIcons: "Symbols Nerd Font"
-    readonly property string fontMono:    "Fira Code"
+    readonly property string fontMono:    "JetBrains Mono"
 
     readonly property int text2xs: 11
     readonly property int textXs:  12
@@ -52,6 +56,8 @@ Singleton {
     readonly property int textMd:  14
     readonly property int textLg:  16
     readonly property int textXl:  20
+    // Window titles. Funnel Display wants to sit tight at this size.
+    readonly property int text2xl: 28
 
     // One-offs, named so they are not mistaken for scale steps.
     readonly property real textMono:   12.5
@@ -99,6 +105,9 @@ Singleton {
     readonly property int  elev3ShadowBlur:  32
     readonly property real elev3ShadowAlpha: 0.32
 
+    // Tokens.glass at this alpha is what the compositor dithers; see Surface.glass.
+    readonly property real glassAlpha: 0.8
+
     readonly property int blurSize:   8
     readonly property int blurPasses: 2
 
@@ -141,6 +150,11 @@ Singleton {
     readonly property var easePanelExit: [0.3, 0, 0.8, 0.15, 1, 1]
     readonly property var easePanelResize: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
     readonly property var easeEffect: [0.34, 0.8, 0.34, 1, 1, 1]
+    // The lock and the login: from rest, like the boot animation before them.
+    readonly property var easeSoft: [0.25, 0.3, 0.1, 1, 1, 1]
+    // Forming in dots, for menus and pages.
+    readonly property int durArrive: 460
+    readonly property int durLeave: 260
     // Kept for compatibility; the Ateliê value is a non-overshooting ease-out.
     readonly property var easeBloom:    [0.16, 1, 0.3, 1, 1, 1]
 
@@ -149,8 +163,15 @@ Singleton {
     // hypr/colors.conf, which QML cannot read.
     // ---------------------------------------------------------------------
     readonly property color base:     "#1d1e21"
+    readonly property color glass:    "#151619"
     readonly property color surface:  "#27282b"
     readonly property color elevated: "#303134"
+    // What sits ON the glass is a veil, not a paint: it lifts whatever color the
+    // wallpaper gives the glass, so a card never turns into a foreign gray.
+    // base, surface and elevated stay for things that must hide what is behind.
+    readonly property color card:         Qt.rgba(1, 1, 1, 0.045)
+    readonly property color control:      Qt.rgba(1, 1, 1, 0.075)
+    readonly property color controlHover: Qt.rgba(1, 1, 1, 0.125)
     readonly property color text:     "#f0efec"
     readonly property color muted:    "#d2cec8"
     // Decorative/lower-emphasis tier, never a substitute for body text.

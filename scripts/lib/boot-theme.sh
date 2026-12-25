@@ -54,10 +54,10 @@ boot_preflight() {
         [ ! -e "$BOOT_ROOT$marker" ] || { boot_fail 'Atomic/OSTree/bootc systems are not supported by this installer.'; return 1; }
     done
     for command in plymouth-set-default-theme dracut lsinitrd grubby rpm flock sha256sum stat df findmnt cp mv sync timeout fc-match; do
-        boot_have "$command" || { boot_fail "Missing $command. Install: sudo dnf install plymouth plymouth-plugin-two-step dracut grubby util-linux coreutils fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts"; return 1; }
+        boot_have "$command" || { boot_fail "Missing $command. Install: sudo dnf install plymouth plymouth-plugin-script dracut grubby util-linux coreutils fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts"; return 1; }
     done
-    rpm -q plymouth plymouth-plugin-two-step plymouth-plugin-label dracut grubby >/dev/null 2>&1 \
-        || { boot_fail 'Missing packages. Run: sudo dnf install plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts'; return 1; }
+    rpm -q plymouth plymouth-plugin-script plymouth-plugin-label dracut grubby >/dev/null 2>&1 \
+        || { boot_fail 'Missing packages. Run: sudo dnf install plymouth plymouth-plugin-script dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts'; return 1; }
     if boot_have bootctl && bootctl is-installed >/dev/null 2>&1; then
         boot_fail 'systemd-boot is not supported; this installer requires the Fedora GRUB/BLS layout.'; return 1
     fi
@@ -73,6 +73,9 @@ boot_preflight() {
     if grep -Eq '(^|[[:space:]])(plymouth\.enable=0|rd\.plymouth=0|plymouth\.splash=[^[:space:]]+)([[:space:]]|$)' "$BOOT_ROOT/proc/cmdline"; then
         boot_fail 'Kernel arguments disable Plymouth or override its theme. Resolve that separately; no arguments were changed.'; return 1
     fi
+    # Fedora keeps the entries private, and grubby answers nonsense without them.
+    [ -r "$BOOT_ROOT/boot/loader/entries" ] \
+        || { boot_fail 'Reading the boot entries needs root. Run: sudo ./hyprveil boot --preview'; return 1; }
     BOOT_KERNEL=$(uname -r)
     boot_kernel "$BOOT_KERNEL" || { boot_fail 'Unrecognized running kernel version.'; return 1; }
     default_kernel=$(grubby --default-kernel) || return 1
@@ -86,20 +89,22 @@ boot_preflight() {
     [ -d "$BOOT_ROOT/usr/lib/modules/$BOOT_KERNEL" ] || { boot_fail 'The running kernel modules are absent.'; return 1; }
     grep -Fx 'CONFIG_RD_GZIP=y' "$BOOT_ROOT/boot/config-$BOOT_KERNEL" >/dev/null \
         || { boot_fail 'Kernel gzip initramfs support could not be confirmed.'; return 1; }
+    # Fedora Workstation ends the initrd line with the variable tuned fills in.
     for entry in "$BOOT_ROOT"/boot/loader/entries/*.conf; do
         [ -f "$entry" ] || continue
         if grep -Eq '^[[:space:]]*efi[[:space:]]' "$entry"; then
             boot_fail 'An EFI/UKI BLS entry was found; refusing this layout.'; return 1
         fi
         if grep -Fx "linux /vmlinuz-$BOOT_KERNEL" "$entry" >/dev/null \
-            && grep -Fx "initrd /initramfs-$BOOT_KERNEL.img" "$entry" >/dev/null; then found=1; fi
+            && grep -Fx -e "initrd /initramfs-$BOOT_KERNEL.img" \
+                -e "initrd /initramfs-$BOOT_KERNEL.img \$tuned_initrd" "$entry" >/dev/null; then found=1; fi
     done
     [ "$found" = 1 ] || { boot_fail 'No conventional BLS entry matches the running kernel and initramfs.'; return 1; }
     opts=$(findmnt -n -o OPTIONS --target "$BOOT_ROOT/boot") || return 1
     [[ ",$opts," != *,ro,* ]] || { boot_fail '/boot is read-only.'; return 1; }
-    plugin=$(rpm -ql plymouth-plugin-two-step | awk '/\/two-step\.so$/ {print; exit}')
+    plugin=$(rpm -ql plymouth-plugin-script | awk '/\/script\.so$/ {print; exit}')
     [ -n "$plugin" ] && [ -r "$BOOT_ROOT$plugin" ] \
-        || { boot_fail 'The packaged Plymouth two-step plugin is absent.'; return 1; }
+        || { boot_fail 'The packaged Plymouth script plugin is absent.'; return 1; }
     plugin=$(rpm -ql plymouth-plugin-label | awk '/\/label-(pango|freetype)\.so$/ {print; exit}')
     [ -n "$plugin" ] && [ -r "$BOOT_ROOT$plugin" ] \
         || { boot_fail 'The native Plymouth text label plugin is absent.'; return 1; }
@@ -115,8 +120,9 @@ boot_preflight() {
         || { boot_fail "Theme assets are missing: $BOOT_SOURCE"; return 1; }
     [ -z "$(find "$BOOT_SOURCE" -type l -print -quit)" ] \
         || { boot_fail 'Theme assets contain a symlink.'; return 1; }
-    grep -Fx 'ModuleName=two-step' "$BOOT_SOURCE/$BOOT_NAME.plymouth" >/dev/null \
+    grep -Fx 'ModuleName=script' "$BOOT_SOURCE/$BOOT_NAME.plymouth" >/dev/null \
         && grep -Fx "ImageDir=/usr/share/plymouth/themes/$BOOT_NAME" "$BOOT_SOURCE/$BOOT_NAME.plymouth" >/dev/null \
+        && boot_regular "$BOOT_SOURCE/$BOOT_NAME.script" \
         || { boot_fail 'Theme plugin or image directory does not match the expected native theme.'; return 1; }
     [ ! -e "$BOOT_THEME" ] || [ -d "$BOOT_THEME" ] \
         || { boot_fail 'The existing Hyprveil theme path is not a directory.'; return 1; }
@@ -287,13 +293,13 @@ boot_validate_image() {
             || { boot_fail "New initramfs lost required archive entry $path."; return 1; }
     done < <(awk '{print $NF}' "$snapshot/image.before" | sed 's|^/||' \
         | awk '/(^|\/)lib\/modules\/.*\.ko(\.(xz|zst|gz))?$/ || /(^|\/)(sbin|bin)\/(cryptsetup|systemd-cryptsetup)$/')
-    for path in "$BOOT_SOURCE/$BOOT_NAME.plymouth" "$BOOT_SOURCE/"*.png; do
+    for path in "$BOOT_SOURCE/$BOOT_NAME."{plymouth,script} "$BOOT_SOURCE/"*.png; do
         asset=${path##*/}
         grep -F "usr/share/plymouth/themes/$BOOT_NAME/$asset" "$snapshot/image.list" >/dev/null \
             || { boot_fail "New initramfs lacks Plymouth asset $asset."; return 1; }
     done
-    grep -E '(^|[[:space:]])[^[:space:]]*/plymouth/two-step\.so([[:space:]]|$)' "$snapshot/image.list" >/dev/null \
-        || { boot_fail 'New initramfs lacks the native two-step plugin.'; return 1; }
+    grep -E '(^|[[:space:]])[^[:space:]]*/plymouth/script\.so([[:space:]]|$)' "$snapshot/image.list" >/dev/null \
+        || { boot_fail 'New initramfs lacks the native script plugin.'; return 1; }
     grep -E '/plymouth/label-(pango|freetype)\.so([[:space:]]|$)' "$snapshot/image.list" >/dev/null \
         || { boot_fail 'New initramfs cannot render native prompt labels.'; return 1; }
     for path in "${BOOT_FONT_FILES[@]}"; do
@@ -344,6 +350,12 @@ boot_install() {
     (umask 077; set -o noclobber; : > "$BOOT_STAGED") || return 1
     local -a dracut_args=(--force --no-uefi --gzip --add plymouth)
     [ "$BOOT_NO_UKIFY" = 0 ] || dracut_args+=(--no-ukify)
+    # The image made by Fedora's installer carries drivers that a plain rebuild
+    # leaves out. Ask for every one it had, so the new image loses none.
+    local drivers
+    drivers=$(awk '{print $NF}' "$BOOT_SNAPSHOT/image.before" \
+        | sed -nE 's#^/?(usr/)?lib/modules/.*/([^/]+)\.ko(\.(xz|zst|gz))?$#\2#p' | sort -u | tr '\n' ' ') || return 1
+    [ -z "$drivers" ] || dracut_args+=(--add-drivers "$drivers")
     # The entrypoint clears environment; preserve trusted machine dracut config
     # and drivers, but forbid UKI output and choose supported gzip explicitly.
     timeout --signal=TERM --kill-after=10 600 dracut "${dracut_args[@]}" "$BOOT_STAGED" "$BOOT_KERNEL" &

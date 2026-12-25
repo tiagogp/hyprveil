@@ -40,8 +40,8 @@ Scope {
         target: CalmMode
         function onActiveChanged() {
             root.show(CalmMode.active ? "\u{f0e63}" : "\u{f0e64}",
-                "Calm Mode " + (CalmMode.active ? "on" : "off")
-                + (CalmMode.active && CalmMode.reason === "battery" ? " (low battery)" : ""));
+                "Modo calmo " + (CalmMode.active ? "ligado" : "desligado")
+                + (CalmMode.active && CalmMode.reason === "battery" ? " (bateria baixa)" : ""));
         }
     }
 
@@ -56,7 +56,7 @@ Scope {
 
     PanelWindow {
         screen: Displays.popupScreen
-        visible: root.open
+        visible: motion.shown
         anchors { top: true; left: true; right: true }
         margins { top: Tokens.spacing8 * 2 }
 
@@ -67,11 +67,23 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         exclusiveZone: 0
 
+        // Drawn here rather than by the compositor, so a second key press while
+        // it is leaving brings it back from where it is.
+        Reveal {
+            enterDuration: Tokens.dur3
+            id: motion
+            anchors.fill: parent
+            open: root.open
+        }
+
         Surface {
+            glass: true
+            arrival: motion.value
+            transform: Translate { y: -Math.round(Tokens.spacing4 * (1 - motion.value)) }
             width: row.implicitWidth + Tokens.spacing4 * 2
             height: parent.height
             anchors.horizontalCenter: parent.horizontalCenter
-            radius: Tokens.radiusPill
+            radius: Tokens.radiusLg
             elevation: 2
 
             Accessible.role: Accessible.Indicator
@@ -89,7 +101,7 @@ Scope {
                 }
 
                 Text {
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     text: root.text
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textSm

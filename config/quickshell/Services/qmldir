@@ -8,6 +8,10 @@ singleton Displays 1.0 Displays.qml
 singleton Keybinds 1.0 Keybinds.qml
 singleton Motion 1.0 Motion.qml
 singleton SysInfo 1.0 SysInfo.qml
+singleton User 1.0 User.qml
+singleton Glass 1.0 Glass.qml
+singleton Veils 1.0 Veils.qml
+singleton Players 1.0 Players.qml
 singleton Brightness 1.0 Brightness.qml
 singleton Capabilities 1.0 Capabilities.qml
 singleton Settings 1.0 Settings.qml
@@ -15,4 +19,5 @@ singleton CalmMode 1.0 CalmMode.qml
 
 BluetoothWatch 1.0 BluetoothWatch.qml
 singleton Network 1.0 Network.qml
+singleton HyprSettings 1.0 HyprSettings.qml
 singleton BluetoothService 1.0 BluetoothService.qml

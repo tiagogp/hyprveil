@@ -137,6 +137,16 @@ if [ "$MODE" = "Full install" ]; then
     elif confirm_action "Include the Hyprveil boot animation? This changes Plymouth and rebuilds the current initramfs with a recovery backup." no strict; then
         COMPONENTS+=("Hyprveil boot animation")
     fi
+    if [ "${HYPRVEIL_ASSUME_YES:-0}" = 1 ]; then
+        hv_note "The login screen stays separate in automatic mode; use ./hyprveil login to preview it."
+    elif confirm_action "Include the Hyprveil login screen? This replaces the current one from the next boot; sudo ./hyprveil login --restore undoes it." no strict; then
+        COMPONENTS+=("Hyprveil login screen")
+    fi
+    if [ "${HYPRVEIL_ASSUME_YES:-0}" = 1 ]; then
+        hv_note "Personal apps stay separate in automatic mode; use ./hyprveil apps to choose them."
+    elif confirm_action "Include personal apps and the graphics driver? You choose which: Brave, VS Code, Spotify, Discord, OBS, NVIDIA/AMD." no strict; then
+        COMPONENTS+=("Personal apps and drivers")
+    fi
 fi
 
 hv_section "Summary"
@@ -220,7 +230,13 @@ if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then
         run_with_spinner "Backing up and deploying managed configs" hv_deploy_configs
         "$REPO/scripts/06-select-profile.sh" --ensure
         "$REPO/scripts/07-select-notification-backend.sh" --ensure
+        # The deploy replaced local.conf, apps.conf and hypridle.conf: put the saved
+        # displays, keyboard and timers back, or start from the system's keyboard.
+        "$HV_CONFIG_HOME/hypr/scripts/hypr-settings.sh" ensure || true
+        "$REPO/scripts/10-first-run-setup.sh" --ensure >/dev/null || hv_warn "Could not restore the saved displays and keyboard; run ./hyprveil setup."
         "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure
+        "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure || true
+        "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure || true
         if [ -x "$HV_CONFIG_HOME/hypr/scripts/accent.sh" ]; then
             "$HV_CONFIG_HOME/hypr/scripts/accent.sh" render || true
         fi
@@ -237,7 +253,7 @@ if selected_contains "Hyprveil boot animation" "${COMPONENTS[@]}"; then
     hv_step "$CURRENT" "Hyprveil boot animation"
     # Package installation is explicit in the reviewed component plan; the
     # privileged boot helper itself never installs packages or changes GRUB.
-    if hv_install_group required "Plymouth boot theme" - plymouth plymouth-plugin-two-step dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts; then
+    if hv_install_group required "Plymouth boot theme" - plymouth plymouth-plugin-script dracut grubby fontconfig dejavu-sans-fonts dejavu-sans-mono-fonts; then
         if [ "$EUID" -eq 0 ]; then
             "$REPO/scripts/11-boot-theme.sh" --install || PACKAGE_STAGE_FAIL=1
         else
@@ -246,6 +262,25 @@ if selected_contains "Hyprveil boot animation" "${COMPONENTS[@]}"; then
     else
         PACKAGE_STAGE_FAIL=1
     fi
+fi
+
+if selected_contains "Hyprveil login screen" "${COMPONENTS[@]}"; then
+    CURRENT=$((CURRENT + 1))
+    show_progress "$CURRENT" "$TOTAL" "Hyprveil login screen"
+    hv_step "$CURRENT" "Hyprveil login screen"
+    if hv_install_group required "Login screen" - greetd greetd-selinux; then
+        sudo -- "$REPO/scripts/12-login-theme.sh" --install || PACKAGE_STAGE_FAIL=1
+    else
+        PACKAGE_STAGE_FAIL=1
+    fi
+fi
+
+if selected_contains "Personal apps and drivers" "${COMPONENTS[@]}"; then
+    CURRENT=$((CURRENT + 1))
+    show_progress "$CURRENT" "$TOTAL" "Personal apps and drivers"
+    hv_step "$CURRENT" "Personal apps and drivers"
+    # An app that failed to download does not make the desktop a failed install.
+    "$REPO/scripts/13-personal-apps.sh" || hv_warn "Some apps were not installed; run ./hyprveil apps to try again."
 fi
 
 if selected_contains "Deploy managed configs" "${COMPONENTS[@]}"; then

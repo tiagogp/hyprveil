@@ -19,6 +19,65 @@ Singleton {
     property string message: ""
     property var ownedScanner: null
     readonly property bool busy: operation !== ""
+
+    // The quick panel and the Settings window can both show this section.
+    // Scanning stops when the last one closes, not when the first one does.
+    property var viewers: []
+    function hold(viewer, on) {
+        viewers = viewers.filter(v => v !== viewer).concat(on ? [viewer] : []);
+        active = viewers.length > 0;
+    }
+
+    // Active links with address, gateway, DNS and speed; see network-tools.py.
+    property var details: []
+    // NMConnectivityState: 1 none, 2 portal, 3 limited, 4 full.
+    property int connectivity: 0
+    // Settled for a few seconds, so a link coming up never flashes a warning.
+    property bool offline: false
+    readonly property bool unreachable: connectivity >= 1 && connectivity <= 3
+    readonly property string offlineReason: connectivity === 2 ? "A rede pede login no navegador"
+        : "Sem internet"
+    onUnreachableChanged: {
+        if (unreachable) offlineSettle.restart();
+        else { offlineSettle.stop(); offline = false; }
+    }
+    Timer { id: offlineSettle; interval: 3000; onTriggered: root.offline = root.unreachable }
+    function refreshDetails() { detailsReader.running = true; }
+    readonly property bool joiningHidden: operation === "hidden"
+    function joinHidden(ssid, secret) {
+        const name = ssid.trim();
+        if (!name || !device || busy) return;
+        clearResult();
+        if (secret && (secret.length < 8 || secret.length > 64)) {
+            error = "A senha do Wi-Fi precisa ter de 8 a 64 caracteres."; return;
+        }
+        passwordNetwork = null; operation = "hidden"; deadline.restart();
+        startJoin(name, secret ? "wpa-psk" : "open", secret, true);
+    }
+
+    // Quickshell can start a connection but cannot send a password or report
+    // why it failed, so joining goes through NetworkManager's own D-Bus API.
+    property var joiner: null
+    function startJoin(ssid, keyMgmt, secret, hidden) {
+        joiner = joinFactory.createObject(root, {
+            ssid: ssid,
+            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/network-tools.py",
+                "join", device.name, ssid, keyMgmt].concat(hidden ? ["hidden"] : [])
+        });
+        joiner.running = true;
+        // stdin, so the password never shows up in a process list.
+        joiner.write(secret + "\n");
+    }
+    function stopJoin() {
+        const process = joiner;
+        joiner = null;
+        if (process) process.running = false; // SIGTERM: the helper undoes the attempt
+    }
+    function keyManagement(network) {
+        if (network.security === WifiSecurityType.Open) return "open";
+        if (network.security === WifiSecurityType.Owe) return "owe";
+        return network.security === WifiSecurityType.Sae ? "sae" : "wpa-psk";
+    }
     readonly property bool enabled: backend.wifiEnabled
     readonly property bool hardwareEnabled: backend.wifiHardwareEnabled
     readonly property int wiredType: DeviceType.Wired ?? DeviceType.Ethernet ?? -1
@@ -34,11 +93,12 @@ Singleton {
             || b.signalStrength - a.signalStrength || a.name.localeCompare(b.name))
     readonly property bool scanning: ownedScanner !== null
     readonly property string connectivityMessage: {
-        if (!enabled || !device?.connected) return "";
-        switch (backend.connectivity) {
-        case NetworkConnectivity.Portal: return "Esta rede exige entrar em um portal no navegador.";
-        case NetworkConnectivity.Limited: return "Conectado à rede, mas o acesso à internet está limitado.";
-        case NetworkConnectivity.None: return "Conectado ao Wi-Fi, sem acesso à internet.";
+        const wired = wiredInterface !== "";
+        if (!wired && (!enabled || !device?.connected)) return "";
+        switch (connectivity) {
+        case 2: return "Esta rede exige entrar em um portal no navegador.";
+        case 3: return "Conectado à rede, mas o acesso à internet está limitado.";
+        case 1: return wired ? "O cabo está conectado, mas sem acesso à internet." : "Conectado ao Wi-Fi, sem acesso à internet.";
         default: return "";
         }
     }
@@ -60,18 +120,14 @@ Singleton {
     }
     function clearResult() { error = ""; message = ""; }
     function finish(text) {
-        deadline.stop(); operation = ""; target = null; message = text;
+        deadline.stop(); operation = ""; target = null; message = text; detailsDelay.restart();
     }
     function fail(text) {
-        deadline.stop(); operation = ""; target = null; error = text;
+        stopJoin(); deadline.stop(); operation = ""; target = null; error = text;
     }
     function cancelPassword() { passwordNetwork = null; }
     function cancel() {
-        const network = target, connecting = operation === "connect";
-        deadline.stop(); operation = ""; target = null; cancelPassword();
-        if (network && connecting && !network.connected) {
-            try { network.disconnect(); } catch (_) {}
-        }
+        deadline.stop(); operation = ""; target = null; cancelPassword(); stopJoin();
         message = "Operação cancelada.";
     }
     function selectDevice(name) {
@@ -95,8 +151,13 @@ Singleton {
                 && network.security !== WifiSecurityType.Open && network.security !== WifiSecurityType.Owe) {
             error = "Esta rede exige configuração avançada. Use Conexões avançadas."; return;
         }
+        // A new protected network can only fail without its password: ask first.
+        if (!network.known && supportsPassword(network)) {
+            if (busy || !enabled || !hardwareEnabled || !contains(network)) return;
+            clearResult(); passwordNetwork = network; return;
+        }
         if (!begin(network, "connect")) return;
-        try { network.connect(); } catch (_) { fail("Não foi possível iniciar a conexão."); }
+        startJoin(network.name, keyManagement(network), "", false);
     }
     function submitPassword(secret) {
         const network = passwordNetwork;
@@ -104,8 +165,8 @@ Singleton {
             error = "Selecione a rede novamente e informe a senha."; return;
         }
         if (!begin(network, "connect")) return;
-        // Never retain the secret in service state or send it to a subprocess.
-        try { network.connectWithPsk(secret); } catch (_) { fail("Não foi possível enviar a senha ao NetworkManager."); }
+        // The secret is never kept in service state.
+        startJoin(network.name, keyManagement(network), secret, false);
     }
     function disconnectNetwork(network) {
         if (!begin(network, "disconnect")) return;
@@ -119,22 +180,22 @@ Singleton {
         try { network.forget(); if (!network.known) finish("Rede removida."); }
         catch (_) { fail("Não foi possível remover a rede salva."); }
     }
-    function handleFailure(reason) {
-        if (operation !== "connect" || !target) return;
+    function finishJoin(ssid, result) {
+        joiner = null;
+        if (operation !== "connect" && operation !== "hidden") return;
         const network = target;
-        if (reason === ConnectionFailReason.NoSecrets && supportsPassword(network)) {
+        if (result === "connected") finish("Conectado a " + ssid + ".");
+        else if (result === "auth" && network && supportsPassword(network)) {
             deadline.stop(); operation = ""; target = null;
             if (active && contains(network)) {
                 passwordNetwork = network;
-                error = "A senha é necessária ou não foi aceita. Tente novamente.";
+                error = "A senha não foi aceita. Confira e tente de novo.";
             } else error = "Reabra o Wi-Fi para informar a senha.";
-        } else if (reason === ConnectionFailReason.WifiAuthTimeout) {
-            fail("A autenticação demorou demais. Verifique a senha e tente novamente.");
-        } else if (reason === ConnectionFailReason.WifiNetworkLost) {
-            fail("A rede saiu de alcance. Aproxime-se e tente novamente.");
-        } else if (reason === ConnectionFailReason.NoSecrets) {
-            fail("Esta rede exige credenciais. Use Conexões avançadas.");
-        } else fail("Não foi possível conectar. Verifique a rede e tente novamente.");
+        } else if (result === "auth" || result === "invalid-password") fail("A senha de " + ssid + " não foi aceita.");
+        else if (result === "not-found") fail("A rede " + ssid + " não foi encontrada. Aproxime-se ou confira o nome.");
+        else if (result === "no-address") fail("O roteador de " + ssid + " não entregou um endereço. Reinicie-o e tente de novo.");
+        else if (result === "timeout") fail("A rede " + ssid + " não respondeu.");
+        else fail("Não foi possível conectar a " + ssid + ".");
     }
     function openAdvanced() {
         if (editor.running) return;
@@ -142,15 +203,15 @@ Singleton {
     }
 
     onTargetChanged: {
-        if (busy && !target) {
+        if (busy && !target && operation !== "hidden") {
             if (operation === "forget") finish("Rede removida.");
             else fail("A rede não está mais disponível.");
         }
     }
     onActiveChanged: {
         syncScanner();
-        if (active) wiredStatus.running = true;
-        else cancelPassword();
+        if (active) { wiredStatus.running = true; refreshDetails(); }
+        else { cancelPassword(); if (!busy) clearResult(); }
     }
     onEnabledChanged: {
         syncScanner();
@@ -175,19 +236,25 @@ Singleton {
     Connections {
         target: root.target
         ignoreUnknownSignals: true
-        function onConnectionFailed(reason) { root.handleFailure(reason); }
         function onConnectedChanged() {
             if (!root.target) return;
-            if (root.operation === "connect" && root.target.connected) root.finish("Conectado a " + root.target.name + ".");
-            else if (root.operation === "disconnect" && !root.target.connected) root.finish("Wi-Fi desconectado.");
+            if (root.operation === "disconnect" && !root.target.connected) root.finish("Wi-Fi desconectado.");
         }
         function onKnownChanged() {
             if (root.operation === "forget" && root.target && !root.target.known) root.finish("Rede removida.");
         }
     }
-    Connections {
-        target: root.backend
-        function onConnectivityChanged() { wiredStatus.running = true; }
+    // Quickshell has no signal for a cable going in or out; nmcli prints a line.
+    Process {
+        objectName: "linkMonitor"
+        running: true
+        command: ["nmcli", "monitor"]
+        stdout: SplitParser { onRead: linkSettle.restart() }
+    }
+    Timer {
+        id: linkSettle
+        interval: 300
+        onTriggered: { wiredStatus.running = true; detailsDelay.restart(); }
     }
     Process {
         id: wiredStatus
@@ -203,17 +270,47 @@ Singleton {
             }
         }
     }
+    // Addresses arrive a moment after the link itself.
+    Timer { id: detailsDelay; interval: 1200; onTriggered: root.refreshDetails() }
+    Process {
+        id: detailsReader
+        running: true
+        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/network-tools.py", "details"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const reply = JSON.parse(text);
+                    root.details = reply.links;
+                    root.connectivity = reply.connectivity;
+                } catch (_) { root.details = []; root.connectivity = 0; }
+            }
+        }
+    }
+    function checkConnectivity() { connectivityCheck.running = true; }
+    Process {
+        id: connectivityCheck
+        command: ["nmcli", "networking", "connectivity", "check"]
+        onExited: root.refreshDetails()
+    }
+    Component {
+        id: joinFactory
+        Process {
+            id: join
+            objectName: "wifiJoin"
+            property string ssid: ""
+            stdinEnabled: true
+            stdout: StdioCollector { id: reply }
+            onExited: {
+                if (root.joiner === join) root.finishJoin(ssid, reply.text.trim());
+                join.destroy();
+            }
+        }
+    }
     Timer {
         id: deadline
         interval: root.operationTimeout
         repeat: false
-        onTriggered: {
-            const network = root.target, connecting = root.operation === "connect";
-            root.fail("A operação demorou demais. Tente novamente.");
-            if (connecting && network && !network.connected) {
-                try { network.disconnect(); } catch (_) {}
-            }
-        }
+        onTriggered: root.fail("A operação demorou demais. Tente novamente.")
     }
     Process {
         id: editor

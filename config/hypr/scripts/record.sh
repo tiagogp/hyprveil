@@ -9,7 +9,8 @@ OUTPUT_DIR="$HOME/Videos/Screencasts"
 
 show_osd() {
     command -v qs >/dev/null 2>&1 || return 0
-    qs ipc call osd show "$@" >/dev/null 2>&1 || true
+    # `show` is also a qs subcommand: without `--` the call is refused.
+    qs ipc call -- osd show "$@" >/dev/null 2>&1 || true
 }
 
 is_recording() {

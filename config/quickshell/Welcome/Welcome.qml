@@ -42,6 +42,7 @@ Scope {
             width: 236
             height: 88
             elevation: 1
+            glass: true
             opacity: 0
             radius: Tokens.radiusMd
 
@@ -50,8 +51,9 @@ Scope {
                 spacing: Tokens.spacing3
                 BrandMark { implicitWidth: 23; implicitHeight: 23 }
                 Text {
+                    renderType: Text.CurveRendering
                     text: "hyprveil"
-                    font.family: Tokens.fontUi
+                    font.family: Tokens.fontTitle
                     font.pixelSize: Tokens.textLg
                     font.weight: Tokens.weightSemibold
                     color: Tokens.text

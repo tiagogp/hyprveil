@@ -15,7 +15,6 @@
 // lockout. hypr/scripts/lock.sh falls back to hyprlock whenever this shell
 // cannot be confirmed, and hyprlock stays installed for exactly that reason.
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -31,6 +30,16 @@ Scope {
     id: root
 
     property bool locked: false
+    // The compositor confirmed it: every screen is covered.
+    readonly property bool secure: session.secure
+
+    // The password was right and the screen is on its way out. The timer opens the
+    // session, never an animation: a frame that does not come must not lock anyone
+    // out. Locking again meanwhile calls it off.
+    property bool leaving: false
+    function leave(): void { leaving = true; opening.restart(); }
+    onLockedChanged: { leaving = false; opening.stop(); }
+    Timer { id: opening; interval: Motion.duration(480) + 10; onTriggered: root.locked = false }
 
     // The notification scope, so the lock can show HOW MANY arrived without
     // showing what they say. Null-safe: the lock still works standalone.
@@ -99,13 +108,13 @@ Scope {
                     entry = "";
                     if (result === PamResult.Success) {
                         attempts = 0;
-                        root.locked = false;
+                        root.leave();
                         return;
                     }
                     attempts += 1;
                     failure = result === PamResult.MaxTries
-                        ? "Too many attempts" : "Wrong password";
-                    shake.restart();
+                        ? "Tentativas demais" : "Senha incorreta";
+                    field.shake();
                     // A rejected password is both the moment caps lock matters
                     // most and a natural place to re-read it without polling.
                     // This is what covers the case where the compositor never
@@ -118,24 +127,25 @@ Scope {
                 onError: function (error) {
                     busy = false;
                     entry = "";
-                    failure = "Authentication unavailable";
-                    shake.restart();
+                    failure = "Autenticação indisponível";
+                    field.shake();
                 }
             }
 
             function submit() {
-                if (busy || entry.length === 0) return;
+                if (busy || root.leaving || entry.length === 0) return;
                 failure = "";
                 busy = true;
                 if (!pam.start()) {
                     busy = false;
-                    failure = "Authentication unavailable";
+                    failure = "Autenticação indisponível";
                 }
             }
 
             onVisibleChanged: {
                 if (visible) {
                     presented = false;
+                    cascade.hide();
                     // Established BEFORE the first keystroke: a caps lock that
                     // was already on when the screen appeared is exactly the
                     // case the typing heuristic cannot catch, because by the
@@ -172,15 +182,19 @@ Scope {
                 id: revealDelay
                 interval: 16
                 repeat: false
-                onTriggered: presented = true
+                onTriggered: { presented = true; cascade.play(); }
             }
+            readonly property bool settled: presented && !root.leaving
+            Cascade { id: cascade; soft: true; stagger: 70; length: 760; travel: Tokens.spacing6 }
 
             Item {
                 id: keyScope
+                Glide { id: staying; to: root.leaving ? 0 : 1; rest: 0.004; response: 380 }
+                readonly property real stay: staying.value
                 anchors.fill: parent
                 focus: true
                 Accessible.role: Accessible.EditableText
-                Accessible.name: "Lock password"
+                Accessible.name: "Senha de desbloqueio"
 
                 function activePlayer() {
                     const all = Mpris.players.values;
@@ -234,8 +248,7 @@ Scope {
                     }
                 }
 
-                Image {
-                    id: wallpaper
+                Backdrop {
                     anchors.fill: parent
                     // A deleted custom image falls back without mutating saved settings.
                     property string failedPath: ""
@@ -243,40 +256,19 @@ Scope {
                     readonly property string chosenPath: root.wallpaperPath === failedPath
                         ? (desktopFailed ? root.fallbackWallpaper : root.desktopWallpaperPath)
                         : root.wallpaperPath
+                    // From the desktop into focus-out, and back the same way.
+                    clear: lockSurface.settled ? 0 : 1
+                    Behavior on clear {
+                        NumberAnimation {
+                            duration: Motion.duration(root.leaving ? 460 : 700)
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Tokens.easeSoft
+                        }
+                    }
                     source: "file://" + chosenPath.split("/").map(encodeURIComponent).join("/")
                     onStatusChanged: if (status === Image.Error) {
                         if (chosenPath === root.desktopWallpaperPath) desktopFailed = true;
                         failedPath = root.wallpaperPath;
-                    }
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    visible: GraphicsInfo.api === GraphicsInfo.Software
-                    opacity: visible ? 0.46 : 1
-                }
-
-                MultiEffect {
-                    anchors.fill: wallpaper
-                    source: wallpaper
-                    visible: GraphicsInfo.api !== GraphicsInfo.Software
-                    blurEnabled: true
-                    blurMax: 64
-                    blur: 1.0
-                    saturation: 0.82
-                    opacity: 0.46
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Qt.rgba(0.05, 0.055, 0.067, 0.58)
-                    opacity: presented ? 1 : 0.78
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Motion.duration(Tokens.dur4)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
-                        }
                     }
                 }
 
@@ -316,7 +308,7 @@ Scope {
 
                     // Swallowed rather than ignored: a keystroke that fell through
                     // while PAM was mid-check would reach whatever had focus next.
-                    if (busy) {
+                    if (busy || root.leaving) {
                         event.accepted = true;
                         return;
                     }
@@ -345,266 +337,58 @@ Scope {
                     event.accepted = true;
                 }
 
+                BigClock {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.round(parent.height * 0.12)
+                    size: Math.min(Tokens.textClock * 1.25, parent.height * 0.15)
+                    opacity: cascade.at(0) * keyScope.stay
+                    transform: Translate { y: -cascade.offset(0) - (1 - keyScope.stay) * Tokens.spacing8 }
+                }
+
                 ColumnLayout {
                     id: content
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.round(Math.min(parent.height * 0.54, parent.height - height - 130))
                     spacing: 0
-                    opacity: presented ? 1 : 0
-                    scale: presented ? 1 : 0.985
-                    transformOrigin: Item.Center
+                    opacity: keyScope.stay
+                    transform: Translate { y: (1 - keyScope.stay) * Tokens.spacing6 }
 
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: Motion.duration(Tokens.dur3)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
-                        }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: Motion.duration(Tokens.dur4)
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
-                        }
+                    Avatar {
+                        opacity: cascade.at(1)
+                        transform: Translate { y: cascade.offset(1) }
+                        Layout.alignment: Qt.AlignHCenter
+                        size: 84
+                        photo: User.photo
+                        name: User.name
+                        revision: User.revision
                     }
 
                     Text {
-                        renderType: Text.NativeRendering
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Time.clock
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textClock
-                        font.weight: Font.Light
-                        // hyprlock has no tracking control at all. At 104px this
-                        // is ~2px per character — the difference is visible.
-                        font.letterSpacing: -0.02 * Tokens.textClock
-                        color: Tokens.text
-                    }
-
-                    Text {
-                        renderType: Text.NativeRendering
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: Tokens.spacing2h
-                        text: Time.date
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textLg
-                        color: Tokens.muted
-                    }
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: 44
-                        implicitWidth: 76
-                        implicitHeight: 76
-                        radius: width / 2
-                        color: Accent.accentSoft
-                        border.width: Tokens.spacingHair
-                        border.color: Accent.accent
-
-                        Text {
-                            renderType: Text.NativeRendering
-                            anchors.centerIn: parent
-                            text: (Quickshell.env("USER") || "?").charAt(0).toUpperCase()
-                            font.family: Tokens.fontUi
-                            font.pixelSize: Tokens.textAvatar
-                            font.weight: Tokens.weightSemibold
-                            color: Accent.accent
-                        }
-                    }
-
-                    Text {
-                        renderType: Text.NativeRendering
+                        opacity: cascade.at(2)
+                        transform: Translate { y: cascade.offset(2) }
+                        renderType: Text.CurveRendering
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Tokens.spacing3
-                        text: Quickshell.env("USER") ?? ""
-                        font.family: Tokens.fontUi
-                        font.pixelSize: Tokens.textMd
-                        font.weight: Tokens.weightMedium
+                        text: User.name
+                        textFormat: Text.PlainText
+                        font.family: Tokens.fontTitle
+                        font.pixelSize: Tokens.textLg
+                        font.weight: Tokens.weightSemibold
                         color: Tokens.text
                     }
 
-                    // The password pill.
-                    Rectangle {
+                    PasswordField {
+                        id: field
+                        opacity: cascade.at(3)
+                        done: root.leaving
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: Tokens.spacing5 + Tokens.spacingHair
-                        implicitWidth: 280
-                        implicitHeight: 46
-                        radius: height / 2
-                        color: Qt.rgba(1, 1, 1, keyScope.activeFocus ? 0.08 : 0.06)
-                        border.width: 1
-                        // The field is live and keystrokes land here. Without
-                        // this the pill looked identical whether it had focus
-                        // or not, so a dead field and a working one were
-                        // indistinguishable until you typed and nothing moved.
-                        border.color: failure !== "" ? Tokens.error
-                            : keyScope.activeFocus ? Accent.accent
-                            : Qt.rgba(1, 1, 1, 0.12)
-                        clip: true
-
-                        Behavior on border.color { ColorAnimation { duration: Motion.duration(Tokens.dur2) } }
-                        Behavior on color { ColorAnimation { duration: Motion.duration(Tokens.dur2) } }
-
-                        // Shaken through a Translate rather than by animating x:
-                        // the pill's x belongs to the ColumnLayout, and writing
-                        // it fights the layout instead of moving the pill.
-                        transform: Translate { id: shakeOffset }
-
-                        SequentialAnimation {
-                            id: shake
-                            loops: 2
-                            NumberAnimation {
-                                target: shakeOffset; property: "x"
-                                to: -8; duration: Tokens.dur1
-                                easing.type: Easing.OutQuad
-                            }
-                            NumberAnimation {
-                                target: shakeOffset; property: "x"
-                                to: 8; duration: Tokens.dur1 * 2
-                                easing.type: Easing.InOutQuad
-                            }
-                            NumberAnimation {
-                                target: shakeOffset; property: "x"
-                                to: 0; duration: Tokens.dur1
-                                easing.type: Easing.InQuad
-                            }
-                        }
-
-                        // The design's `inset 0 1px 0 rgba(255,255,255,0.08)`.
-                        // Qt Quick clips Rectangle children to the bounding box,
-                        // not to the rounded radius, so keep the sheen away from
-                        // the curved ends instead of drawing a full-width strip.
-                        Rectangle {
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.topMargin: 1
-                            anchors.leftMargin: parent.radius
-                            anchors.rightMargin: parent.radius
-                            height: 1
-                            radius: height / 2
-                            color: Qt.rgba(1, 1, 1, 0.08)
-                        }
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Tokens.spacing4 + Tokens.spacingHair
-                            anchors.rightMargin: Tokens.spacing4 + Tokens.spacingHair
-                            spacing: Tokens.spacing2h
-
-                            Item {
-                                Layout.preferredWidth: Tokens.iconSm
-                                Layout.preferredHeight: Tokens.iconSm
-
-                                Glyph {
-                                    anchors.centerIn: parent
-                                    visible: !busy
-                                    text: "\u{f033e}"
-                                    size: Tokens.iconSm
-                                    color: failure !== "" ? Tokens.error : Tokens.dim
-                                }
-
-                                Row {
-                                    anchors.centerIn: parent
-                                    visible: busy
-                                    spacing: 3
-
-                                    Repeater {
-                                        model: 3
-
-                                        Rectangle {
-                                            width: 3
-                                            height: 3
-                                            radius: height / 2
-                                            color: Accent.accent
-                                            opacity: 0.35
-
-                                            SequentialAnimation on opacity {
-                                                running: busy
-                                                loops: Animation.Infinite
-                                                PauseAnimation { duration: index * 110 }
-                                                NumberAnimation {
-                                                    to: 1
-                                                    duration: Tokens.dur2h
-                                                    easing.type: Easing.OutCubic
-                                                }
-                                                NumberAnimation {
-                                                    to: 0.35
-                                                    duration: Tokens.dur3
-                                                    easing.type: Easing.InOutCubic
-                                                }
-                                                PauseAnimation { duration: 220 - index * 55 }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Text {
-                                id: pillText
-                                renderType: Text.NativeRendering
-                                // No longer fillWidth: the caret has to sit
-                                // immediately after the last dot, and a Text
-                                // that eats the row pushes it to the far edge.
-                                Layout.maximumWidth: 190
-                                text: {
-                                    if (busy) return "Unlocking";
-                                    if (failure !== "") return failure;
-                                    if (entry.length === 0) return "Enter password";
-                                    // Dots rather than the character count, so a
-                                    // shoulder-surfer learns nothing from length
-                                    // beyond what the field already shows.
-                                    return "•".repeat(Math.min(entry.length, 20));
-                                }
-                                font.family: Tokens.fontUi
-                                font.pixelSize: Tokens.textSm
-                                color: failure !== "" ? Tokens.error
-                                     : entry.length > 0 ? Tokens.text
-                                     : Tokens.dim
-                                elide: Text.ElideRight
-                            }
-
-                            // The caret. The second half of the focus signal:
-                            // the accent border says the field is live, this
-                            // says it is live RIGHT NOW and waiting on you.
-                            // Hidden while PAM is out, because a blinking caret
-                            // next to "Checking…" invites typing that the busy
-                            // branch is about to swallow.
-                            Rectangle {
-                                id: caret
-                                Layout.preferredWidth: 2
-                                Layout.preferredHeight: Tokens.textSm + 4
-                                radius: 1
-                                color: Accent.accent
-                                visible: keyScope.activeFocus && !busy && failure === ""
-
-                                SequentialAnimation {
-                                    running: caret.visible
-                                    loops: Animation.Infinite
-                                    // Restarts from opaque on every show, so the
-                                    // caret never appears mid-blink as a ghost.
-                                    onStopped: caret.opacity = 1
-
-                                    PropertyAction {
-                                        target: caret; property: "opacity"; value: 1
-                                    }
-                                    PauseAnimation { duration: 500 }
-                                    NumberAnimation {
-                                        target: caret; property: "opacity"
-                                        to: 0; duration: Tokens.dur2
-                                    }
-                                    PauseAnimation { duration: 300 }
-                                    NumberAnimation {
-                                        target: caret; property: "opacity"
-                                        to: 1; duration: Tokens.dur2
-                                    }
-                                }
-                            }
-
-                            // Absorbs the leftover width so the glyph, text, and
-                            // caret stay left-aligned as a group.
-                            Item { Layout.fillWidth: true }
-                        }
+                        Layout.topMargin: Tokens.spacing4
+                        count: entry.length
+                        busy: lockSurface.busy
+                        busyText: "Desbloqueando"
+                        failure: lockSurface.failure
+                        live: keyScope.activeFocus
+                        onSubmitted: submit()
                     }
 
                     // Caps lock and the repeat-failure hint share one slot: both
@@ -620,9 +404,9 @@ Scope {
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: Motion.duration(Tokens.dur2)
+                                duration: Motion.duration(180)
                                 easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Tokens.easeOut
+                                easing.bezierCurve: Tokens.easeSoft
                             }
                         }
 
@@ -635,9 +419,9 @@ Scope {
                         }
 
                         Text {
-                            renderType: Text.NativeRendering
-                            text: capsLock ? "Caps Lock is on"
-                                : attempts + " failed attempts"
+                            renderType: Text.CurveRendering
+                            text: capsLock ? "Caps Lock ligado"
+                                : attempts + " tentativas erradas"
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textXs
                             color: Tokens.warning
@@ -660,13 +444,13 @@ Scope {
                     anchors.leftMargin: Tokens.spacing8
                     anchors.rightMargin: Tokens.spacing8
                     implicitHeight: mediaCard.height
-                    opacity: presented ? 1 : 0
+                    opacity: settled ? 1 : 0
 
                     Behavior on opacity {
                         NumberAnimation {
-                            duration: Motion.duration(Tokens.dur3)
+                            duration: Motion.duration(380)
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Tokens.easeOut
+                            easing.bezierCurve: Tokens.easeSoft
                         }
                     }
 
@@ -682,14 +466,16 @@ Scope {
                             ?? null;
                     }
 
-                    Surface {
+                    Rectangle {
                         id: mediaCard
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: 340
                         height: 76
-                        elevation: 1
                         radius: Tokens.radiusLg
+                        color: Qt.alpha(Tokens.glass, 0.55)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.08)
                         visible: parent.player !== null
 
                         readonly property var player: parent.player
@@ -730,9 +516,9 @@ Scope {
                                 spacing: Tokens.spacingHair
 
                                 Text {
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     Layout.fillWidth: true
-                                    text: mediaCard.player?.trackTitle || "Nothing playing"
+                                    text: mediaCard.player?.trackTitle || "Nada tocando"
                                     font.family: Tokens.fontUi
                                     font.pixelSize: Tokens.textSm
                                     font.weight: Tokens.weightMedium
@@ -741,7 +527,7 @@ Scope {
                                 }
 
                                 Text {
-                                    renderType: Text.NativeRendering
+                                    renderType: Text.CurveRendering
                                     Layout.fillWidth: true
                                     text: mediaCard.player?.trackArtist
                                         || mediaCard.player?.identity || ""
@@ -854,7 +640,7 @@ Scope {
                             }
 
                             Text {
-                                renderType: Text.NativeRendering
+                                renderType: Text.CurveRendering
                                 text: Math.round((parent.bat?.percentage ?? 0) * 100) + "%"
                                 font.family: Tokens.fontUi
                                 font.pixelSize: Tokens.textXs
@@ -886,7 +672,7 @@ Scope {
                         visible: count > 0
 
                         readonly property int count:
-                            root.notifications?.notifications?.values?.length ?? 0
+                            root.notifications?.unreadCount ?? 0
 
                         Glyph {
                             text: "\u{f009a}"
@@ -895,9 +681,9 @@ Scope {
                         }
 
                         Text {
-                            renderType: Text.NativeRendering
+                            renderType: Text.CurveRendering
                             text: parent.count + (parent.count === 1
-                                ? " notification" : " notifications")
+                                ? " notificação" : " notificações")
                             font.family: Tokens.fontUi
                             font.pixelSize: Tokens.textXs
                             color: Tokens.muted
@@ -916,6 +702,9 @@ Scope {
         target: "lock"
 
         function lock(): string {
+            // Asked again while the screen was leaving: it stays.
+            opening.stop();
+            root.leaving = false;
             root.locked = true;
             return session.secure ? "locked" : "locking";
         }

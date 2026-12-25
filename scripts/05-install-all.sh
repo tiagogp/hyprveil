@@ -41,7 +41,13 @@ if [[ "$ans2" == "y" || "$ans2" == "Y" ]]; then
     hv_deploy_configs
     "$REPO/scripts/06-select-profile.sh" --ensure
     "$REPO/scripts/07-select-notification-backend.sh" --ensure
+    # The deploy replaced local.conf, apps.conf and hypridle.conf: put the saved
+    # displays, keyboard and timers back, or start from the system's keyboard.
+    "$HV_CONFIG_HOME/hypr/scripts/hypr-settings.sh" ensure || true
+    "$REPO/scripts/10-first-run-setup.sh" --ensure >/dev/null || hv_warn "Could not restore the saved displays and keyboard; run ./hyprveil setup."
     "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure
+    "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure || true
+    "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure || true
     if [ -x "$HV_CONFIG_HOME/hypr/scripts/accent.sh" ]; then
         "$HV_CONFIG_HOME/hypr/scripts/accent.sh" render || true
     fi

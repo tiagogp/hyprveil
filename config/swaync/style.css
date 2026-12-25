@@ -18,7 +18,7 @@
 @define-color warning #c29a5e;
 
 * {
-  font-family: "Geist", "Symbols Nerd Font", sans-serif;
+  font-family: "JetBrains Mono", "Symbols Nerd Font", sans-serif;
   color: @text;
 }
 
@@ -31,7 +31,7 @@
 .control-center {
   background: @bg;
   border: 1px solid @border;
-  border-radius: 18px;
+  border-radius: 14px;
 }
 
 .notification-row {
@@ -48,7 +48,7 @@
 .control-center .notification-row .notification-background .notification {
   background: @surface;
   border: 1px solid @border;
-  border-radius: 14px;
+  border-radius: 10px;
   margin: 0px 4px;
   padding: 0;
 }
@@ -107,7 +107,7 @@
 .notification-action {
   background: transparent;
   border: none;
-  border-radius: 10px;
+  border-radius: 7px;
   box-shadow: none;
 }
 
@@ -149,7 +149,7 @@
   padding: 12px 12px;
   background: @surface;
   border: 1px solid @border;
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 /* Whole hundreds only. This was 650 — GTK rejects a non-hundred weight and
@@ -164,7 +164,7 @@
 .widget-title > button {
   background: alpha(@text, 0.07);
   border: 1px solid @border;
-  border-radius: 10px;
+  border-radius: 7px;
   color: @muted;
   padding: 6px 10px;
 }
@@ -244,18 +244,18 @@ scrollbar slider:active {
 
 .widget-mpris .widget-mpris-player {
   margin: 0px 8px;
-  border-radius: 14px;
+  border-radius: 10px;
   border: 1px solid @border;
 }
 
 .widget-mpris .mpris-overlay {
   padding: 12px;
   background-color: alpha(@bg, 0.65);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .widget-mpris .widget-mpris-album-art {
-  border-radius: 10px;
+  border-radius: 7px;
 }
 
 .widget-mpris .widget-mpris-title {
@@ -295,7 +295,7 @@ scrollbar slider:active {
 .widget-buttons-grid flowboxchild > button {
   background: @surface;
   border: 1px solid @border;
-  border-radius: 10px;
+  border-radius: 7px;
   color: @text;
   min-height: 44px;
   min-width: 44px;
@@ -321,7 +321,7 @@ scrollbar slider:active {
   padding: 12px 12px;
   background: @surface;
   border: 1px solid @border;
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .widget-volume label {
@@ -357,5 +357,5 @@ scrollbar slider:active {
 
 .per-app-volume {
   background: alpha(@surface, 0.72);
-  border-radius: 10px;
+  border-radius: 7px;
 }

@@ -8,7 +8,6 @@ import ".."
 RowLayout {
     id: root
 
-    property var hostWindow: null
     property bool collapsed: false
     property bool drawerOpen: false
     readonly property int count: SystemTray.items.values.length
@@ -27,7 +26,6 @@ RowLayout {
                 required property var modelData
                 item: modelData
                 compact: true
-                hostWindow: root.hostWindow
             }
         }
     }
@@ -36,7 +34,7 @@ RowLayout {
         id: drawerAction
         visible: root.collapsed
         glyph: "\u{f0417}"
-        tooltip: root.count === 1 ? "1 tray item" : `${root.count} tray items`
+        tooltip: root.count === 1 ? "1 aplicativo em segundo plano" : `${root.count} aplicativos em segundo plano`
         active: root.drawerOpen
         onClicked: root.drawerOpen = !root.drawerOpen
     }
@@ -58,6 +56,7 @@ RowLayout {
         Surface {
             anchors.fill: parent
             elevation: 2
+            glass: true
             radius: Tokens.radiusMd
 
             RowLayout {
@@ -71,7 +70,6 @@ RowLayout {
                     TrayItem {
                         required property var modelData
                         item: modelData
-                        hostWindow: drawer
                     }
                 }
             }

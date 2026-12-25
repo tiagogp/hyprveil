@@ -13,10 +13,10 @@ Section {
     id: root
 
     glyph: "\u{f014f}"
-    title: "Clipboard"
+    title: "Área de transferência"
 
     property string query: ""
-    property string status: "Checking clipboard history..."
+    property string status: "Lendo o histórico…"
     property var entries: []
     property bool toolsAvailable: false
 
@@ -74,7 +74,7 @@ Section {
         Quickshell.execDetached(["cliphist", "wipe"]);
         Quickshell.execDetached(["sh", "-c", "rm -rf \"$1\"", "_", root.thumbCacheDir]);
         root.entries = [];
-        root.status = "Clipboard history is empty";
+        root.status = "Nada copiado ainda";
     }
 
     Process {
@@ -89,13 +89,13 @@ Section {
                 if (trimmed === "__HYPRVEIL_CLIPBOARD_UNAVAILABLE__") {
                     root.toolsAvailable = false;
                     root.entries = [];
-                    root.status = "Clipboard tools unavailable";
+                    root.status = "Instale cliphist e wl-clipboard para usar o histórico";
                     return;
                 }
 
                 root.toolsAvailable = true;
                 root.entries = trimmed === "" ? [] : trimmed.split("\n");
-                root.status = root.entries.length > 0 ? "" : "Clipboard history is empty";
+                root.status = root.entries.length > 0 ? "" : "Nada copiado ainda";
             }
         }
     }
@@ -132,15 +132,15 @@ Section {
                 Glyph {
                     text: "\u{f0349}"
                     size: Tokens.iconSm
-                    color: Tokens.dim
+                    color: Tokens.muted
                 }
 
                 TextInput {
                     id: search
-                    renderType: Text.NativeRendering
+                    renderType: Text.CurveRendering
                     Layout.fillWidth: true
                     Accessible.role: Accessible.EditableText
-                    Accessible.name: "Search clipboard history"
+                    Accessible.name: "Buscar no histórico"
                     color: Tokens.text
                     font.family: Tokens.fontUi
                     font.pixelSize: Tokens.textSm
@@ -152,17 +152,17 @@ Section {
             }
 
             Text {
-                renderType: Text.NativeRendering
+                renderType: Text.CurveRendering
                 anchors {
                     left: parent.left
                     leftMargin: Tokens.spacing8
                     verticalCenter: parent.verticalCenter
                 }
                 visible: search.text.length === 0
-                text: "Search"
+                text: "Buscar"
                 font.family: Tokens.fontUi
                 font.pixelSize: Tokens.textSm
-                color: Tokens.dim
+                color: Tokens.muted
             }
         }
 
@@ -177,7 +177,7 @@ Section {
             border.width: activeFocus ? 1 : 0
             border.color: Accent.accent
             Accessible.role: Accessible.Button
-            Accessible.name: "Clear clipboard history"
+            Accessible.name: "Limpar o histórico"
 
             Keys.onReturnPressed: if (root.entries.length > 0) root.clearAll()
             Keys.onSpacePressed: if (root.entries.length > 0) root.clearAll()
@@ -201,16 +201,16 @@ Section {
     }
 
     Text {
-        renderType: Text.NativeRendering
+        renderType: Text.CurveRendering
         Layout.fillWidth: true
         visible: !root.toolsAvailable || root.entries.length === 0
             || (root.entries.length > 0 && root.filteredEntries.length === 0)
         text: root.filteredEntries.length === 0 && root.entries.length > 0
-            ? "No clipboard item matches \"" + root.query + "\""
+            ? "Nenhum item com \"" + root.query + "\""
             : root.status
         font.family: Tokens.fontUi
         font.pixelSize: Tokens.textXs
-        color: Tokens.dim
+        color: Tokens.muted
     }
 
     ColumnLayout {
@@ -242,7 +242,7 @@ Section {
                 border.width: activeFocus ? 1 : 0
                 border.color: Accent.accent
                 Accessible.role: Accessible.Button
-                Accessible.name: (isImage ? "Copy clipboard image " : "Copy clipboard item ") + root.preview(modelData)
+                Accessible.name: (isImage ? "Copiar imagem " : "Copiar ") + root.preview(modelData)
 
                 Keys.onReturnPressed: root.copy(modelData)
                 Keys.onSpacePressed: root.copy(modelData)
@@ -299,7 +299,7 @@ Section {
                     }
 
                     Text {
-                        renderType: Text.NativeRendering
+                        renderType: Text.CurveRendering
                         Layout.fillWidth: true
                         text: root.preview(modelData)
                         font.family: Tokens.fontUi
@@ -317,7 +317,7 @@ Section {
                         border.width: activeFocus ? 1 : 0
                         border.color: Accent.accent
                         Accessible.role: Accessible.Button
-                        Accessible.name: "Clear clipboard item"
+                        Accessible.name: "Apagar item"
 
                         Keys.onReturnPressed: root.remove(modelData)
                         Keys.onSpacePressed: root.remove(modelData)
@@ -326,7 +326,7 @@ Section {
                             anchors.centerIn: parent
                             text: "\u{f0156}"
                             size: Tokens.iconSm
-                            color: deleteMouse.containsMouse ? Accent.accent : Tokens.dim
+                            color: deleteMouse.containsMouse ? Accent.accent : Tokens.muted
                         }
 
                         MouseArea {

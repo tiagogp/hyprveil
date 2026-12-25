@@ -38,8 +38,9 @@ Singleton {
     property var data: ({
         version: 1,
         bar: { workspacesMode: "dynamic", layout: "islands" },
-        dock: { autohide: false },
+        dock: { autohide: false, preload: true },
         lock: { wallpaperPath: "" },
+        wallpaper: { live: true },
         accent: { provider: "hyprveil" },
         modules: {
             calmMode: false,
@@ -50,6 +51,7 @@ Singleton {
         scenes: { profiles: {}, previous: null }
     })
     property bool loaded: false
+    property bool ensured: false
 
     // Convenience readers so a binding can write `Settings.dock.autohide`
     // without every call site repeating the `?? {}` guard for a key an older
@@ -57,6 +59,7 @@ Singleton {
     readonly property var bar: root.data.bar ?? {}
     readonly property var dock: root.data.dock ?? {}
     readonly property var lock: root.data.lock ?? {}
+    readonly property var wallpaper: root.data.wallpaper ?? {}
     readonly property var accent: root.data.accent ?? {}
     readonly property var modules: root.data.modules ?? {}
     readonly property var preferences: root.data.preferences ?? {}
@@ -168,8 +171,9 @@ Singleton {
         // No file yet on a brand-new install — `ensure` above creates it and
         // then explicitly reloads this FileView itself; see the Process
         // comment above for why that reload cannot be left to watchChanges.
-        onLoadFailed: ensure.running = true
+        // Once: where the script is missing (the login screen) it can never help.
+        onLoadFailed: if (!root.ensured) { root.ensured = true; ensure.running = true; }
     }
 
-    Component.onCompleted: ensure.running = true
+    Component.onCompleted: { root.ensured = true; ensure.running = true; }
 }

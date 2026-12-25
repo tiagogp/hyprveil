@@ -48,6 +48,8 @@ for f in hypr/hyprland.conf hypr/colors.conf hypr/variables.conf hypr/monitors.c
          hypr/scripts/apply-theme.sh \
          hypr/scripts/hardware-action.sh hypr/scripts/notification-daemon.sh \
          hypr/scripts/wallpaper.sh hypr/scripts/motion-profile.sh \
+         hypr/font-rendering.conf hypr/scripts/font-rendering.sh \
+         hypr/glass.conf hypr/scripts/glass.sh hypr/scripts/suspend.sh hypr/scripts/session-target.sh hypr/scripts/warm-apps.py hypr/scripts/terminal-dither.sh \
          hypr/scripts/lib/render-lib.sh \
          hypr/tokens.conf hypr/scripts/accent.sh hypr/scripts/theme.sh \
          hypr/scripts/lock.sh hypr/scripts/dock-manager.sh hypr/scripts/dock-lib.sh \
@@ -60,7 +62,7 @@ for f in hypr/hyprland.conf hypr/colors.conf hypr/variables.conf hypr/monitors.c
          waybar/scripts/dock-icons.json \
          waybar/scripts/battery.sh waybar/scripts/bluetooth.sh waybar/scripts/media.sh \
          waybar/scripts/notification.sh waybar/accent.css \
-         kitty/kitty.conf kitty/accent.conf kitty/hyprveil-session.sh \
+         kitty/kitty.conf kitty/glass.conf kitty/accent.conf kitty/hyprveil-session.sh \
          rofi/config.rasi rofi/hyprveil.rasi rofi/hyprveil.rasi.in rofi/accent.rasi swaync/config.json swaync/style.css swaync/accent.css \
          swaync/style.css.in wlogout/style.css.in quickshell/Tokens.qml.in quickshell/Tokens.qml \
          quickshell/Bar/Bar.qml quickshell/Bar/BarIsland.qml quickshell/Bar/BarAction.qml \
@@ -69,7 +71,7 @@ for f in hypr/hyprland.conf hypr/colors.conf hypr/variables.conf hypr/monitors.c
          gtk-3.0/settings.ini gtk-3.0/gtk.css gtk-3.0/accent.css gtk-4.0/settings.ini gtk-4.0/gtk.css gtk-4.0/accent.css \
          qt5ct/qt5ct.conf qt5ct/colors/hyprveil.conf \
          qt6ct/qt6ct.conf qt6ct/colors/hyprveil.conf \
-         fontconfig/fonts.conf \
+         fontconfig/fonts.conf fontconfig/rendering.conf \
          starship.toml zsh/.zshrc; do
     if [ -f "$CONF/$f" ]; then
         ok "config/$f"
@@ -145,8 +147,8 @@ done
 # pipeline's exit status even though the match succeeded. Capture output first.
 if command -v fc-list >/dev/null; then
     FONT_LIST="$(fc-list)"
-    if grep -qi "geist" <<<"$FONT_LIST"; then ok "font: Geist"; else warn "font Geist not installed (script 02 fonts step)"; fi
-    if grep -qi "fira code" <<<"$FONT_LIST"; then ok "font: Fira Code"; else warn "font Fira Code not installed"; fi
+    if grep -qi "funnel display" <<<"$FONT_LIST"; then ok "font: Funnel Display"; else warn "font Funnel Display not installed (script 02 fonts step)"; fi
+    if grep -qi "jetbrains mono" <<<"$FONT_LIST"; then ok "font: JetBrains Mono"; else warn "font JetBrains Mono not installed"; fi
     if grep -qi "symbols nerd" <<<"$FONT_LIST"; then ok "font: Nerd symbols"; else warn "Nerd symbols font missing — bar/launcher icons will be boxes"; fi
 fi
 
@@ -260,6 +262,8 @@ if hv_confirm "Looked right? Back up and replace the managed configs now?"; then
         "$REPO/scripts/07-select-notification-backend.sh"
     fi
     "$HV_CONFIG_HOME/hypr/scripts/motion-profile.sh" --ensure
+    "$HV_CONFIG_HOME/hypr/scripts/font-rendering.sh" --ensure || true
+    "$HV_CONFIG_HOME/hypr/scripts/glass.sh" --ensure || true
     echo "Installed to $HV_CONFIG_HOME. Reload with:"
     echo "  hyprctl reload"
     echo "  ~/.config/hypr/scripts/notification-daemon.sh restart"
