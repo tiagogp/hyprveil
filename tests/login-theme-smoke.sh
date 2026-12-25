@@ -63,6 +63,12 @@ bash "$T" --install >/dev/null
 [ "$(cat "$R/var/lib/hyprveil-login-restore/previous")" = gdm.service ] || fail "reinstalling lost the previous login"
 grep -A3 '^input' "$S/hyprland.conf" | grep -q 'exec-once' && fail "an invalid layout reached the greeter's configuration"
 
+# Someone who never ran setup gets the system's keyboard, not a silent failure.
+rm "$HYPRVEIL_STATE_HOME/setup.conf"
+printf '        Option "XkbLayout" "pt"\n' > "$TMP/00-keyboard.conf"
+HYPRVEIL_KEYBOARD_FILE="$TMP/00-keyboard.conf" bash "$T" --install >/dev/null || fail "the install needs a saved setup"
+grep -q 'kb_layout = pt' "$S/hyprland.conf" || fail "the system's keyboard was not used"
+
 # The wrapper: graphics card, software rendering, then a text login.
 W="$TMP/wrapper"; mkdir -p "$W"
 cat > "$W/start-hyprland" <<'MOCK'

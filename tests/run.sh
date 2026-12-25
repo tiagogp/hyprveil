@@ -155,6 +155,7 @@ for test in tests/lock-smoke.sh \
             tests/settings-smoke.sh \
             tests/veil-smoke.sh \
             tests/hypr-settings-smoke.sh \
+            tests/deploy-smoke.sh \
             tests/font-rendering-smoke.sh \
             tests/glass-smoke.sh \
             tests/session-smoke.sh \

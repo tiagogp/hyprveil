@@ -23,6 +23,19 @@ hv_input_valid() {
     esac
 }
 
+# The layout Fedora was installed with, as "layout variant"; us when unknown.
+# A fresh desktop that assumed us would mistype the password on other keyboards.
+hv_system_keyboard() {
+    local file=${HYPRVEIL_KEYBOARD_FILE:-/etc/X11/xorg.conf.d/00-keyboard.conf} layout='' variant=''
+    if [ -r "$file" ]; then
+        layout=$(sed -n 's/^[[:space:]]*Option[[:space:]]*"XkbLayout"[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n 1)
+        variant=$(sed -n 's/^[[:space:]]*Option[[:space:]]*"XkbVariant"[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n 1)
+    fi
+    hv_input_valid kb_layout "$layout" || { layout=us; variant=''; }
+    hv_input_valid kb_variant "$variant" || variant=''
+    printf '%s %s\n' "$layout" "$variant"
+}
+
 emit_local_conf() {
     cat <<CONF
 # Machine-local overrides, sourced last so they win over the managed defaults.

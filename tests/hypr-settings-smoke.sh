@@ -41,7 +41,14 @@ device {
 }
 CONF
 
+export HYPRVEIL_KEYBOARD_FILE="$TMP/00-keyboard.conf"
 "$TOOL" get | jq -e '.kb_layout == "us" and .idle_lock == 600' >/dev/null || fail "defaults"
+printf 'Section "InputClass"\n        Option "XkbLayout" "br"\n        Option "XkbVariant" "abnt2"\nEndSection\n' > "$HYPRVEIL_KEYBOARD_FILE"
+"$TOOL" get | jq -e '.kb_layout == "br" and .kb_variant == "abnt2"' >/dev/null || fail "the system's keyboard is ignored"
+"$TOOL" ensure
+"$TOOL" set kb_layout us
+"$TOOL" ensure
+"$TOOL" get | jq -e '.kb_layout == "us"' >/dev/null || fail "ensure replaced a saved layout"
 "$TOOL" set kb_layout br kb_variant abnt2 repeat_rate 40 natural_scroll false
 "$TOOL" get | jq -e '.kb_layout == "br" and .repeat_rate == 40 and .natural_scroll == false' >/dev/null \
     || fail "saved input values are not read back"

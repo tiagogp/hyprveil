@@ -63,7 +63,7 @@ flag, so the flow can run unattended. Re-running is always safe.
                            NAME:MODE:POSITION:SCALE[:TRANSFORM][:primary], e.g.
                            'DP-1:2560x1440@144:0x0:1:primary'. Omit --monitor to
                            auto-detect connected monitors.
-  --kb-layout LAYOUT       Keyboard layout (e.g. us, de, fr). Default: us.
+  --kb-layout LAYOUT       Keyboard layout (e.g. us, de, fr). Default: the system's.
   --kb-variant VARIANT     Keyboard variant (e.g. intl, nodeadkeys). May be empty.
 
   --terminal CMD           Terminal, browser, file manager, and editor launched
@@ -123,8 +123,7 @@ interactive() { [ -t 0 ] && [ "${HYPRVEIL_ASSUME_YES:-0}" != 1 ]; }
 # ---------------------------------------------------------------------------
 # Saved state
 # ---------------------------------------------------------------------------
-SAVED_KB_LAYOUT='us'
-SAVED_KB_VARIANT=''
+read -r SAVED_KB_LAYOUT SAVED_KB_VARIANT <<<"$(hv_system_keyboard)"
 SAVED_TERMINAL=''
 SAVED_BROWSER=''
 SAVED_FILES=''
@@ -362,7 +361,7 @@ resolve_scalars() {
     d_browser=${SAVED_BROWSER:-$(detect_app brave-browser firefox chromium google-chrome \
         org.mozilla.firefox com.brave.Browser com.google.Chrome io.gitlab.librewolf-community)}
     d_files=${SAVED_FILES:-$(detect_app nautilus thunar dolphin nemo pcmanfm)}
-    d_editor=${SAVED_EDITOR:-$(detect_app code nvim vim nano)}
+    d_editor=${SAVED_EDITOR:-$(detect_app code gnome-text-editor nvim vim nano)}
     if [ -n "$OPT_TERMINAL" ]; then TERMINAL=$OPT_TERMINAL
     elif [ "$ENSURE" -eq 1 ] || ! interactive; then TERMINAL=$d_term
     else TERMINAL=$(prompt_value "Terminal" "$d_term"); fi

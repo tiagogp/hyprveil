@@ -50,6 +50,13 @@ clones pull these changes in.
 
 ### Fixed
 
+- Installing, updating or rolling back from inside the running session could stop
+  half-way and leave no `hypr` folder; each folder is now exchanged in one step.
+- Running `install.sh` again keeps the saved displays, keyboard and idle timers.
+- A new install starts with the keyboard layout Fedora already uses, in the desktop and
+  in the login, instead of `us`.
+- `hyprveil login --install` stopped without a message when setup had never run.
+- The launcher lists an app before a settings page that only matches by keyword.
 - Brave, VS Code and others no longer ask for the keyring password two minutes after
   login: the session now claims the keyring that the login unlocked.
 - The calendar icon on the bar lines up with the date.

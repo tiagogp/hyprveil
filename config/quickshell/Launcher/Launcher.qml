@@ -115,11 +115,19 @@ Scope {
         const q = root.query.trim().toLowerCase();
         if (root.fileMode)
             return q === "" ? [root.openHome] : providers.fileResults;
-        const apps = root.appEntries.filter(e => root._matches(e.label, "", q));
+        // A name that starts with the query beats one that only contains it.
+        const found = root.appEntries.filter(e => root._matches(e.label, "", q));
+        const starts = e => e.label.toLowerCase().startsWith(q);
+        const apps = found.filter(starts).concat(found.filter(e => !starts(e)));
         const wins = root.windowEntries.filter(e => root._matches(e.label, e.sub, q));
         const actions = root.systemActions.filter(e => root._matches(e.label, e.searchTerms, q));
         const settings = root.settingsEntries.filter(e => e.page
             ? q.length > 2 && root.preferences.matches(e.page, q) : root._matches(e.label, e.searchTerms, q));
+        // A page found only by its keywords goes after the apps: "calc" is the
+        // Calculator, not the page that can turn the launcher's calculator off.
+        const named = e => !e.page || root.preferences.matches({ title: e.label, words: "" }, q);
+        const byName = settings.filter(named);
+        const byKeyword = settings.filter(e => !named(e));
         // A calculator hit answers the exact query, so it leads. Windows
         // before apps: a launcher search is most often "switch to the thing
         // I already have open", and system actions are rare enough to sit
@@ -130,7 +138,7 @@ Scope {
         const emoji = root.query.trim() !== "" ? providers.emojiResults(root.query) : [];
         const files = providers.fileResults;
         const leading = calc ? [calc] : [];
-        return leading.concat(wins).concat(settings).concat(apps).concat(files).concat(emoji).concat(actions);
+        return leading.concat(wins).concat(byName).concat(apps).concat(byKeyword).concat(files).concat(emoji).concat(actions);
     }
 
     function activate(index) {

@@ -2,6 +2,8 @@
 # Optional system-level exception: the login screen, through greetd.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=config/hypr/scripts/lib/local-conf.sh
+. "$REPO/config/hypr/scripts/lib/local-conf.sh"
 usage() {
     cat <<'HELP'
 Usage: ./hyprveil login [--preview | --install | --restore | --status]
@@ -60,12 +62,14 @@ preview() {
     printf 'Apply: sudo ./hyprveil login --install\nRestore: sudo ./hyprveil login --restore\n'
 }
 
-keyboard() { # the person's own layout, from state that setup already validated
-    local file="$1/.local/state/hyprveil/setup.conf" layout variant
-    layout=$(sed -n 's/^kb_layout=//p' "$file" 2>/dev/null | tail -1)
-    variant=$(sed -n 's/^kb_variant=//p' "$file" 2>/dev/null | tail -1)
-    [[ "$layout" =~ ^[a-z]{2,8}(,[a-z]{2,8})*$ ]] || { layout=us; variant=; }
-    [[ "$variant" =~ ^[A-Za-z0-9_,-]*$ ]] || variant=
+keyboard() { # the person's own layout, or the system's when setup never ran
+    local file="$1/.local/state/hyprveil/setup.conf" layout='' variant=''
+    if [ -r "$file" ]; then
+        layout=$(sed -n 's/^kb_layout=//p' "$file" | tail -1)
+        variant=$(sed -n 's/^kb_variant=//p' "$file" | tail -1)
+    fi
+    hv_input_valid kb_layout "$layout" || read -r layout variant <<<"$(hv_system_keyboard)"
+    hv_input_valid kb_variant "$variant" || variant=
     printf '    kb_layout = %s\n    kb_variant = %s\n' "$layout" "$variant"
 }
 

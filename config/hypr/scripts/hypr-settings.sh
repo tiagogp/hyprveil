@@ -20,11 +20,13 @@ Usage: hypr-settings.sh get
        hypr-settings.sh monitor NAME MODE POSITION SCALE TRANSFORM   (preview)
        hypr-settings.sh monitor NAME disable                         (preview)
        hypr-settings.sh monitors-save | monitors-revert
+       hypr-settings.sh ensure   (first install: keep the system's keyboard)
 USAGE
     exit 2
 }
 
-KB_LAYOUT=us KB_VARIANT='' IDLE_SCREENSAVER=300 IDLE_LOCK=600 IDLE_DPMS=900 IDLE_SUSPEND=1800
+read -r KB_LAYOUT KB_VARIANT <<<"$(hv_system_keyboard)"
+IDLE_SCREENSAVER=300 IDLE_LOCK=600 IDLE_DPMS=900 IDLE_SUSPEND=1800
 # A battery shortens the never-configured timers, exactly like `hyprveil setup`.
 if compgen -G "${HYPRVEIL_SYSFS_ROOT:-/sys}/class/power_supply/BAT*" >/dev/null; then
     IDLE_SCREENSAVER=180 IDLE_LOCK=300 IDLE_DPMS=480 IDLE_SUSPEND=900
@@ -74,7 +76,9 @@ write_local_conf() {
 reload() { hyprctl reload >/dev/null; }
 
 # setup --ensure only replays a layout when setup.conf exists.
-ensure_setup_state() { [ -r "$SETUP_STATE" ] || store_key kb_layout "$KB_LAYOUT"; }
+ensure_setup_state() {
+    [ -r "$SETUP_STATE" ] || { store_key kb_layout "$KB_LAYOUT"; store_key kb_variant "$KB_VARIANT"; }
+}
 
 cmd_get() {
     jq -nc --arg kb_layout "$KB_LAYOUT" --arg kb_variant "$KB_VARIANT" \
@@ -172,5 +176,6 @@ case "${1:-}" in
     monitor)         shift; cmd_monitor "$@" ;;
     monitors-save)   cmd_monitors_save ;;
     monitors-revert) reload ;;
+    ensure)          ensure_setup_state ;;
     *)               usage ;;
 esac

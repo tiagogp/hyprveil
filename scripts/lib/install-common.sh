@@ -447,6 +447,27 @@ hv_backup_item() {
 # replacement removes stale managed files, and persistent state remains outside
 # the config tree. User wallpaper files are explicitly carried forward, while the
 # repository's bundled wallpaper is installed as an always-available fallback.
+# Put a prepared tree in the place of the current one. Hyprland writes a default
+# hyprland.conf the moment its own disappears, so removing the tree first fails
+# half-way in a running session: the two are exchanged instead.
+hv_swap_tree() { # staged target
+    local staged=$1 target=$2 try
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        if mv --exchange -T "$staged" "$target" 2>/dev/null; then
+            rm -rf "$staged"
+            return
+        fi
+        # Older coreutils: the gap is as short as two renames, and retried.
+        for try in 1 2 3 4 5; do
+            mv -T "$target" "$staged.old$try" && mv -T "$staged" "$target" 2>/dev/null && break
+        done
+        rm -rf "$staged".old[1-5]
+        [ ! -e "$staged" ]
+    else
+        mv -T "$staged" "$target"
+    fi
+}
+
 hv_deploy_configs() {
     local backup staged target name starship_tmp backend other single
     local -a names=(hypr waybar kitty rofi wlogout gtk-3.0 gtk-4.0 quickshell fontconfig)
@@ -517,9 +538,8 @@ hv_deploy_configs() {
         if [ -e "$target" ]; then
             mkdir -p "$backup/config"
             cp -a "$target" "$backup/config/$name"
-            rm -rf "$target"
         fi
-        mv "$staged" "$target"
+        hv_swap_tree "$staged" "$target" || { hv_bad "could not replace $target; its backup is in $backup"; return 1; }
     done
 
     # Only the selected notification backend's config is deployed. Remove the
@@ -743,13 +763,12 @@ hv_restore_backup() {
         if [ -e "$target" ]; then
             mkdir -p "$fresh/config"
             cp -a "$target" "$fresh/config/$base"
-            rm -rf "$target"
         fi
         if [ -e "$staged/payload" ] && [ ! -d "$item" ]; then
             mv -f "$staged/payload" "$target"
             rm -rf "$staged"
         else
-            mv "$staged" "$target"
+            hv_swap_tree "$staged" "$target" || { hv_bad "could not replace $target; it is backed up in $fresh"; return 1; }
         fi
     done
     if [ -d "$fresh/config" ]; then
