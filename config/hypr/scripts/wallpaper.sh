@@ -401,12 +401,17 @@ rofi_menu() {
     rofi -dmenu -i -p "$prompt"
 }
 
-# NUL-separated, sorted list of supported images below $WALLPAPER_DIR.
+# NUL-separated, sorted list of supported images from the bundled stills and
+# the user's own collection. Animated veil thumbnails have their own catalog.
 find_images() {
-    [ -d "$WALLPAPER_DIR" ] || return 0
-    find "$WALLPAPER_DIR" -type f \( \
-        -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o \
-        -iname '*.webp' -o -iname '*.jxl' -o -iname '*.bmp' \) -print0 | sort -z
+    local dir
+    for dir in "$VEIL_DIR/still" "$WALLPAPER_DIR"; do
+        [ -d "$dir" ] || continue
+        dir=$(cd "$dir" && pwd -P) || continue
+        find "$dir" -type f \( \
+            -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o \
+            -iname '*.webp' -o -iname '*.jxl' -o -iname '*.bmp' \) -print0 | sort -z
+    done
 }
 
 json_array() {
