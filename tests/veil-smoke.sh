@@ -16,6 +16,14 @@ listed=$("$ROOT/config/hypr/scripts/wallpaper.sh" list)
 [ "$(jq '.veils | length' <<<"$listed")" = "${#names[@]}" ] || fail "the catalog does not offer every veil"
 jq -e 'all(.veils[]; test("/hypr/wallpapers/veu-[a-z]+\\.jpg$"))' <<<"$listed" >/dev/null || fail "a veil path the shell would not recognize"
 
+# Static wallpapers appear in the regular image grid, not the animated veils.
+for name in 01-Veu 02-Dunas-ao-anoitecer 03-Mar-de-nevoa 04-Luz-em-dither 05-Litoral-de-vidro; do
+    path="$ROOT/config/hypr/wallpapers/still/$name.png"
+    [ -s "$path" ] || fail "missing still wallpaper $name"
+    jq -e --arg path "$path" '.images | index($path) != null' <<<"$listed" >/dev/null || fail "still not listed: $name"
+    jq -e --arg path "$path" '.veils | index($path) == null' <<<"$listed" >/dev/null || fail "still incorrectly marked live: $name"
+done
+
 store="$ROOT/config/hypr/scripts/settings-store.sh"
 printf '{"version":1}\n' > "$TMP/state/settings.json"
 "$store" get | jq -e '.wallpaper.live == true' >/dev/null || fail "veils do not move by default"
